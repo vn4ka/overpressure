@@ -100,3 +100,28 @@ Newest last. Never rewrite old entries — supersede them.
 - **Context:** clicking SETTINGS on the title screen started the game: LMB is bound to "fire", and TITLE polled `Input.is_action_just_pressed("fire")` while button `pressed` fires on mouse *release* — so the press started the game first.
 - **Decision:** title deployment reacts only to `_unhandled_input` (left mouse click on empty space — GUI buttons consume their clicks) and `ui_accept`. `Hud.debug_cursor_click()` feeds real `InputEventMouseButton` press/release through `Input.parse_input_event` at scaled window coordinates so the playtest covers the full GUI + Input action path.
 - **Consequences:** `tests/playtest_title_ui.json` guards this regression; title buttons (DEPLOY / SETTINGS / QUIT) work with real clicks.
+
+### ADR-011: Open worlds per planet, generated from one parametric layout — 2026-12-20
+- **Status:** accepted
+- **Context:** request: open world instead of an arena, story campaign across planets with interplanetary flights (Halo-like).
+- **Decision:** `tools/blender/layout.py` builds three 120 × 120 m districts (`arc9`, `kepler`, `vesta`): central 48 × 48 plaza (original arena layout), 8 m road grid at |x|/|z| = 28, two 28 × 28 m campaign zones in the SW/NE corners, six building blocks (seeded footprints, heights, facade seeds), skyline + landmark, 8.2 m perimeter wall, 22 lamps, 16 gates, 20 barrels, 34 physics props — validated (no overlaps, spawns/gates/barrels clear) before emission. `layout_data.gd` stores all worlds; `ArenaLayout` is a dispatcher switched with `use_world(id)`. `NavGrid` derives its size from `ArenaLayout.half` and rasterises obstacle OBBs (fast for 24k cells). `Arena.load_world(id)` swaps the glb, colliders, lights, barrels and props; `GameFlow._start_chapter_run` switches planet.
+- **Consequences:** game logic stays unchanged in coordinates near the origin (all legacy tests keep working in the plaza); world swap costs one glb load + nav rebuild at chapter start (hidden behind transit/results). GPU draw calls rise to ~2.5–4.5k but the RTX 5060 Ti still runs 170–320 FPS avg.
+
+### ADR-012: Interplanetary transit cutscene state — 2026-12-20
+- **Status:** accepted
+- **Decision:** `TransitScene` (own Camera3D + Environment, frigate glb, procedural planet sphere with `planet.gdshader`, space sky with `space_sky.gdshader`, warp streaks on a shared additive material, engine light). `GameFlow` gains `St.TRANSIT` (enum value 4 so PLAYING/VICTORY indices stay stable for tests): `start_game(chapter)` plays the transit unless `Dev.skip_transit` (`--skip-transit`, passed by `playtest.py`); chapter advance after results uses `start_game(next)`; interplanetary flag = planet changed. During transit the district is hidden and its WorldEnvironment released (`Arena.set_render_enabled(false)`). HUD shows a transit overlay (kind, FROM → TO, chapter, place, progress bar, skip prompt). SPACE/LMB/ENTER skips after 0.8 s; auto-arrival at 7.2 s (interplanetary) / 4.0 s (sub-orbital).
+- **Consequences:** `playtest_campaign.json` verifies transit state, progress, skip input, world switching (arc9→kepler→vesta), sub-orbital transit, save/continue and ending.
+
+### ADR-013: High-res Halo-like robots and futuristic weapons built from lofted primitives — 2026-12-20
+- **Status:** accepted
+- **Decision:** `tools/blender/hires.py` adds superellipse `loft`, parallel-transport `tube`, spherical `shell` patch, extruded `plate` (bevelled + subsurf + auto UVs) and ellipsoids, all smooth-shaded with PBR armor textures (`bot_armor_albedo/normal` tinted per role) and emissive accents. Bots are partially anthropomorphic (helmet + visor + cuirass + pauldrons + articulated legs with knee/ankle pivots), preserving `BotBase.PART_NAMES` plus new `Torso, FootL/R, Weapon, Cannon, Shield, Wing*`; animations are procedural part hierarchies (walk cycles with knee bend, head tracking, recoil spring, shield sway, blade/wing motion). Weapons got new receiver/shroud/coil/tank/bell/blade geometry (8k–25k tris) with the same `Muzzle`/`Pump` conventions. `tools/blender/preview.py` renders Cycles CPU studio previews into `dev/previews/`.
+- **Consequences:** tri counts grow to 15k–60k per bot; GLB sizes 0.8–2.4 MB; validator errors 0 (tangent warnings remain for bevelled plates — Godot generates tangents on import).
+
+### ADR-014: Fifth enemy archetype — WARDEN flying sentinel — 2026-12-20
+- **Status:** accepted
+- **Decision:** `Warden` (62 HP) hovers ~2.85 m with a spring-damped altitude override in `_steer`, orbits at ~11.5 m and fires 3-bolt salvos (9 dmg, 34 m/s); eye core ×1.6. It overrides `_physics_process` only for the idle/hover branch so inactive combat keeps it airborne. Added from chapter 3 onward (`campaign.gd` waves). `SquadDirector` routes it to the player's position like other rushers.
+
+### ADR-015: Rigid-body props, physical debris, parry-blade setting — 2026-12-20
+- **Status:** accepted
+- **Decision:** `PhysicsProp` (RigidBody3D layer 8, group `blast_targets`/`physics_props`) scatter 34 scrap crates per world from `PHYS_PROPS`; `Blast.detonate` spawns up to `DEBRIS_CAP` short-lived debris chunks shaped by the blast (real collisions, re-pushed by later waves). `Weapons.trigger_parry_strike()` starts a 78 dmg / 3.4 m / 76° blade strike when `Player.try_parry()` fires with REAVER equipped and `Game.settings.parry_melee` (CONTROLS checkbox) enabled; kill style `PARRY KILL` + `REAVER KILL`.
+- **Consequences:** `playtest_systems.json` covers setting on/off (`debug_alive`, `debug_bot_hp`), prop displacement after `debug_blast`, debris count, and WARDEN hover/kill.

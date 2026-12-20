@@ -194,15 +194,17 @@ func _anim_parts(_delta: float, moving: float) -> void:
 		crouch = -0.14 * windup_k
 	elif st == St.LUNGE:
 		crouch = 0.1
-	model.position.y = bob + crouch
+	model.position.y = bob + crouch + 0.012 * sin(_anim_t * 2.1)
 	var leg_names := ["LegFL", "LegFR", "LegBL", "LegBR"]
 	var phases := [0.0, PI, PI, 0.0]
 	for i in 4:
 		var n := _get_part(leg_names[i])
 		if n != null:
 			var b: Vector3 = _part_base_rot.get(leg_names[i], Vector3.ZERO)
+			var swing := sin(_anim_t * 1.7 + float(phases[i])) * 0.55 * moving
+			var tuck := 0.22 * windup_k if i >= 2 else -0.08 * windup_k
 			n.rotation = Vector3(
-				b.x + sin(_anim_t * 1.7 + float(phases[i])) * 0.55 * moving, b.y, b.z
+				b.x + swing + tuck, b.y, b.z + sin(_anim_t * 1.3 + float(i)) * 0.05 * moving
 			)
 	for s: String in ["BladeArmL", "BladeArmR"]:
 		var n2 := _get_part(s)
@@ -210,12 +212,41 @@ func _anim_parts(_delta: float, moving: float) -> void:
 			var b2: Vector3 = _part_base_rot.get(s, Vector3.ZERO)
 			var raise_amt := 0.0
 			if st == St.WINDUP:
-				raise_amt = 0.75 * windup_k
+				raise_amt = 0.9 * windup_k
 			elif st == St.LUNGE:
-				raise_amt = -0.4
-			n2.rotation = Vector3(b2.x + raise_amt, b2.y, b2.z)
+				raise_amt = -0.45
+			else:
+				raise_amt = sin(_anim_t * 1.4 + (0.0 if s.ends_with("L") else 1.4)) * 0.08 * moving
+			n2.rotation = Vector3(b2.x + raise_amt, b2.y, b2.z + raise_amt * 0.15)
 	for g: String in ["BladeGlowL", "BladeGlowR"]:
 		var gn := _get_part(g)
 		if gn != null:
-			var glow := 1.0 + (1.6 * windup_k if st == St.WINDUP else 0.0)
+			var glow := (
+				1.0 + (1.6 * windup_k if st == St.WINDUP else 0.0) + 0.08 * sin(_anim_t * 9.0)
+			)
 			gn.scale = Vector3.ONE * glow
+	# head: snaps toward the player, snarls (pitch) in a windup, sways when moving
+	var hd := _get_part("Head")
+	if hd != null:
+		var hb: Vector3 = _part_base_rot.get("Head", Vector3.ZERO)
+		var yaw := 0.0
+		var pitch := 0.0
+		if player != null and player.alive:
+			var to_p := (
+				player.global_position
+				+ Vector3(0.0, 1.0, 0.0)
+				- (global_position + Vector3(0.0, 0.7, 0.0))
+			)
+			var flat_d := Vector2(to_p.x, to_p.z).length()
+			if flat_d < 24.0:
+				yaw = clampf(wrapf(atan2(-to_p.x, -to_p.z) - _yaw, -PI, PI), -0.55, 0.55)
+				pitch = clampf(-atan2(to_p.y, maxf(flat_d, 0.01)), -0.3, 0.3)
+		pitch += 0.28 * windup_k - 0.18 * (1.0 if st == St.LUNGE else 0.0)
+		yaw += sin(_anim_t * 0.9) * 0.12 * moving
+		hd.rotation = Vector3(hb.x + pitch, hb.y + yaw, hb.z + sin(_anim_t * 1.7) * 0.06 * moving)
+	# body bank into the strafing direction and flinch when staggered
+	model.rotation.z = (
+		sin(_anim_t * 1.35) * 0.06 * moving
+		+ 0.22 * clampf(stagger_timer * 3.0, 0.0, 1.0) * sin(_anim_t * 30.0)
+	)
+	model.rotation.x = 0.05 * moving + 0.12 * windup_k

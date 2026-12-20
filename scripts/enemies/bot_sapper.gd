@@ -210,8 +210,9 @@ func _blow_up(info: Dictionary) -> void:
 
 func _anim_parts(_delta: float, _moving: float) -> void:
 	var bob := sin(_anim_t * 0.9) * 0.07
+	var prog := 0.0
 	if fusing:
-		var prog := 1.0 - clampf(fuse_t / FUSE_TIME, 0.0, 1.0)
+		prog = 1.0 - clampf(fuse_t / FUSE_TIME, 0.0, 1.0)
 		bob += sin(_anim_t * (10.0 + 26.0 * prog)) * 0.03
 		if _beacon_light != null:
 			_beacon_light.light_energy = (
@@ -219,7 +220,17 @@ func _anim_parts(_delta: float, _moving: float) -> void:
 			)
 	model.position.y = bob
 	model.rotation.y = sin(_anim_t * 0.45) * 0.18
+	model.rotation.z = sin(_anim_t * 1.1) * 0.04 + sin(_anim_t * 38.0) * 0.035 * prog
+	model.rotation.x = sin(_anim_t * 0.8 + 1.0) * 0.04
 	var beacon := _get_part("Beacon")
 	if beacon != null:
 		var bs := 1.0 + (0.5 + 0.5 * sin(_anim_t * 22.0)) * (0.9 if fusing else 0.15)
 		beacon.scale = Vector3.ONE * bs
+		beacon.rotation.y = _anim_t * (1.2 + 9.0 * prog)
+	var legs := ["LegFL", "LegFR", "LegBL", "LegBR"]
+	for i in 4:
+		var n := _get_part(legs[i])
+		if n != null:
+			var b: Vector3 = _part_base_rot.get(legs[i], Vector3.ZERO)
+			var sway := sin(_anim_t * 2.2 + float(i) * 1.6) * (0.2 + 0.25 * prog)
+			n.rotation = Vector3(b.x + sway, 0.0, b.z + cos(_anim_t * 1.7 + float(i) * 1.3) * 0.09)

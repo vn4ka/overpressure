@@ -20,6 +20,12 @@ var stomp_cd := 0.6
 var stomp_windup := -1.0
 var _muzzle: Node3D = null
 var _step_t := 0.0
+var _cannon_recoil := 0.0
+var _cannon_base_pos := Vector3.ZERO
+var _shield_base_pos := Vector3.ZERO
+var _head_yaw := 0.0
+var _head_pitch := 0.0
+var _torso_pitch := 0.0
 
 
 func _init() -> void:
@@ -43,6 +49,12 @@ func _setup() -> void:
 	volley_cd = _rng.randf_range(1.0, 2.2)
 	stomp_cd = _rng.randf_range(0.4, 1.2)
 	_muzzle = model.find_child("Muzzle", true, false) as Node3D
+	var cn := _get_part("Cannon")
+	if cn != null:
+		_cannon_base_pos = cn.position
+	var sh := _get_part("Shield")
+	if sh != null:
+		_shield_base_pos = sh.position
 
 
 func blast_damage_mult() -> float:
@@ -152,6 +164,7 @@ func _fire_heavy_bolt() -> void:
 	basis = basis.rotated(Vector3.UP, deg_to_rad(_rng.randf_range(-2.4, 2.4)))
 	basis = basis.rotated(basis.x, deg_to_rad(_rng.randf_range(-1.8, 1.8)))
 	var dir := -basis.z
+	_cannon_recoil = 1.0
 	var proj := EnemyProjectile.new()
 	proj.shooter = self
 	proj.damage = 11.0
@@ -266,21 +279,67 @@ func _blow_up(info: Dictionary) -> void:
 
 
 func _anim_parts(delta: float, moving: float) -> void:
-	var sw := sin(_anim_t * 0.9) * 0.32 * moving
-	_set_part_rot("ThighL", Vector3(_br("ThighL").x + sw, _br("ThighL").y, _br("ThighL").z))
-	_set_part_rot("ThighR", Vector3(_br("ThighR").x - sw, _br("ThighR").y, _br("ThighR").z))
-	_set_part_rot("ShinL", Vector3(_br("ShinL").x - sw * 0.5, _br("ShinL").y, _br("ShinL").z))
-	_set_part_rot("ShinR", Vector3(_br("ShinR").x + sw * 0.5, _br("ShinR").y, _br("ShinR").z))
+	_cannon_recoil = maxf(0.0, _cannon_recoil - delta * 4.5)
+	var ph := _anim_t * 0.9
+	var sw := sin(ph) * 0.4 * moving
+	# heavy gait: hips, knees, feet
+	_set_part_rot("ThighL", Vector3(_br("ThighL").x + sw, 0.0, 0.0))
+	_set_part_rot("ThighR", Vector3(_br("ThighR").x - sw, 0.0, 0.0))
+	var bl := maxf(0.0, -cos(ph)) * 0.72 * moving
+	var br := maxf(0.0, cos(ph)) * 0.72 * moving
+	_set_part_rot("ShinL", Vector3(_br("ShinL").x - bl, 0.0, 0.0))
+	_set_part_rot("ShinR", Vector3(_br("ShinR").x - br, 0.0, 0.0))
+	_set_part_rot("FootL", Vector3(bl * 0.42 - sw * 0.18, 0.0, 0.0))
+	_set_part_rot("FootR", Vector3(br * 0.42 + sw * 0.18, 0.0, 0.0))
+	var wind := 0.0
+	if stomp_windup >= 0.0:
+		wind = clampf(1.0 - stomp_windup / STOMP_WINDUP, 0.0, 1.0)
+	# torso: heavy hunch, counter-twist, rises then slams on a stomp
+	var want_torso := 0.06 * moving + (0.22 * wind if stomp_windup >= 0.0 else 0.0)
+	_torso_pitch = lerpf(_torso_pitch, want_torso, clampf(delta * 8.0, 0.0, 1.0))
+	_set_part_rot("Torso", Vector3(_torso_pitch, sin(ph) * 0.07 * moving, sin(ph) * 0.03 * moving))
+	# cannon arm: recoil kick back + up, idle sway
+	var cn := _get_part("Cannon")
+	if cn != null:
+		cn.position = (
+			_cannon_base_pos + Vector3(0.0, 0.012 * sin(ph * 2.0) * moving, _cannon_recoil * 0.16)
+		)
+		cn.rotation = Vector3(-_cannon_recoil * 0.13 + 0.06 * moving, sin(ph) * 0.04 * moving, 0.0)
+	# tower shield: sways with the stride, braces forward during a stomp windup
+	var sh := _get_part("Shield")
+	if sh != null:
+		sh.position = (
+			_shield_base_pos + Vector3(0.0, 0.018 * sin(ph * 2.0 + 0.6) * moving, -0.1 * wind)
+		)
+		sh.rotation = Vector3(-0.05 * wind, 0.05 * sin(ph) * moving, 0.03 * sin(ph + 0.5) * moving)
+	# head: glares at the player
+	var want_yaw := 0.0
+	var want_pitch := -0.15 * wind
+	if player != null and player.alive:
+		var eye := global_position + Vector3(0.0, 2.38, 0.0)
+		var to_p := player.global_position + Vector3(0.0, 1.1, 0.0) - eye
+		var flat_d := Vector2(to_p.x, to_p.z).length()
+		if flat_d < 34.0:
+			want_yaw = clampf(wrapf(atan2(-to_p.x, -to_p.z) - _yaw, -PI, PI), -0.55, 0.55)
+			want_pitch += clampf(-atan2(to_p.y, maxf(flat_d, 0.01)), -0.25, 0.28)
+	_head_yaw = lerp_angle(_head_yaw, want_yaw, clampf(delta * 4.0, 0.0, 1.0))
+	_head_pitch = lerpf(_head_pitch, want_pitch, clampf(delta * 4.0, 0.0, 1.0))
+	_set_part_rot("Head", Vector3(_head_pitch, _head_yaw, 0.0))
 	var crouch := 0.0
 	if stomp_windup >= 0.0:
-		crouch = -0.22 * clampf(1.0 - stomp_windup / STOMP_WINDUP, 0.0, 1.0)
-	model.position.y = absf(sin(_anim_t * 0.9)) * 0.05 * moving + crouch
+		crouch = -0.22 * wind
+	crouch += 0.05 * clampf(stagger_timer * 2.0, 0.0, 1.0)
+	model.position.y = absf(sin(ph)) * 0.05 * moving + crouch
 	if moving > 0.3:
 		_step_t -= delta * moving
 		if _step_t <= 0.0:
 			_step_t = 0.55
 			Audio.play_sfx_3d(
-				"res://assets/audio/sfx/bulwark_step.wav",
+				(
+					"res://assets/sfx/bulwark_step.wav"
+					if false
+					else "res://assets/audio/sfx/bulwark_step.wav"
+				),
 				global_position,
 				-4.0,
 				_rng.randf_range(0.92, 1.06),

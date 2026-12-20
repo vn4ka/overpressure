@@ -328,6 +328,118 @@ def tread_plate(n=512):
     save_rgb(ENV / "tread_plate_normal.png", normal_from_height(gblur(h + 0.2 * med, 0.8), 10.0))
 
 
+# ---------- v2 textures: bot armor, city facades, asphalt ----------
+def bot_armor(n=512):
+    """Neutral light-grey sci-fi armor plating (tintable) with seams, rivets and wear."""
+    u, v = grid(n)
+    big = n01(spectral(n, 2.2, 301))
+    med = n01(spectral(n, 1.3, 302))
+    fine = n01(spectral(n, 0.5, 303))
+    # panel seams: brick-offset plates
+    row = np.floor(v * 4.0)
+    off = (row % 2) * 0.5
+    px = ((u * 2.0 + off) % 1.0)
+    py = ((v * 4.0) % 1.0)
+    sx = np.minimum(px, 1.0 - px) / 2.0
+    sy = np.minimum(py, 1.0 - py) / 4.0
+    seam = np.clip(np.exp(-(sx / 0.0032) ** 2) + np.exp(-(sy / 0.0032) ** 2), 0, 1)
+    # inset step around each plate
+    inset = np.clip(np.exp(-((sx - 0.016) / 0.012) ** 2) + np.exp(-((sy - 0.014) / 0.011) ** 2), 0, 1) * (1 - seam)
+    # rivets in plate corners
+    rv = np.zeros((n, n))
+    for k in range(4):
+        for j in range(4):
+            ox = ((k % 2) * 0.5 + off * 0.0)  # corners relative to untinted grid
+    for gy in range(4):
+        o = (gy % 2) * 0.5
+        for gx in range(2):
+            for fx, fy in ((0.07, 0.08), (0.43, 0.08), (0.07, 0.42), (0.43, 0.42)):
+                cx = (gx * 1.0 + o + fx) / 2.0
+                cy = (gy + fy) / 4.0
+                dx = (u - cx + 0.5) % 1.0 - 0.5
+                dy = (v - cy + 0.5) % 1.0 - 0.5
+                rv = np.maximum(rv, np.exp(-((dx * dx + dy * dy) / 0.00007)))
+    rivet = np.clip(rv, 0, 1) * (1 - seam)
+    # micro scratches: anisotropic streaks
+    scr = (n01(spectral(n, 0.9, 304, ax=0.35, ay=1.6)) > 0.90).astype(np.float64)
+    scr = gblur(scr, 0.6)
+    scr2 = (n01(spectral(n, 0.9, 305, ax=1.7, ay=0.3)) > 0.92).astype(np.float64)
+    scr = np.clip(scr * 2.0 + scr2 * 1.5, 0, 1)
+    # chipped edges near seams
+    edge_wear = np.clip(np.exp(-((sx - 0.006) / 0.006) ** 2) + np.exp(-((sy - 0.005) / 0.005) ** 2), 0, 1) * smooth(0.45, 0.8, med)
+    base = 0.64 + 0.10 * (big - 0.5) + 0.05 * (med - 0.5) + 0.03 * (fine - 0.5)
+    base = base - 0.30 * seam - 0.06 * inset + 0.10 * rivet + 0.07 * scr + 0.07 * edge_wear
+    rgb = np.stack([base * 1.0, base * 0.995, base * 0.985], -1)
+    # blue-ish clearcoat tint variation
+    rgb[..., 2] += 0.025 * (big - 0.5)
+    save_rgb(ENV / "bot_armor_albedo.png", rgb)
+    h = 0.35 * big + 0.18 * med + 0.08 * fine - 0.9 * seam - 0.25 * inset + 0.55 * rivet - 0.05 * scr
+    save_rgb(ENV / "bot_armor_normal.png", normal_from_height(gblur(h, 0.7), 7.0))
+
+
+def facade(name, seed, wall_rgb, lit_ratio, warm_rgb, cool_rgb, n=1024, cols=8, rows=8, window_w=0.62, window_h=0.56):
+    """Tileable futuristic building facade: albedo + emissive window map."""
+    u, v = grid(n)
+    big = n01(spectral(n, 2.0, seed))
+    fine = n01(spectral(n, 0.6, seed + 1))
+    cu = (u * cols) % 1.0
+    cv = (v * rows) % 1.0
+    # window rectangle centred in each cell (u width = window_w, v height = window_h)
+    wx = np.abs(cu - 0.5)
+    wy = np.abs(cv - 0.5)
+    in_w = ((wx < window_w * 0.5) & (wy < window_h * 0.5)).astype(np.float64)
+    frame = ((wx < window_w * 0.5 + 0.045) & (wy < window_h * 0.5 + 0.04)).astype(np.float64) - in_w
+    # mullions: vertical + horizontal bar in window
+    mull = in_w * (((np.abs(cu - 0.5) < 0.018) | (np.abs(cv - 0.5) < 0.022))).astype(np.float64)
+    glass = in_w * (1.0 - mull)
+    # cell index for per-window random lighting (hash per cell, periodic)
+    ci = np.floor(u * cols).astype(int) % cols
+    cj = np.floor(v * rows).astype(int) % rows
+    rng = np.random.default_rng(seed + 7)
+    r_cell = rng.random((rows, cols))
+    r_kind = rng.random((rows, cols))
+    r_bright = rng.random((rows, cols))
+    lit = (r_cell[cj, ci] < lit_ratio).astype(np.float64) * glass
+    lit_warm = lit * (r_kind[cj, ci] < 0.62)
+    lit_cool = lit * (1.0 - (r_kind[cj, ci] < 0.62))
+    bright = (0.45 + 0.55 * r_bright[cj, ci])
+    # vertical gradient inside a window (brighter top like a lit room ceiling)
+    grad = np.clip((cv - 0.5) / (window_h * 0.5), -1, 1)
+    room = 0.6 + 0.4 * (grad * 0.5 + 0.5)
+    wall_base = np.array(wall_rgb)[None, None, :] * (0.72 + 0.4 * (big[..., None] - 0.5) + 0.12 * (fine[..., None] - 0.5))
+    # horizontal floor bands + vertical pilasters
+    band = np.clip(np.exp(-(((cv) % 1.0 - 0.0) / 0.03) ** 2) + np.exp(-(((cv) % 1.0 - 0.04) / 0.02) ** 2), 0, 1)
+    wall = wall_base * (1.0 - 0.35 * band[..., None])
+    frame_c = np.array(wall_rgb)[None, None, :] * 0.45 + 0.02
+    glass_dark = np.array([0.03, 0.05, 0.08])[None, None, :] * (0.7 + 0.5 * big[..., None])
+    rgb = wall * (1.0 - in_w[..., None]) + frame_c * frame[..., None] + glass_dark * glass[..., None]
+    rgb = rgb * (1.0 - mull[..., None]) + frame_c * 0.8 * mull[..., None]
+    # lit windows tinted in albedo slightly
+    rgb = rgb + (lit_warm[..., None] * np.array(warm_rgb)[None, None, :] * 0.25 * (bright * room)[..., None])
+    save_rgb(ENV / f"facade_{name}_albedo.png", np.clip(rgb, 0, 1))
+    # emissive map: lit windows only (plus a thin strip light on every 4th floor for sci-fi feel)
+    em = (
+        lit_warm[..., None] * np.array(warm_rgb)[None, None, :] * (bright * room)[..., None]
+        + lit_cool[..., None] * np.array(cool_rgb)[None, None, :] * (bright * room)[..., None]
+    )
+    strip = (np.abs(cv - 0.03) < 0.012).astype(np.float64) * (1.0 - in_w) * ((np.floor(u * cols).astype(int) % 2 == 0).astype(np.float64))
+    em = em + strip[..., None] * np.array(cool_rgb)[None, None, :] * 0.55
+    save_rgb(ENV / f"facade_{name}_emissive.png", np.clip(em, 0, 1))
+
+
+def asphalt(n=512):
+    big = n01(spectral(n, 2.2, 401))
+    med = n01(spectral(n, 1.2, 402))
+    fine = n01(spectral(n, 0.3, 403))
+    base = 0.085 + 0.045 * (big - 0.5) + 0.03 * (med - 0.5) + 0.025 * (fine - 0.5)
+    patch = smooth(0.6, 0.85, n01(spectral(n, 2.6, 404)))
+    base = base + 0.03 * patch
+    rgb = np.stack([base * 1.0, base * 0.99, base * 1.03], -1)
+    save_rgb(ENV / "asphalt_albedo.png", np.clip(rgb, 0, 1))
+    h = 0.35 * big + 0.3 * med + 0.35 * fine
+    save_rgb(ENV / "asphalt_normal.png", normal_from_height(gblur(h, 0.6), 5.0))
+
+
 # ---------- FX sprites ----------
 def fx_sprites():
     n = 128
@@ -408,6 +520,12 @@ def main():
     barrel_red()
     rusty_steel()
     tread_plate()
+    bot_armor()
+    facade("arc9_dark", 501, (0.20, 0.22, 0.26), 0.34, (1.0, 0.62, 0.30), (0.30, 0.72, 1.0))
+    facade("arc9_teal", 502, (0.12, 0.22, 0.24), 0.38, (1.0, 0.70, 0.36), (0.20, 0.92, 0.88))
+    facade("kepler_pearl", 503, (0.52, 0.56, 0.62), 0.30, (1.0, 0.55, 0.75), (0.35, 0.95, 1.0))
+    facade("vesta_ice", 504, (0.30, 0.36, 0.44), 0.26, (0.55, 0.85, 1.0), (0.72, 0.9, 1.0))
+    asphalt()
     fx_sprites()
     print("textures done:", len(list(ENV.iterdir())), "env,", len(list(FX.iterdir())), "fx,", len(list(DEC.iterdir())), "decals")
 

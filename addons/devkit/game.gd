@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS := {
 	"volumetric_fog": true,
 	"shadows": true,
 	"particle_density": 1.0,
+	"parry_melee": true,
 }
 
 ## Built-in quality presets (tuned so "ultra" uses the RTX 5060 Ti Blackwall to the fullest).
@@ -445,3 +446,12 @@ func load_game(slot: int = 0) -> Dictionary:
 
 func has_save(slot: int = 0) -> bool:
 	return FileAccess.file_exists("%s/slot_%d.json" % [SAVE_DIR, slot])
+
+
+## Deletes a save slot (used when the campaign is finished).
+func clear_save(slot: int = 0) -> void:
+	var path := "%s/slot_%d.json" % [SAVE_DIR, slot]
+	if FileAccess.file_exists(path):
+		var d := DirAccess.open(SAVE_DIR)
+		if d != null:
+			d.remove("slot_%d.json" % slot)

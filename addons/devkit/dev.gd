@@ -33,6 +33,8 @@ const OVERLAY_REFRESH_SEC := 0.2
 const MAX_METRIC_SAMPLES := 200000
 
 var no_mouselook := false
+## When true (--skip-transit, set by scripted playtests) start_game jumps straight into the chapter.
+var skip_transit := false
 var _args: Dictionary = {}
 var _collect_metrics := false
 var _running_playtest := false
@@ -54,6 +56,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_args = _parse_args(OS.get_cmdline_user_args())
 	no_mouselook = bool(_args.get("no_mouselook", false))
+	skip_transit = bool(_args.get("skip_transit", false))
+	if _args.has("fresh_save"):
+		Game.clear_save(0)
 	if _args.has("mute"):
 		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
 	_overlay_visible = (

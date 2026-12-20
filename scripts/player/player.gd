@@ -127,7 +127,7 @@ func _ready() -> void:
 	camera.name = "Camera"
 	camera.fov = BASE_FOV
 	camera.near = 0.03
-	camera.far = 260.0
+	camera.far = 480.0
 	camera.current = true
 	head.add_child(camera)
 	weapons = Weapons.new()
@@ -570,6 +570,10 @@ func try_parry() -> void:
 	_parry_cd = PARRY_COOLDOWN
 	if weapons != null:
 		weapons.play_parry_anim()
+		# Setting "parry_melee": with the REAVER blade equipped, a parry also lashes out
+		# with a wide blade strike (hits bots / deflects bolts in front of you).
+		if bool(Game.settings.get("parry_melee", true)) and weapons.current == 3:
+			weapons.trigger_parry_strike()
 
 
 ## Called by projectiles / melee attackers. Returns true when the attack is parried.

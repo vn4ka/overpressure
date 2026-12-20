@@ -115,7 +115,7 @@ func _assign_slots() -> void:
 		b.desired_pos = target
 		b.has_desired = true
 	for b in alive:
-		if b.kind == "stinger" or b.kind == "sapper":
+		if b.kind == "stinger" or b.kind == "sapper" or b.kind == "warden":
 			b.desired_pos = Vector3(player.global_position.x, 0.0, player.global_position.z)
 			b.has_desired = true
 

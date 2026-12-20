@@ -86,4 +86,18 @@ static func detonate(tree: SceneTree, origin: Vector3, cfg: Dictionary = {}) -> 
 	var swarm := tree.get_first_node_in_group("gpu_swarm")
 	if swarm != null and swarm.has_method("push_blast"):
 		swarm.call("push_blast", origin, sw.radius, sw.power)
+	# Rigid-body debris chunks (real collision physics, also pushed by later shockwaves)
+	var dens := clampf(float(Game.settings.get("particle_density", 1.0)), 0.25, 2.0)
+	var n_debris := int(round((2.0 + sw.radius * 0.4) * clampf(sw.fx_scale, 0.4, 1.4) * dens))
+	for i in n_debris:
+		var d := (
+			Vector3(randf_range(-1.0, 1.0), randf_range(0.35, 1.0), randf_range(-1.0, 1.0))
+			. normalized()
+		)
+		PhysicsProp.spawn_debris(
+			tree,
+			origin + d * 0.3,
+			d * randf_range(3.0, 6.5) * sqrt(clampf(sw.power / 20.0, 0.5, 1.6)),
+			clampf(sw.fx_scale, 0.6, 1.4) * 0.9
+		)
 	return sw

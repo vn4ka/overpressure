@@ -55,7 +55,7 @@
 
     {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
     {"type": "call", "node": "/root/Main", "method": "debug_set_hp", "args": [100.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 13.0, 0.0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 20.5, 0.0]},
     {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [4]},
     {"type": "wait", "seconds": 0.25},
     {"type": "shot", "name": "06_thumper_ready"},

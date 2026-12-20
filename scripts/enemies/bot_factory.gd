@@ -13,5 +13,7 @@ static func create(kind: String) -> BotBase:
 			return Sapper.new()
 		"bulwark":
 			return Bulwark.new()
+		"warden":
+			return Warden.new()
 	push_error("BotFactory: unknown bot kind '%s'" % kind)
 	return Trooper.new()

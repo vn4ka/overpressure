@@ -75,6 +75,19 @@ var _capture_slot := -1
 var _capture_button: Button = null
 var _gpu_info_label: Label
 var _dbg_buttons: Dictionary = {}
+var _subtitle_label: Label
+var _subtitle_t := 0.0
+var _results_lock_t := 0.0
+var _btn_deploy: Button
+var _btn_new: Button
+var _transit_root: Control
+var _transit_kind: Label
+var _transit_title: Label
+var _transit_sub: Label
+var _transit_place: Label
+var _transit_prompt: Label
+var _transit_fill: ColorRect
+var _transit_can_skip := false
 
 
 func _ready() -> void:
@@ -86,6 +99,7 @@ func _ready() -> void:
 	_build_vignette()
 	_build_play_hud()
 	_build_overlays()
+	_build_transit()
 	_build_settings()
 	_apply_theme_fonts()
 	show_title()
@@ -369,6 +383,13 @@ func _build_play_hud() -> void:
 	_place(_hints_label, 4, -640.0, 420.0, 1280.0, 22.0)
 	_play_root.add_child(_hints_label)
 
+	_subtitle_label = _label("", _f_mono, 23, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_outline(_subtitle_label, 8, Color(0.01, 0.015, 0.03, 0.92))
+	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_place(_subtitle_label, 4, -620.0, 300.0, 1240.0, 76.0)
+	_subtitle_label.modulate.a = 0.0
+	_play_root.add_child(_subtitle_label)
+
 	_banner_label = _label("", _f_bebas, 84, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	_outline(_banner_label, 12)
 	_place(_banner_label, 4, -600.0, -300.0, 1200.0, 90.0)
@@ -400,13 +421,13 @@ func _build_overlays() -> void:
 	_place(accent_line, 4, -420.0, -158.0, 840.0, 5.0)
 	_title_root.add_child(accent_line)
 	var sub := _label(
-		"S H O C K W A V E   C O M B A T   P R O T O C O L",
+		"S H O C K W A V E   C O M B A T   P R O T O C O L   / /   T H R E E   W O R L D S",
 		_f_mono,
-		26,
+		24,
 		COL_ACCENT,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	_place(sub, 4, -600.0, -142.0, 1200.0, 36.0)
+	_place(sub, 4, -640.0, -142.0, 1280.0, 36.0)
 	_title_root.add_child(sub)
 	_deploy_label = _label("CLICK TO DEPLOY", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	_outline(_deploy_label, 8)
@@ -417,15 +438,22 @@ func _build_overlays() -> void:
 	row.add_theme_constant_override("separation", 22)
 	_place(row, 4, -520.0, 112.0, 1040.0, 60.0)
 	_title_root.add_child(row)
-	var b_deploy := _button("DEPLOY", 40, 250.0)
+	var b_deploy := _button("DEPLOY", 40, 300.0)
 	b_deploy.pressed.connect(func() -> void: menu_action.emit("deploy"))
 	row.add_child(b_deploy)
-	var b_settings := _button("SETTINGS", 40, 250.0)
+	_btn_deploy = b_deploy
+	var b_new := _button("NEW CAMPAIGN", 40, 260.0)
+	b_new.pressed.connect(func() -> void: menu_action.emit("new_run"))
+	b_new.visible = false
+	row.add_child(b_new)
+	_btn_new = b_new
+	var b_settings := _button("SETTINGS", 40, 220.0)
 	b_settings.pressed.connect(func() -> void: open_settings("graphics"))
 	row.add_child(b_settings)
-	var b_quit := _button("QUIT", 40, 220.0)
+	var b_quit := _button("QUIT", 40, 170.0)
 	b_quit.pressed.connect(func() -> void: menu_action.emit("quit"))
 	row.add_child(b_quit)
+	_dbg_buttons["new_run"] = b_new
 	_dbg_buttons["deploy"] = b_deploy
 	_dbg_buttons["settings"] = b_settings
 	_dbg_buttons["quit"] = b_quit
@@ -434,7 +462,8 @@ func _build_overlays() -> void:
 		+ "SPACE jump — HOLD for bunny-hop · SHIFT dash (i-frames) · CTRL slide on ground / GROUND SLAM in the air\n"
 		+ "F parry (reflect bolts, stagger rushers, defuse sappers) · R reload · 1-5 weapons · Q cycle · ESC pause\n\n"
 		+ "1 BREACHER shotgun + Core Eject  ·  2 LANCE railgun  ·  3 TREMOR rockets  ·  4 REAVER plasma cleaver  ·  5 THUMPER shock launcher\n"
-		+ "Survive 10 waves. Ride shockwaves, parry everything, keep the style rank alive."
+		+ "Six chapters across three worlds — ARC-9, KEPLER-442b and VESTA-9. Fly between planets,\n"
+		+ 'drop into open districts. Break the rogue AI "OVERPRESSURE" zone by zone.'
 	)
 	var ctrl := _label(
 		controls_text, _f_mono, 17, Color(0.78, 0.83, 0.9), HORIZONTAL_ALIGNMENT_CENTER
@@ -443,7 +472,7 @@ func _build_overlays() -> void:
 	_place(ctrl, 4, -870.0, 186.0, 1740.0, 190.0)
 	_title_root.add_child(ctrl)
 	_title_hint = _label(
-		"v1.1 · Godot 4.8 Forward+ / Vulkan · GPU compute particles + FSR 2.2 · all assets original",
+		"v2.0 · Godot 4.8 Forward+ / Vulkan · open worlds + interplanetary transit · GPU compute particles · original assets",
 		_f_mono,
 		15,
 		COL_DIM,
@@ -523,6 +552,111 @@ func _build_overlays() -> void:
 
 
 # ------------------------------------------------------------------ build: settings menu
+func _build_transit() -> void:
+	_transit_root = Control.new()
+	_transit_root.name = "Transit"
+	_transit_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_full(_transit_root)
+	_transit_root.visible = false
+	add_child(_transit_root)
+	var top := _rect(Color(0.0, 0.0, 0.0, 0.82))
+	top.anchor_right = 1.0
+	top.offset_bottom = 64.0
+	_transit_root.add_child(top)
+	var bot := _rect(Color(0.0, 0.0, 0.0, 0.82))
+	bot.anchor_top = 1.0
+	bot.anchor_right = 1.0
+	bot.anchor_bottom = 1.0
+	bot.offset_top = -64.0
+	_transit_root.add_child(bot)
+	_transit_kind = _label(
+		"INTERPLANETARY TRANSIT", _f_mono, 24, COL_ACCENT, HORIZONTAL_ALIGNMENT_LEFT
+	)
+	_outline(_transit_kind, 6)
+	_place(_transit_kind, 2, 96.0, 352.0, 1400.0, 32.0)
+	_transit_root.add_child(_transit_kind)
+	_transit_title = _label(
+		"ARC-9  →  KEPLER-442b", _f_bebas, 104, COL_TEXT, HORIZONTAL_ALIGNMENT_LEFT
+	)
+	_outline(_transit_title, 12)
+	_place(_transit_title, 2, 90.0, 244.0, 1720.0, 108.0)
+	_transit_root.add_child(_transit_title)
+	var line := _rect(COL_ACCENT)
+	_place(line, 2, 96.0, 232.0, 360.0, 4.0)
+	_transit_root.add_child(line)
+	_transit_sub = _label(
+		"CHAPTER 01 // DOCKLANDS", _f_mono, 26, COL_CYAN, HORIZONTAL_ALIGNMENT_LEFT
+	)
+	_outline(_transit_sub, 6)
+	_place(_transit_sub, 2, 96.0, 190.0, 1500.0, 36.0)
+	_transit_root.add_child(_transit_sub)
+	_transit_place = _label("", _f_mono, 19, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	_outline(_transit_place, 4)
+	_place(_transit_place, 2, 96.0, 160.0, 1500.0, 28.0)
+	_transit_root.add_child(_transit_place)
+	var bar_bg := _rect(Color(0.1, 0.12, 0.16, 0.85))
+	_place(bar_bg, 2, 96.0, 134.0, 720.0, 6.0)
+	_transit_root.add_child(bar_bg)
+	_transit_fill = _rect(COL_ACCENT)
+	_place(_transit_fill, 2, 96.0, 134.0, 0.0, 6.0)
+	_transit_root.add_child(_transit_fill)
+	_transit_prompt = _label(
+		"TRANSIT IN PROGRESS...", _f_mono, 22, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	_outline(_transit_prompt, 6)
+	_place(_transit_prompt, 3, 96.0, 88.0, 700.0, 32.0)
+	_transit_root.add_child(_transit_prompt)
+
+
+func show_transit(info: Dictionary) -> void:
+	_title_root.visible = false
+	_play_root.visible = false
+	_pause_root.visible = false
+	_results_root.visible = false
+	_settings_root.visible = false
+	_transit_root.visible = true
+	var to_p: Dictionary = info.get("to", {})
+	var from_p: Dictionary = info.get("from", {})
+	_transit_kind.text = str(info.get("kind", "INTERPLANETARY TRANSIT"))
+	_transit_title.text = (
+		"%s  →  %s" % [str(from_p.get("name", "ORBIT")), str(to_p.get("name", "TARGET"))]
+	)
+	_transit_sub.text = (
+		"CHAPTER %02d // %s" % [int(info.get("chapter", 1)), str(info.get("title", ""))]
+	)
+	_transit_place.text = "%s  —  %s" % [str(to_p.get("tag", "")), str(info.get("place", ""))]
+	if to_p.has("transit_color"):
+		_transit_kind.add_theme_color_override("font_color", to_p.transit_color)
+	else:
+		_transit_kind.add_theme_color_override("font_color", COL_ACCENT)
+	set_transit_progress(0.0, false)
+
+
+func set_transit_progress(p: float, can_skip: bool) -> void:
+	_transit_can_skip = can_skip
+	_transit_fill.offset_right = _transit_fill.offset_left + 720.0 * clampf(p, 0.0, 1.0)
+	if can_skip:
+		_transit_prompt.text = "SPACE / LMB  —  DEPLOY NOW"
+	else:
+		_transit_prompt.text = "TRANSIT IN PROGRESS..."
+
+
+func hide_transit() -> void:
+	_transit_root.visible = false
+
+
+func debug_transit_visible() -> bool:
+	return _transit_root.visible
+
+
+func debug_transit_title() -> String:
+	return _transit_title.text
+
+
+func debug_results_text() -> String:
+	return _results_title.text + " | " + _results_sub.text
+
+
 func _build_settings() -> void:
 	_settings_root = Control.new()
 	_settings_root.name = "Settings"
@@ -840,6 +974,11 @@ func _build_controls_tab() -> void:
 		COL_DIM
 	)
 	_settings_content.add_child(hint)
+	_add_check(
+		"MELEE STRIKE ON PARRY (REAVER BLADE)",
+		bool(Game.settings.get("parry_melee", true)),
+		func(on: bool) -> void: Game.set_setting("parry_melee", on)
+	)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1720.0, 640.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -918,12 +1057,30 @@ func _finish_capture(ev: InputEvent) -> void:
 
 
 # ------------------------------------------------------------------ public API
+func _refresh_title_buttons() -> void:
+	if _btn_deploy == null:
+		return
+	var saved := int(Game.load_game(0).get("chapter", 1))
+	if saved > 1:
+		_btn_deploy.text = "CONTINUE · CH.%02d" % saved
+		_btn_new.visible = true
+	else:
+		_btn_deploy.text = "DEPLOY"
+		_btn_new.visible = false
+
+
+func debug_title_deploy_text() -> String:
+	return _btn_deploy.text if _btn_deploy != null else ""
+
+
 func show_title() -> void:
+	_refresh_title_buttons()
 	_title_root.visible = true
 	_play_root.visible = false
 	_pause_root.visible = false
 	_results_root.visible = false
 	_settings_root.visible = false
+	_transit_root.visible = false
 
 
 func hide_title() -> void:
@@ -935,6 +1092,7 @@ func show_play() -> void:
 	_pause_root.visible = false
 	_results_root.visible = false
 	_settings_root.visible = false
+	_transit_root.visible = false
 	_play_root.visible = true
 
 
@@ -944,15 +1102,24 @@ func show_pause(on: bool) -> void:
 		_settings_root.visible = false
 
 
-func show_results(victory: bool, stats: Dictionary) -> void:
+func show_results(
+	victory: bool,
+	stats: Dictionary,
+	heading: String = "",
+	subheading: String = "",
+	body: String = "",
+	hint: String = ""
+) -> void:
 	_play_root.visible = false
 	_settings_root.visible = false
+	_transit_root.visible = false
 	_results_root.visible = true
-	_results_title.text = "ARENA CLEARED" if victory else "SIGNAL LOST"
+	if heading == "":
+		heading = "ARENA CLEARED" if victory else "SIGNAL LOST"
+	_results_title.text = heading
 	_results_title.add_theme_color_override("font_color", COL_ACCENT if victory else COL_RED)
-	_results_sub.text = "ALL 10 WAVES NEUTRALISED" if victory else "REDEPLOY TO TRY AGAIN"
-	var stats_txt := "WAVES CLEARED   %d / 10\n" % int(stats.get("waves_cleared", 0))
-	stats_txt += (
+	_results_sub.text = subheading
+	var stats_txt := (
 		"KILLS   %d          SCORE   %d          PEAK RANK   %s\n"
 		% [
 			int(stats.get("kills", 0)),
@@ -961,18 +1128,40 @@ func show_results(victory: bool, stats: Dictionary) -> void:
 		]
 	)
 	stats_txt += (
-		"PARRIES   %d          WAVE JUMPS   %d          AIRBURSTS   %d\n"
+		"PARRIES   %d          WAVE JUMPS   %d          AIRBURSTS   %d          SLAMS   %d\n"
 		% [
 			int(stats.get("parries", 0)),
 			int(stats.get("wave_jumps", 0)),
 			int(stats.get("airbursts", 0)),
+			int(stats.get("slams", 0)),
 		]
 	)
 	stats_txt += (
-		"SLAMS   %d          TIME   %s"
-		% [int(stats.get("slams", 0)), str(stats.get("time", "0:00"))]
+		"WAVES CLEARED   %d          TIME   %s"
+		% [int(stats.get("waves_cleared", 0)), str(stats.get("time", "0:00"))]
 	)
+	if body != "":
+		stats_txt += "\n\n" + body
 	_results_stats.text = stats_txt
+	_results_hint.text = hint if hint != "" else ("R  —  REDEPLOY          Q  —  TITLE")
+	_results_lock_t = 0.6
+
+
+func clear_subtitle() -> void:
+	_subtitle_t = 0.0
+	if _subtitle_label != null:
+		_subtitle_label.modulate.a = 0.0
+
+
+func show_subtitle(speaker: String, text: String, duration: float = 3.0) -> void:
+	if _subtitle_label == null:
+		return
+	if speaker == "":
+		_subtitle_label.text = text
+	else:
+		_subtitle_label.text = "%s  //  %s" % [speaker, text]
+	_subtitle_label.modulate.a = 1.0
+	_subtitle_t = duration
 
 
 func banner(text: String, sub: String = "", hold: float = 1.8, color: Color = COL_TEXT) -> void:
@@ -1045,7 +1234,24 @@ func update_play(info: Dictionary) -> void:
 	_parry_label.add_theme_color_override(
 		"font_color", COL_CYAN if bool(info.parry_ready) else COL_DIM
 	)
-	_wave_label.text = "WAVE %02d / %02d" % [int(info.wave), int(info.total_waves)]
+	var pfx := ""
+	if str(info.get("planet_name", "")) != "":
+		pfx = str(info.planet_name) + "  ·  "
+	if info.has("chapter"):
+		_wave_label.text = (
+			"%sCH.%02d/%02d  ·  WAVE %02d/%02d"
+			% [
+				pfx,
+				int(info.chapter),
+				int(info.chapter_count),
+				int(info.wave),
+				int(info.total_waves)
+			]
+		)
+	else:
+		_wave_label.text = (
+			"%sCH.01  ·  WAVE %02d/%02d" % [pfx, int(info.wave), int(info.total_waves)]
+		)
 	_enemy_label.text = "HOSTILES %d" % int(info.alive)
 	_score_label.text = "SCORE %06d" % int(info.score)
 	_inter_label.text = str(info.intermission_text)
@@ -1140,6 +1346,14 @@ func update_play(info: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _transit_root != null and _transit_root.visible:
+		_transit_prompt.modulate.a = ((0.55 + 0.45 * sin(_t * 6.0)) if _transit_can_skip else 0.35)
+	_results_lock_t = maxf(0.0, _results_lock_t - delta)
+	if _subtitle_t > 0.0 and _subtitle_label != null:
+		_subtitle_t -= delta
+		if _subtitle_t <= 0.0:
+			var stw := create_tween()
+			stw.tween_property(_subtitle_label, "modulate:a", 0.0, 0.4)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 2.4)
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("damage", _damage_flash)

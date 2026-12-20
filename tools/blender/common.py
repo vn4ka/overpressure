@@ -28,14 +28,22 @@ def mat(name, color=(0.5, 0.5, 0.5), metallic=0.0, roughness=0.5, emission=None,
     return m
 
 
-def tex_mat(name, albedo_rel, normal_rel=None, roughness=0.8, metallic=0.0, normal_strength=1.0, tint=(1, 1, 1)):
-    """Image-textured PBR material. Mesh UVs must already be scaled to tile counts."""
+def tex_mat(name, albedo_rel, normal_rel=None, roughness=0.8, metallic=0.0, normal_strength=1.0, tint=(1, 1, 1), emission_rel=None, emission_strength=0.0):
+    """Image-textured PBR material. Mesh UVs must already be scaled to tile counts.
+    emission_rel (optional): path to an emissive texture multiplied by emission_strength."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    if emission_rel:
+        eimg = bpy.data.images.load(os.path.join(TEX, emission_rel))
+        etex = nt.nodes.new("ShaderNodeTexImage")
+        etex.image = eimg
+        etex.location = (-520, 480)
+        nt.links.new(etex.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
     img = bpy.data.images.load(os.path.join(TEX, albedo_rel))
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
@@ -225,6 +233,7 @@ def export_glb(path, selection=None, apply_modifiers=True):
         export_extras=True,
         export_texcoords=True,
         export_normals=True,
+        export_tangents=True,
         export_materials="EXPORT",
         export_image_format="AUTO",
     )

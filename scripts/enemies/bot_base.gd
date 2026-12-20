@@ -28,6 +28,15 @@ const PART_NAMES := [
 	"BackCore",
 	"BladeGlowL",
 	"BladeGlowR",
+	"Torso",
+	"FootL",
+	"FootR",
+	"Weapon",
+	"Cannon",
+	"Shield",
+	"WingL",
+	"WingR",
+	"WingB",
 ]
 
 # --- identity / stats (subclass sets these in _init) ---

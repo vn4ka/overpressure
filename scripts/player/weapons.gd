@@ -79,6 +79,9 @@ const BLADE_RANGE: Array[float] = [3.0, 3.0, 3.5]
 const BLADE_HALF_ANGLE_DEG: Array[float] = [55.0, 55.0, 72.0]
 const BLADE_COOLDOWN: Array[float] = [0.36, 0.36, 0.54]
 const BLADE_HIT_DELAY := 0.07
+const PARRY_STRIKE_DAMAGE := 78.0
+const PARRY_STRIKE_RANGE := 3.4
+const PARRY_STRIKE_HALF_ANGLE_DEG := 76.0
 # Thumper (kinetic projector)
 const THUMPER_MAX_CHARGES := 3
 const THUMPER_REGEN := 1.9
@@ -124,6 +127,7 @@ var _swing_t := 0.0
 var _swing_idx := 0
 var _pending_hit := false
 var _pending_t := 0.0
+var _parry_strike := false
 
 # thumper state
 var _thumper_fire_cd := 0.0
@@ -217,6 +221,7 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		_cancel_charge()
 		_pending_hit = false
+		_parry_strike = false
 		_swing_t = 0.0
 		_flash_quad.visible = false
 		_parry_arc.visible = false
@@ -344,6 +349,7 @@ func switch_to(index: int) -> void:
 		_cancel_charge()
 	_reload_t = 0.0
 	_pending_hit = false
+	_parry_strike = false
 	_swing_t = 0.0
 	current = index
 	for i in _models.size():
@@ -600,6 +606,13 @@ func _resolve_blade_hit(idx: int) -> void:
 	var reach: float = BLADE_RANGE[idx]
 	var dmg: float = BLADE_DAMAGE[idx]
 	var cos_half := cos(deg_to_rad(BLADE_HALF_ANGLE_DEG[idx]))
+	var strike_kind := "melee_blade"
+	if _parry_strike:
+		_parry_strike = false
+		reach = PARRY_STRIKE_RANGE
+		dmg = PARRY_STRIKE_DAMAGE
+		cos_half = cos(deg_to_rad(PARRY_STRIKE_HALF_ANGLE_DEG))
+		strike_kind = "parry_blade"
 	var space := player.get_world_3d().direct_space_state
 	var any_hit := false
 	var any_kill := false
@@ -625,7 +638,7 @@ func _resolve_blade_hit(idx: int) -> void:
 		var res: Dictionary = bot.on_hitscan(
 			{
 				"damage": dmg,
-				"kind": "melee_blade",
+				"kind": strike_kind,
 				"weapon": "reaver",
 				"origin": origin,
 				"dir": dir,
@@ -771,6 +784,23 @@ func origin_ahead(forward: Vector3, dist: float) -> Vector3:
 
 
 # ------------------------------------------------------------------ shared
+## Parry + melee combo: called by Player.try_parry() when REAVER is equipped and the
+## "parry_melee" setting is on. Starts an immediate wide parry-slash (78 dmg, 76 deg arc,
+## deflects bolts) in addition to the normal parry.
+func trigger_parry_strike() -> void:
+	if current != 3 or not enabled or _pending_hit:
+		return
+	_swing_idx = 2
+	_swing_t = BLADE_SWING_TIME * 0.85
+	_pending_hit = true
+	_pending_t = 0.045
+	_parry_strike = true
+	_melee_cd = maxf(_melee_cd, 0.28)
+	_kick_pos += Vector3(-0.03, 0.03, -0.08)
+	_kick_rot += Vector3(-10.0, 0.0, 12.0)
+	Audio.play_sfx("res://assets/audio/sfx/blade_swing.wav", -1.0, 0.8)
+
+
 func _ray_sphere(origin: Vector3, dir: Vector3, center: Vector3, radius: float) -> float:
 	var oc := center - origin
 	var t := oc.dot(dir)
@@ -1030,6 +1060,7 @@ func reset_loadout() -> void:
 	_combo_reset = 0.0
 	_swing_t = 0.0
 	_pending_hit = false
+	_parry_strike = false
 	_thumper_fire_cd = 0.0
 	_thumper_regen = 0.0
 	ammo = [8, -1, 4, -1, 3]

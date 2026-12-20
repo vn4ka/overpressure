@@ -1,12 +1,23 @@
 # Game Design Document — OVERPRESSURE
 
-- Version: 1.0 — 2026-12-20
+- Version: 2.0 — 2026-12-20 (Three Worlds campaign)
 
 ## 1. Pitch
 
-A 10-wave arena FPS where every explosion is a physically modelled expanding shockwave you can
-ride: parry plasma bolts, eject and shoot explosive cores mid-air, rocket-jump onto catwalks, and
-out-style four kinds of coordinated robots to climb from rank D to SSS.
+A 6-chapter open-world campaign across three planets: every explosion is a physically modelled
+expanding shockwave you can ride, you travel between worlds on an interplanetary frigate, drop
+into neon industrial districts, and fight five kinds of coordinated Halo-like robots with a
+shotgun, railgun, rocket launcher, plasma cleaver and kinetic shock launcher. Parry everything,
+bunny-hop, ground-slam and out-style the rogue AI OVERPRESSURE from rank D to SSS.
+
+### Campaign structure
+- **ARC-9** (Earth orbital arcology): Ch1 DOCKLANDS // NIGHT RAIN → Ch2 FOUNDRY // MOLTEN
+- **KEPLER-442b** (tidal ocean world): Ch3 TIDAL SHELF // GLASS REEF → Ch4 DATA SPIRE // VIOLET GRID
+- **VESTA-9** (ice moon / forge colony): Ch5 CRYO VAULT // WHITEOUT → Ch6 CORE // MELTDOWN
+- Each chapter = 3 waves in that zone of the planet's open district (120 × 120 m, freely
+  traversable city with roads, buildings, skyline), voiced intro/outro, theme change, save slot.
+- Interplanetary transit cutscene between planets; sub-orbital dropship transit between chapters
+  of the same planet.
 
 ## 2. Pillars
 
@@ -14,19 +25,21 @@ out-style four kinds of coordinated robots to climb from rank D to SSS.
    the floor (Mach stem) and launch everyone — you included. Wave-jumping is a skill.
 2. **Every attack can be answered.** Bolts, lunges, sapper fuses and Bulwark slams can all be
    parried for health, slow-mo and style.
-3. **Movement is the defence.** Fast momentum, two air dashes with i-frames and slide-hops keep
-   you alive in the open arena; bots lead their shots and punish standing still.
+3. **Movement is the defence.** Fast momentum, two air dashes with i-frames, slide-hops, hold-Space bunny-hop and aerial ground slam keep you alive across open districts; bots lead their shots and punish standing still.
+4. **Every world feels different.** Three planets with their own palettes, skylines, zones, set pieces and enemy mixes (WARDEN sentinels join from Kepler onward).
 
 ## 3. Core loop
 
-Read the arena (gates, cover, barrels) → pick range with movement → burst / charge / rocket →
-parry or dodge the answer → ride the blast to reposition → keep the style rank alive across waves.
-Clear all 10 waves to win the run.
+Read the zone (gates, cover, barrels, catwalks, set piece) → pick range with movement → burst /
+charge / rocket / slash / thump → parry or dodge the answer → ride the blast to reposition → keep
+the style rank alive across 3 waves, clear the chapter, fly to the next world. Purge the Vesta-9
+core to finish the campaign.
 
 ## 4. Controls
 
-See README table: WASD + mouse, LMB fire, RMB alt-fire, Space jump (wave jump), Shift dash,
-Ctrl slide, F parry, R reload, 1/2/3/Q weapons, Esc pause.
+See README table: WASD + mouse, LMB fire, RMB alt-fire (core eject / scope / detonate /
+self-launch), Space jump (hold = bunny-hop, wave jump), Shift dash, Ctrl slide / air ground slam,
+F parry (with REAVER + parry_melee setting also a blade strike), R reload, 1–5/Q weapons, Esc pause.
 
 ## 5. Systems
 

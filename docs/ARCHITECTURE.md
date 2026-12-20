@@ -7,13 +7,16 @@ window override 1600×900), MSAA 4× + FXAA, ACES tonemap, SSAO, volumetric fog,
 
 ```
 scenes/main.tscn → Main (GameFlow, PROCESS_MODE_ALWAYS)
-├── Arena (arena.gd)            arena.glb instance (+trimesh StaticBody layer 1 per mesh), Environment,
-│                               moon, 4 shadowed/unshadowed omni lamps, 4 wall lights, 8 ExplosiveBarrels (layer 8)
-├── Entities (Node3D, groups entities/fx_root)   bots, rockets, cores, enemy bolts, Fx bursts, Shockwaves? (see below)
-├── Squad (SquadDirector)       nav grid, slots, firing tokens, blast warnings, bot registry
-├── Player (player.gd)          CharacterBody3D layer 2 (mask 1|4|8) → CollisionShape, Head → Camera3D → Weapons viewmodel
-├── Hud (hud.gd, CanvasLayer)   all UI built in code (vignette, crosshair, HUD, title/pause/results)
-└── TitleCam (Camera3D)         orbiting title camera
+├── Arena (arena.gd)            active world glb (world_<planet>.glb) + colliders, Environment, moon,
+│                               lamps/wall lights from layout, gate lights, ExplosiveBarrels, PhysicsProps
+│                               (Dynamic child node is cleared on load_world)
+├── Entities (Node3D, groups entities/fx_root)   bots, rockets, cores, enemy bolts, debug barrels
+├── GpuSwarm (gpu_swarm.gd)     Vulkan compute ember field (MultiMesh + Texture2DRD)
+├── Squad (SquadDirector)       NavGrid over the active world, slots, firing tokens, blast warnings
+├── Player (player.gd)          CharacterBody3D layer 2 → Head → Camera3D → Weapons viewmodel
+├── Hud (hud.gd, CanvasLayer)   HUD, title/pause/results, transit overlay, settings (graphics/controls/audio)
+├── Transit (transit.gd)        interplanetary frigate cutscene (own camera/env, planet shader, space sky)
+└── TitleCam (Camera3D)         orbiting title camera over the plaza
 ```
 Shockwaves are added to `tree.current_scene` (Main). Autoloads: `Audio`, `Game`, `Dev`.
 
@@ -46,15 +49,25 @@ Shockwaves are added to `tree.current_scene` (Main). Autoloads: `Audio`, `Game`,
 - Projectiles: `CoreProjectile` (bounce, fuse, airburst), `RocketProjectile` (40 m/s, 4 s fuse,
   airburst/remote detonate), `EnemyProjectile` (parry-able, reflects & homes to nearest bot).
 
+### Worlds, campaign & transit (`scripts/data/layout_data.gd`, `arena_layout.gd`, `arena.gd`, `campaign.gd`, `transit.gd`)
+- `tools/blender/layout.py` builds 3 districts (arc9, kepler, vesta) → `layout_data.gd`; `ArenaLayout.use_world(id)` switches static fields (`world, half, obstacles, buildings, zones, gates, barrels, lamps, wall_lights, phys_props, model_path`).
+- `Arena.load_world(id)` reloads model, trimesh colliders (prefix skip list), lights, gate lights, barrels, `PhysicsProp`s; `set_render_enabled(false)` hides the district and releases its `WorldEnvironment` while transit plays.
+- `Campaign`: 3 `PLANETS` (visual palettes for the planet/space shaders), 6 `CHAPTERS` (zone, waves, intro/outro, voice ids, theme), `flat_wave_to_chapter`, `transit_between`, `ENDING_LINES`.
+- `GameFlow` states: TITLE → TRANSIT → PLAYING → VICTORY / DEFEATED (+ TRANSIT between chapters). `_begin_transit_to(n)` configures `TransitScene` + HUD overlay; `_finish_transit()` → `_start_chapter_run(n)` swaps world, rebuilds `NavGrid`, teleports to the zone spawn, resets stats, starts wave intermission. `Dev.skip_transit` (`--skip-transit`) bypasses transit for most playtests; `debug_begin_transit` always plays it.
+- `TransitScene`: frigate (48 m, `frigate.glb`), planet sphere (`planet.gdshader`), space sky (`space_sky.gdshader`), 64 additive warp streaks parented to the camera, engine/sun lights, eased camera from a wide chase to a planet reveal.
+
 ### Enemies (`scripts/enemies/`)
-- `NavGrid`: AStarGrid2D 48×48 cells from `ArenaLayout.OBSTACLES` (OBB + inflation 0.55, centre
-  platform + wall margin blocked), string-pulled paths, grid LOS, nearest-free clamping.
+- `NavGrid`: AStarGrid2D sized 2 × ArenaLayout.half (120 × 120 cells) rasterised from blocking obstacle OBBs (containers, barriers, crates, pillars, columns, tanks, buildings) + wall margin + central platform; string-pulled paths, grid LOS, nearest-free clamping.
 - `BotBase`: physics loop (gravity, knockback/stagger, steering or dash movement, `_dash_tick` hook),
   faces target, `_move_to` navigation, separation, aim-juke detection, blast dodge, hitscan/blast
   entry points, weakpoint/shield hook `modify_incoming`, death explosion + GameFlow credit.
 - `Trooper` (bursts, strafing orbit), `Stinger` (windup/lunge/recover state machine, parry
   handling in `_dash_tick`), `Sapper` (fuse, beep, explode/parry/defuse), `Bulwark` (shield cone,
-  back core, volleys, telegraphed stomp with parry negation).
+  back core, volleys, telegraphed stomp with parry negation), `Warden` (flying sentinel: hovers
+  ~2.85 m via an altitude spring in `_steer`, orbits at ~11.5 m, 3-bolt salvos, eye core ×1.6).
+- Procedural animation: `_anim_parts` drives hierarchical nodes (Torso, Head, ArmL/R, Leg→Shin→Foot,
+  Weapon, Cannon, Shield, BladeArm/BladeGlow, WingL/R/B, Beacon, Sapper legs) with walk cycles,
+  knee/ankle bends, counter-twist, head tracking, recoil springs and dodge rolls.
 - `SquadDirector`: slots on a ring around the player (rotating drift, nav-clamped), attack tokens
   (max 2 ranged bursts simultaneously), `alert_blast_warning`, `nearest_bot` for reflected bolts.
 

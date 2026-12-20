@@ -46,3 +46,14 @@ The 150 ms max spike in every run is the first rendered frame (texture/asset upl
 4. Explosion readability: shockwave visibility, damage feedback, wave-jump timing.
 5. Audio mix: SFX dominance, music level, announcer clarity.
 6. Bugs / softlocks; difficulty curve per wave; one thing to change next.
+
+## v2.0 verification log (2026-12-20)
+
+| Date | Scenario / artifact | Result | Notes |
+| --- | --- | --- | --- |
+| 2026-12-20 | `campaign` | PASS | start ch1 (Docklands) → `debug_begin_transit 3` → state TRANSIT, HUD overlay visible, interplanetary warp/planet approach screenshots reviewed (frigate, ringed Kepler-442b, starfield, warp streaks) → SPACE skips → chapter 3 on `kepler` world / TIDAL SHELF, crystal setpiece + pearl skyline screenshot → clear 3 waves (Wardens included) → results screen with next chapter info → save chapter 4 → Enter → sub-orbital transit → DATA SPIRE → title shows `CONTINUE · CH.04` → Kepler→Vesta transit → chapter 5 CRYO VAULT → final wave (18) → CORE PURGED ending, save cleared |
+| 2026-12-20 | `systems` | PASS | REAVER + parry: normal parry kills 70 HP Trooper via 78 dmg blade strike; with `parry_melee=false` same parry leaves Trooper at 70 HP; `debug_blast` throws a rigid-body scrap prop (>0.6 m) and spawns ≥3 physical debris chunks; WARDEN hovers ≥2 m and takes shotgun damage |
+| 2026-12-20 | `waves` (updated) | PASS | chapter-local waves (3 per chapter, 18 flat), ch2 Foundry, ch6 Core final wave → ending (`campaign_finished`) |
+| 2026-12-20 | `features` / `title_ui` / `combat` / `arsenal` / `ai` / `showcase` | PASS | re-run on the open-world build (`showcase` gallery shows Troopers, Stinger, Sapper, Bulwark, GPU embers and the new Breacher viewmodel) |
+| 2026-12-20 | `tools/kit/check.sh --full --exports` | PASS | 47 unit tests, 15 GLBs, 9 playtests, Linux/Windows/Web exports (Linux 201 MB, Windows 228 MB, Web 78 MB) |
+| 2026-12-20 | exported Linux build + `campaign` | PASS | 104 steps, 13 screenshots, 7/7 checks, 172 FPS avg, 0 script errors — transit shaders, planet, worlds, bots and campaign run in the release binary |

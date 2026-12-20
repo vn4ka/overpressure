@@ -10,6 +10,9 @@ var burst_t := 0.0
 var _strafe_sign := 1.0
 var _strafe_phase := 0.0
 var _muzzle: Node3D = null
+var _recoil := 0.0
+var _head_yaw := 0.0
+var _head_pitch := 0.0
 
 
 func _init() -> void:
@@ -143,6 +146,7 @@ func _fire_bolt() -> void:
 	basis = basis.rotated(Vector3.UP, deg_to_rad(_rng.randf_range(-2.2, 2.2)))
 	basis = basis.rotated(basis.x, deg_to_rad(_rng.randf_range(-2.0, 2.0)))
 	var dir := -basis.z
+	_recoil = 1.0
 	var proj := EnemyProjectile.new()
 	proj.shooter = self
 	proj.damage = 11.0
@@ -188,26 +192,59 @@ func _fire_bolt() -> void:
 	)
 
 
-func _anim_parts(_delta: float, moving: float) -> void:
-	var sw := sin(_anim_t) * 0.5 * moving
+func _anim_parts(delta: float, moving: float) -> void:
+	_recoil = maxf(0.0, _recoil - delta * 8.0)
+	var ph := _anim_t
+	var sw := sin(ph) * 0.62 * moving
+	# legs: hip swing + knee bend on the recovery phase + ankle compensation
+	_set_part_rot("LegL", Vector3(_base_rot("LegL").x + sw, 0.0, 0.0))
+	_set_part_rot("LegR", Vector3(_base_rot("LegR").x - sw, 0.0, 0.0))
+	var bend_l := maxf(0.0, -cos(ph)) * 0.85 * moving
+	var bend_r := maxf(0.0, cos(ph)) * 0.85 * moving
+	_set_part_rot("ShinL", Vector3(_base_rot("ShinL").x - bend_l, 0.0, 0.0))
+	_set_part_rot("ShinR", Vector3(_base_rot("ShinR").x - bend_r, 0.0, 0.0))
+	_set_part_rot("FootL", Vector3(bend_l * 0.45 - sw * 0.22, 0.0, 0.0))
+	_set_part_rot("FootR", Vector3(bend_r * 0.45 + sw * 0.22, 0.0, 0.0))
+	# arms: left arm swings opposite the left leg, right arm stays on the grip with a bob
 	_set_part_rot(
-		"LegL", Vector3(_base_rot("LegL").x + sw, _base_rot("LegL").y, _base_rot("LegL").z)
+		"ArmL", Vector3(_base_rot("ArmL").x - sw * 0.42, _base_rot("ArmL").y, _base_rot("ArmL").z)
 	)
+	_set_part_rot("ArmR", Vector3(_base_rot("ArmR").x + sw * 0.1 - _recoil * 0.08, 0.0, 0.0))
+	# torso: forward lean + counter-twist, recoil kick
 	_set_part_rot(
-		"LegR", Vector3(_base_rot("LegR").x - sw, _base_rot("LegR").y, _base_rot("LegR").z)
+		"Torso",
+		Vector3(0.06 * moving + _recoil * 0.06, sin(ph) * 0.09 * moving, sin(ph) * 0.03 * moving)
 	)
-	_set_part_rot(
-		"ShinL",
-		Vector3(_base_rot("ShinL").x - sw * 0.6, _base_rot("ShinL").y, _base_rot("ShinL").z)
+	var wp := _get_part("Weapon")
+	if wp != null:
+		wp.position = Vector3(0.0, 0.004 * sin(ph * 2.0) * moving, _recoil * 0.06)
+		wp.rotation = Vector3(_recoil * 0.09, 0.0, 0.0)
+	# head: tracks the player's chest when in sight, otherwise scans; drops when staggered
+	var want_yaw := 0.0
+	var want_pitch := 0.0
+	if player != null and player.alive:
+		var eye := global_position + Vector3(0.0, 1.68, 0.0)
+		var to_p := player.global_position + Vector3(0.0, 1.2, 0.0) - eye
+		var flat_d := Vector2(to_p.x, to_p.z).length()
+		if flat_d < 30.0:
+			want_yaw = clampf(wrapf(atan2(-to_p.x, -to_p.z) - _yaw, -PI, PI), -0.7, 0.7)
+			want_pitch = clampf(-atan2(to_p.y, maxf(flat_d, 0.01)), -0.32, 0.32)
+	else:
+		want_yaw = sin(_t_idle()) * 0.35
+	if stagger_timer > 0.0:
+		want_pitch = -0.3
+	_head_yaw = lerp_angle(_head_yaw, want_yaw, clampf(delta * 7.0, 0.0, 1.0))
+	_head_pitch = lerpf(_head_pitch, want_pitch, clampf(delta * 7.0, 0.0, 1.0))
+	_set_part_rot("Head", Vector3(_base_rot("Head").x + _head_pitch, _head_yaw, 0.0))
+	model.position.y = (
+		absf(sin(ph)) * 0.035 * moving
+		- 0.06 * clampf(stagger_timer, 0.0, 0.3)
+		+ 0.012 * sin(ph * 2.0)
 	)
-	_set_part_rot(
-		"ShinR",
-		Vector3(_base_rot("ShinR").x + sw * 0.6, _base_rot("ShinR").y, _base_rot("ShinR").z)
-	)
-	_set_part_rot(
-		"ArmL", Vector3(_base_rot("ArmL").x - sw * 0.55, _base_rot("ArmL").y, _base_rot("ArmL").z)
-	)
-	model.position.y = absf(sin(_anim_t)) * 0.035 * moving - 0.06 * clampf(stagger_timer, 0.0, 0.3)
+
+
+func _t_idle() -> float:
+	return float(get_instance_id() % 13) * 0.07 + Time.get_ticks_msec() * 0.0004
 
 
 func _base_rot(part: String) -> Vector3:

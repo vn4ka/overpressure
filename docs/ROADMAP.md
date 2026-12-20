@@ -21,11 +21,13 @@
 
 ## M3 — Post-release polish (in progress)
 - [x] v1.1: GPU compute ember field + GPU particle physics, graphics/controls/audio settings menu, key rebinding, REAVER melee, THUMPER wave launcher, bunny-hop, ground slam
+- [x] v2.0: 3-planet open-world campaign (6 chapters, interplanetary transit cutscene, procedural planet/space shaders, frigate model)
+- [x] v2.0: high-res Halo-style robot models (33k–60k tris) + procedural part animation; futuristic high-res weapon viewmodels; WARDEN flying 5th bot archetype
+- [x] v2.0: realistic physics — rigid-body scrap props + physical debris chunks; parry + REAVER blade strike setting; bunny-hop, ground slam
 - [ ] Human playtest rounds (difficulty curve, weapon balance, style thresholds)
 - [ ] Controller support, sensitivity/FOV sliders
-- [ ] Second arena (new `layout.py`), endless mode + local high-score table
-- [ ] Additional weapon mod (e.g. grapple/coil melee), more bot variants (sniper, flyer)
-- [ ] Art pass: higher-detail bot models, animated part hierarchies, baked lighting/lightmaps, decals variety
+- [ ] Endless mode + local high-score table, NG+ modifiers
+- [ ] Baked lighting/lightmaps, decals variety, more ambient city life (traffic, holograms)
 
 ## Backlog (unsorted ideas)
 - Wall-jumping / air-strafe tutorial prompts, replay recorder, photo mode, speedrun timer split.

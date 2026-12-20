@@ -31,8 +31,8 @@ func test_path_across_arena_exists_and_stays_free() -> Array:
 
 func test_path_from_each_gate_reaches_player_spawn() -> Array:
 	var nav := NavGrid.new()
-	var spawn := Vector3(ArenaLayout.PLAYER_SPAWN.x, 0, ArenaLayout.PLAYER_SPAWN.y)
-	for g: Dictionary in ArenaLayout.GATES:
+	var spawn := Vector3(ArenaLayout.player_spawn.x, 0, ArenaLayout.player_spawn.y)
+	for g: Dictionary in ArenaLayout.gates:
 		var from := Vector3(float(g.x), 0, float(g.z))
 		var path := nav.find_path(from, spawn)
 		if path.size() < 2:

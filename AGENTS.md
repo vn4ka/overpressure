@@ -28,8 +28,9 @@ relevant `docs/` files before changing things.
 | One playtest | `python3 tools/playtest/playtest.py --scenario tests/playtest_arsenal.json --out dev/playtests/arsenal` |
 | Re-import assets | `godot --headless --path . --import` |
 | Export | `tools/export/export_all.sh [Linux] ["Windows Desktop"] [Web]` → `build/` |
-| Arena (layout + glb + gd) | edit `tools/blender/layout.py` → `python3 tools/blender/layout.py` (validate) → `blender --background --python tools/blender/build_arena.py` |
-| Weapons / bots / barrel | `blender --background --python tools/blender/build_weapons.py` (same for `build_bots.py`, `build_props.py`) |
+| Worlds (3 planets: layout + glb + gd) | edit `tools/blender/layout.py` → `python3 tools/blender/layout.py` (validate) → `blender --background --python tools/blender/build_arena.py` (writes `assets/models/worlds/world_*.glb` + `scripts/data/layout_data.gd`) |
+| Weapons / bots / ship / barrel | `blender --background --python tools/blender/build_weapons.py` (same for `build_bots.py`, `build_ship.py`, `build_props.py`) |
+| Preview render (Cycles CPU) | `blender --background --python tools/blender/preview.py -- assets/models/bots/trooper.glb dev/previews/trooper front,back` |
 | Textures | `~/.local/share/game-dev/venv/bin/python tools/textures/gen_textures.py` |
 | SFX + music loops | `~/.local/share/game-dev/venv/bin/python tools/audio/synth_audio.py` (`--only name1,name2`) |
 | Announcer voices | `bash tools/audio/make_voices.sh` (Piper TTS + radio FX) |
@@ -39,10 +40,18 @@ relevant `docs/` files before changing things.
 
 Playtest scenarios: `combat` (shotgun kill), `arsenal` (rocket-jump wave rider, parry, railgun vs
 Bulwark shield, barrel chain, rocket airburst, dash+slide), `waves` (wave spawn, clears, final wave,
-victory), `features` (bhop on held jump, ground slam kill, REAVER combo kill, THUMPER self-launch
-with zero self-damage + wave jump, settings screens), `title_ui` (real GUI clicks on title buttons: SETTINGS opens the menu without starting the game, DEPLOY/empty-click start it, pause menu + settings), `ai` (troopers & stinger actually hurt the
-player), `showcase` (title + gallery + fight screenshots). `--no-mouselook` is passed automatically by `playtest.py` (Dev flag) so mouse jitter
-never disturbs scripted aim. Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
+ending), `features` (bhop on held jump, ground slam kill, REAVER combo kill, THUMPER self-launch
+with zero self-damage + wave jump, settings screens), `title_ui` (real GUI clicks on title buttons:
+SETTINGS opens the menu without starting the game, DEPLOY/empty-click start it, pause menu +
+settings), `campaign` (3-planet story flow: interplanetary transit cutscene → plan
+skip → Kepler chapter 3 → clears → results → save/continue → sub-orbital transit → title CONTINUE →
+Kepler→Vesta transit → ending), `systems` (parry+blade strike on/off via setting, rigid-body prop
+thrown by a blast + physical debris, WARDEN hover & kill), `ai` (troopers & stinger actually hurt
+the player), `showcase` (title + gallery of all bot types + fight screenshots).
+`playtest.py` passes `--no-mouselook --skip-transit --fresh-save` automatically (Dev flags): input
+injection is deterministic, `start_game()` jumps straight into the chapter and the save slot is
+cleared; the `campaign` scenario drives the transit explicitly via `debug_begin_transit`.
+Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
 
 ## Repository rules
 
@@ -65,9 +74,10 @@ never disturbs scripted aim. Debug hooks live at the bottom of `scripts/game/gam
 - Tabs, `snake_case` functions/vars, `PascalCase` classes, leading `_` private, static types
   everywhere practical, signals past tense. No gameplay logic in autoloads.
 - Input only through named actions (`game.gd` ACTIONS / MOUSE_ACTIONS, rebindable via Game.rebind_action; settings in Game.DEFAULT_SETTINGS/PRESETS applied by Game.apply_graphics).
-- GPU: GpuSwarm (Vulkan compute embers: shaders/swarm_compute.glsl + swarm_draw.gdshader, RD compute list API takes the int handle returned by compute_list_begin); GpuFx debris use GPUParticles3D + GPUParticlesCollisionHeightField3D (resolution is an enum index: 3 = 512). `_process` reads
-  just-pressed actions and latches them for `_physics_process` (see `Player`), because playtests
-  inject input during idle frames.
+- GPU: GpuSwarm (Vulkan compute embers: shaders/swarm_compute.glsl + swarm_draw.gdshader, RD compute list API takes the int handle returned by compute_list_begin); GpuFx debris use GPUParticles3D + GPUParticlesCollisionHeightField3D (resolution is an enum index: 3 = 512).
+- Worlds: `ArenaLayout.use_world(id)` switches static layout fields (`world`, `half`, `obstacles`, `zones`, `gates`, …) read from `LayoutData.WORLDS`; call it before `arena.load_world(id)` and `NavGrid.new()`. `Arena.set_render_enabled(false)` hides the district + releases its Environment while the transit cutscene is on screen. High-res models are built with `tools/blender/hires.py` (lofts, tubes, shells, plates, subsurf, textures).
+- `BotBase.PART_NAMES` lists every animatable part node (Torso, Head, ArmL/R, Leg*, Shin*, FootL/R, Weapon, Cannon, Shield, Blade*, Wing*, Beacon, BackCore, Muzzle).
+- `_process` reads just-pressed actions and latches them for `_physics_process` (see `Player`), because playtests inject input during idle frames.
 - UI is built in code (`hud.gd`, `crosshair.gd`) with fonts from `assets/fonts/`.
 - Every gameplay rule needs a unit test (`tests/test_*.gd`, return `true`/`[ok, msg]`) or a check
   step in a playtest scenario. Add checks for new mechanics.

@@ -97,6 +97,7 @@ no key), OpenGameArt (check each license), Quaternius.
   the project, `git init` + LFS initial commit.
 - `~/.local/bin/git-lfs` 3.8.1 (`git lfs install` done; binary assets tracked via `.gitattributes`).
 - OVERPRESSURE GPU path: Vulkan 1.4 (driver 620.85), RTX 5060 Ti (Blackwell sm_120); compute shaders in `shaders/`, `scripts/systems/gpu_swarm.gd`, `scripts/fx/gpu_fx.gd`.
+- OVERPRESSURE high-res modeling: `tools/blender/hires.py` (superellipse lofts, parallel-transport tubes, spherical shells, bevelled plates, subsurf, auto UVs) and `tools/blender/preview.py` (Cycles CPU studio previews into `dev/previews/`).
 - OVERPRESSURE generators: `tools/textures/gen_textures.py`, `tools/audio/synth_audio.py`
   (`--only name1,name2`), `tools/audio/make_voices.sh`, `tools/blender/{layout.py,build_arena.py,
   build_weapons.py,build_bots.py,build_props.py}` (run with `blender --background --python …`).
