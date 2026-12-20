@@ -8,6 +8,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# Keep Godot from scanning exported builds as project resources.
+mkdir -p build
+touch build/.gdignore
+
 PRESETS=("$@")
 if [ ${#PRESETS[@]} -eq 0 ]; then
 	PRESETS=("Linux" "Windows Desktop" "Web")

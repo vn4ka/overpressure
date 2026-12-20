@@ -52,9 +52,11 @@ art/                 Blender sources (.blend), concepts, raw art — .gdignore'd
 tools/               blender/, playtest/, sfxgen/, audio/, kit/, export/, validate_glb.py
 tests/               test_*.gd (unit), test_runner.tscn, playtest_*.json (scenarios)
 docs/                GDD, ART_BIBLE, ARCHITECTURE, ASSET_REGISTRY, ROADMAP, DECISIONS, PLAYTEST, TOOLKIT
-dev/                 local artifacts (ignored by git): playtests/, screenshots/
-build/               exported builds (ignored by git)
+dev/                 local artifacts (ignored by git, .gdignore'd): playtests/, screenshots/
+build/               exported builds (ignored by git, .gdignore'd)
 ```
+
+Folders with a `.gdignore` file are invisible to Godot: `art/`, `dev/`, `build/`.
 
 Never put `.blend` files under `assets/` — Godot would try to import them. `art/` has `.gdignore`.
 
