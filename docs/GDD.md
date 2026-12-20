@@ -1,67 +1,90 @@
-# Game Design Document — <GAME TITLE>
+# Game Design Document — OVERPRESSURE
 
-> Status: **template — fill this in before building the real game.** Keep it short and current;
-> a stale GDD is worse than none. Version + date on every edit.
+- Version: 1.0 — 2026-12-20
 
-- Version: 0.1 (draft) — YYYY-MM-DD
-- Owner: <name>
+## 1. Pitch
 
-## 1. Pitch (one sentence)
+A 10-wave arena FPS where every explosion is a physically modelled expanding shockwave you can
+ride: parry plasma bolts, eject and shoot explosive cores mid-air, rocket-jump onto catwalks, and
+out-style four kinds of coordinated robots to climb from rank D to SSS.
 
-<e.g. "A 20-minute third-person arena game where the player ...">
+## 2. Pillars
 
-## 2. References
+1. **Explosions are physics, not triggers.** Blasts travel at 85 m/s, respect cover, reflect off
+   the floor (Mach stem) and launch everyone — you included. Wave-jumping is a skill.
+2. **Every attack can be answered.** Bolts, lunges, sapper fuses and Bulwark slams can all be
+   parried for health, slow-mo and style.
+3. **Movement is the defence.** Fast momentum, two air dashes with i-frames and slide-hops keep
+   you alive in the open arena; bots lead their shots and punish standing still.
 
-| Reference game | What we borrow | What we explicitly do NOT borrow |
-| --- | --- | --- |
-| <game> | <mechanic/feel/scope> | <...> |
+## 3. Core loop
 
-## 3. Pillars (max 3)
+Read the arena (gates, cover, barrels) → pick range with movement → burst / charge / rocket →
+parry or dodge the answer → ride the blast to reposition → keep the style rank alive across waves.
+Clear all 10 waves to win the run.
 
-1. **<Pillar>** — what it means for every design decision.
-2. ...
-3. ...
+## 4. Controls
 
-## 4. Core loop
+See README table: WASD + mouse, LMB fire, RMB alt-fire, Space jump (wave jump), Shift dash,
+Ctrl slide, F parry, R reload, 1/2/3/Q weapons, Esc pause.
 
-`<verb> → <verb> → <reward> → <upgrade/goal>` (loop length: <30 s / 5 min / whole run>)
+## 5. Systems
 
-## 5. Controls & camera
+### 5.1 Player
+- 100 HP. Ground speed 8.6 m/s, accel 95, friction 70, air accel 30 (cap 9.5), gravity 26,
+  jump 9.6 m/s, coyote 0.12 s, jump buffer 0.12 s, variable jump.
+- Dash: speed 31 m/s for 0.16 s, 2 charges recharging 1.2 s each (×1.25 at rank S+), i-frames 0.17 s.
+- Slide: 13 m/s boost, friction 12, lowered capsule (0.95 m), slide-hop keeps momentum.
+- Wave jump: within 0.24 s after an upward blast impulse, jump → +3.4 m/s extra (WAVE RIDER +70).
+- Parry: 0.24 s window, 0.42 s cooldown, 3.1 m, front cone; heals 12; hitstop 55 ms + slow-mo 0.3 s
+  at 0.35×; successes trigger +180 style.
 
-| Action | Input action (see game.gd) | Notes |
-| --- | --- | --- |
-| Move | move_forward/back/left/right | WASD |
-| Camera | — | <type, FOV, distance> |
-| Jump / Sprint / Interact / Attack | jump / sprint / interact / attack | |
+### 5.2 Weapons
+| Weapon | Mag / reload | Damage | Notes |
+| --- | --- | --- | --- |
+| BREACHER shotgun | 8 / 1.55 s | 12×9 pellets, falloff 12→30 m | alt: Core Eject (1 shell, 1.45 s cd); core power 16.5 r 6.6 dmg 72, airburst ×1.15 |
+| LANCE railgun | charge 0.7 s | 48 → 185, piercing | RMB scope (FOV 58), recoil 0.5–2.4 m/s push |
+| TREMOR rocket launcher | 4 / 2.25 s | blast power 19.5 r 8.5 dmg 112 | rocket 40 m/s, 4 s fuse, shootable, RMB remote detonate |
 
-## 6. Systems
+Weak points: Trooper head ×2.0, Stinger head ×1.5, Sapper core ×1.4, Bulwark back core ×2.2
+(front tower shield blocks weapon fire entirely; explosives ×1.15 on Bulwark).
 
-For each system: rules, numbers, edge cases, what "done" means.
+### 5.3 Blast model (numbers in `scripts/systems/blast.gd`)
+- Impulse = power · radial_falloff(d) along the radial direction, radial_falloff = (1−d/R)^1.35 / (1+0.05d).
+- Ground reflection: if blast height above floor < 1.25 m, image source mirrored below the floor
+  contributes 0.35 × power × radial_falloff(d_img) over R×1.08, biased upward.
+- Occlusion: ray origin→target vs world; blocked ⇒ impulse ×0.2, damage ×0.25+0.75·los = 0.4.
+- Damage = dmg · (1−d/R)^1.1 · occl.; same-team ×0.27–0.30 (player self), enemies take ×0.75–1.25
+  by archetype (blast_resist: Bulwark 0.32 then ×1.15, Sapper 0.75 then ×1.25, Trooper 0.85, Stinger 0.9).
+- Detonation sources: rocket (power 19.5 r 8.5 dmg 112), core (16.5 / 6.6 / 72), barrel (21 / 8.0 / 95),
+  Sapper (20 / 6.8 / 56), Bulwark stomp (15 / 5.6 / 34), Bulwark death (16 / 6.5 / 0 — free wave jump),
+  bot death puff (7 / 3.0 / 0).
+- Rocket jump at feet: Δv ≈ 9–10 m/s vertical, apex ≈ 2 m at standing chest height, higher when
+  blast is closer/lower; self-damage ≈ 24 HP.
 
-### 6.1 Player
-### 6.2 Enemies / hazards
-### 6.3 Progression / economy
-### 6.4 UI / HUD / menus
-### 6.5 Audio
+### 5.4 Style
+Points: kill 100, heavy 300, parry 180, parry kill 140, wave rider 70, airburst 90, weak point 40,
+double/triple/multi 60/100/150, barrel kill 40, wave clear 120. Thresholds D 0, C 80, B 200, A 380,
+S 620, SS 900, SSS 1250. Decay 34 pts/s after 2.6 s idle. Rank S+ → +25% dash recharge.
 
-## 7. Content list (what must exist for 1.0)
+### 5.5 Enemies (see README for full behaviour, numbers in scripts/enemies/bot_*.gd)
+Trooper 70 HP / 4.7 m/s; Stinger 55 HP / 8.4 m/s lunge 23 m/s; Sapper 42 HP / 6.6 m/s; Bulwark
+420 HP / 3.3 m/s (HP scale +3% per wave). Difficulty = 0.86 + 0.04·wave (fire cooldown divisor).
 
-| Type | Count | Notes |
-| --- | --- | --- |
-| Levels / arenas | | |
-| Enemies | | |
-| Weapons / items | | |
-| Props / environment kits | | |
+### 5.6 Waves (timelines in `game_flow.gd` WAVES)
+1: 3 trooper · 2: 3+2+1 · 3: 2T2S, 2 sapper, 1T2S · 4: Bulwark + 2T, 2S, 2 sapper · 5: 4T, 3S, 2 sapper, T+S ·
+6: Bulwark, 3T, 3S, 2 sapper, T · 7: 3T2S, 3 sapper, Bulwark, 2S, T · 8: 2 Bulwark, 3T, 3 sapper, 2S, T ·
+9: 4T2S, Bulwark, 3 sapper, 3S, T · 10: 2 Bulwark, 3T, 3S, 4 sapper, 2T, 2S.
+Alive cap 8, spawn warnings 0.85 s at gates (flash + light), intermission 4.5 s, +20 HP per clear.
 
-## 8. Scope & anti-scope
+## 6. Scope
 
-- **In scope (v1 vertical slice):** ...
-- **Out of scope:** multiplayer, open world, ..., anything not listed above.
+- **In scope (done):** one arena, 3 weapons, 4 bots, 10 waves, parry, dash, slide, wave-jump,
+  style system, full UI flow (title/pause/defeat/victory), procedural audio + announcer, exports.
+- **Out of scope:** multiplayer, meta-progression, controller support, save games, level editor.
 
-## 9. Milestones
+## 7. Known limitations / next ideas
 
-See `docs/ROADMAP.md`.
-
-## 10. Open questions
-
-- [ ] ...
+- Bot & weapon models are stylised hard-surface robots (script-built in Blender), not photoreal.
+- One arena; more arenas would be new layouts in `tools/blender/layout.py`.
+- Possible additions: grapple/coil alt-melee, endless mode, leaderboard, accessibility options.

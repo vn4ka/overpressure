@@ -1,0 +1,20 @@
+{
+  "name": "combat",
+  "steps": [
+    {"type": "call", "node": "/root/Main", "method": "start_game"},
+    {"type": "wait", "seconds": 0.5},
+    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
+    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 12.0, 0.0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["trooper", 0.0, 8.4]},
+    {"type": "wait", "seconds": 0.15},
+    {"type": "call", "node": "/root/Main", "method": "debug_aim_at_bot", "args": [0]},
+    {"type": "shot", "name": "01_before_shot"},
+    {"type": "tap", "action": "fire"},
+    {"type": "wait", "seconds": 0.45},
+    {"type": "shot", "name": "02_after_shotgun"},
+    {"type": "call", "node": "/root/Main", "method": "get_state"},
+    {"type": "check", "node": "/root/Main", "property": "kills", "op": ">=", "value": 1},
+    {"type": "call", "node": "/root/Main", "method": "debug_ammo", "expect": "7"},
+    {"type": "log", "message": "shotgun kill verified"}
+  ]
+}

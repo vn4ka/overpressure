@@ -9,13 +9,21 @@ func test_default_input_actions_installed() -> Array:
 		"move_left",
 		"move_right",
 		"jump",
-		"sprint",
-		"crouch",
+		"dash",
+		"slide",
+		"parry",
+		"reload",
 		"interact",
-		"attack",
+		"weapon_1",
+		"weapon_2",
+		"weapon_3",
+		"weapon_next",
+		"restart",
 		"pause",
 		"debug_overlay",
-		"screenshot"
+		"screenshot",
+		"fire",
+		"alt_fire",
 	]
 	var missing: Array[String] = []
 	for action: String in expected:

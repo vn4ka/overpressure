@@ -25,10 +25,16 @@ const ACTIONS := {
 	"move_left": [KEY_A, KEY_LEFT],
 	"move_right": [KEY_D, KEY_RIGHT],
 	"jump": [KEY_SPACE],
-	"sprint": [KEY_SHIFT],
-	"crouch": [KEY_CTRL],
+	"dash": [KEY_SHIFT],
+	"slide": [KEY_CTRL, KEY_C],
+	"parry": [KEY_F, KEY_V],
+	"reload": [KEY_R],
 	"interact": [KEY_E],
-	"attack": [KEY_J],
+	"weapon_1": [KEY_1],
+	"weapon_2": [KEY_2],
+	"weapon_3": [KEY_3],
+	"weapon_next": [KEY_Q],
+	"restart": [KEY_R],
 	"pause": [KEY_ESCAPE],
 	"debug_overlay": [KEY_F3],
 	"screenshot": [KEY_F12],
@@ -36,8 +42,10 @@ const ACTIONS := {
 
 ## Mouse buttons added on top of ACTIONS: action name -> Array of MOUSE_BUTTON_*.
 const MOUSE_ACTIONS := {
-	"attack": [MOUSE_BUTTON_LEFT],
-	"aim": [MOUSE_BUTTON_RIGHT],
+	"fire": [MOUSE_BUTTON_LEFT],
+	"alt_fire": [MOUSE_BUTTON_RIGHT],
+	"weapon_next": [MOUSE_BUTTON_WHEEL_DOWN],
+	"weapon_prev": [MOUSE_BUTTON_WHEEL_UP],
 }
 
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()

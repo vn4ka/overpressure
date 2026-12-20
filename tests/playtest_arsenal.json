@@ -1,0 +1,536 @@
+{
+  "name": "arsenal",
+  "steps": [
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        12.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        0.0,
+        11.55
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.05
+    },
+    {
+      "type": "tap",
+      "action": "fire"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.15
+    },
+    {
+      "type": "tap",
+      "action": "jump"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.1
+    },
+    {
+      "type": "shot",
+      "name": "01_rocket_jump"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_y"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "wave_jumps",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        12.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        1.2,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn_bolt"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.05
+    },
+    {
+      "type": "tap",
+      "action": "parry"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "shot",
+      "name": "02_after_parry"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "parries",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        13.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "bulwark",
+        0.0,
+        6.5
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        1
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at_bot",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "press",
+      "action": "fire",
+      "seconds": 0.85
+    },
+    {
+      "type": "wait",
+      "seconds": 0.12
+    },
+    {
+      "type": "shot",
+      "name": "03_railgun_on_shield"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "kills",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        13.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn_barrel",
+      "args": [
+        0.0,
+        10.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        0.0,
+        8.7
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        1.15,
+        10.15
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        -1.15,
+        10.15
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.15
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        0.55,
+        10.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.05
+    },
+    {
+      "type": "tap",
+      "action": "fire"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.34
+    },
+    {
+      "type": "shot",
+      "name": "04_barrel_blast"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "kills",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        16.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "sapper",
+        0.0,
+        2.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at_bot",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.03
+    },
+    {
+      "type": "tap",
+      "action": "fire"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "tap",
+      "action": "fire"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.45
+    },
+    {
+      "type": "shot",
+      "name": "05_airburst"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "airbursts",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.6
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.35
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        16.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "press",
+      "action": "move_forward"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.15
+    },
+    {
+      "type": "tap",
+      "action": "dash"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.35
+    },
+    {
+      "type": "press",
+      "action": "slide",
+      "seconds": 0.35
+    },
+    {
+      "type": "release",
+      "action": "move_forward"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.15
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_z",
+      "op": "<",
+      "expect": 10.5
+    },
+    {
+      "type": "log",
+      "message": "arsenal playtest finished"
+    }
+  ]
+}

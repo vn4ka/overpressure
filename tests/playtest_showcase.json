@@ -1,0 +1,33 @@
+{
+  "name": "showcase",
+  "steps": [
+    {"type": "wait", "seconds": 1.2},
+    {"type": "shot", "name": "00_title"},
+    {"type": "call", "node": "/root/Main", "method": "start_game"},
+    {"type": "wait", "seconds": 0.4},
+    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
+    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [true]},
+    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 13.0, 0.0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["trooper", -2.6, 8.0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["trooper", 2.4, 8.6]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["stinger", -4.2, 6.4]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["stinger", 4.0, 6.8]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["sapper", 0.6, 6.0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["bulwark", 0.0, 4.2]},
+    {"type": "wait", "seconds": 0.3},
+    {"type": "call", "node": "/root/Main", "method": "debug_aim_at", "args": [0.0, 1.3, 2.0]},
+    {"type": "wait", "seconds": 0.15},
+    {"type": "shot", "name": "01_gallery"},
+    {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [1]},
+    {"type": "wait", "seconds": 0.2},
+    {"type": "shot", "name": "02_gallery_lance"},
+    {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [false]},
+    {"type": "wait", "seconds": 2.2},
+    {"type": "shot", "name": "03_fight"},
+    {"type": "wait", "seconds": 1.5},
+    {"type": "shot", "name": "04_fight_later"},
+    {"type": "call", "node": "/root/Main", "method": "get_state"},
+    {"type": "log", "message": "showcase done"}
+  ]
+}

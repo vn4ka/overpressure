@@ -1,4 +1,9 @@
 # gdtoolkit configuration (gdlint / gdformat)
 max-line-length: 160
-# The playtest step interpreter and comparison helpers are intentionally branchy.
+# The playtest step interpreter, comparison helpers and game orchestrator are intentionally branchy.
 max-returns: 40
+max-public-methods: 60
+function-arguments-number: 14
+disable:
+  - class-definitions-order
+  - max-file-lines

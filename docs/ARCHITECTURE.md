@@ -1,70 +1,99 @@
 # Architecture
 
-> Living document. Record *why* behind structure and systems; short ADRs go in `docs/DECISIONS.md`.
+Godot 4.8 stable, Forward+, GDScript only. 1920×1080 canvas (stretch `canvas_items`/`expand`,
+window override 1600×900), MSAA 4× + FXAA, ACES tonemap, SSAO, volumetric fog, glow.
 
-## Engine & version
-
-Godot 4.8 stable (`/usr/bin/godot`), Forward+, GDScript only. Renderer: `forward_plus`.
-Reference resolution 1920×1080, stretch `canvas_items` / `expand`, MSAA 2× (4× optional).
-
-## Autoloads (`addons/devkit/`)
-
-| Name | File | Responsibility |
-| --- | --- | --- |
-| `Audio` | `audio.gd` | Buses `Music/SFX/UI/Voice`, pooled one-shot SFX (`play_sfx`, `play_sfx_varied`, `play_ui`), crossfading music (`play_music`, `stop_music`), bus volume API. |
-| `Game` | `game.gd` | Runtime input map (`ACTIONS`, `MOUSE_ACTIONS`), persistent settings (`user://settings.cfg`), JSON save slots (`user://saves/slot_N.json`). |
-| `Dev` | `dev.gd` | CLI args, scripted playtest runner (`--playtest`), per-frame metrics, F3 overlay, F12 screenshots, `log_event()`. |
-
-Order matters: `Audio` → `Game` → `Dev` (Game applies volumes to Audio; Dev uses Game's actions).
-
-## Scene / script map (current starter)
+## Runtime scene graph (built in code by `GameFlow._ready()`)
 
 ```
-scenes/main.tscn        Main (main.gd)
-├── WorldEnvironment     ProceduralSky + tonemap + SSAO
-├── Sun                  DirectionalLight3D (shadows)
-├── Ground               StaticBody3D (BoxMesh 40×0.2×40 + BoxShape)
-├── Props                crates instanced from res://assets/models/smoke/prop_crate.glb + body colliders
-└── Player               CharacterBody3D (player.gd) + CapsuleShape + Visual + Camera3D (child)
+scenes/main.tscn → Main (GameFlow, PROCESS_MODE_ALWAYS)
+├── Arena (arena.gd)            arena.glb instance (+trimesh StaticBody layer 1 per mesh), Environment,
+│                               moon, 4 shadowed/unshadowed omni lamps, 4 wall lights, 8 ExplosiveBarrels (layer 8)
+├── Entities (Node3D, groups entities/fx_root)   bots, rockets, cores, enemy bolts, Fx bursts, Shockwaves? (see below)
+├── Squad (SquadDirector)       nav grid, slots, firing tokens, blast warnings, bot registry
+├── Player (player.gd)          CharacterBody3D layer 2 (mask 1|4|8) → CollisionShape, Head → Camera3D → Weapons viewmodel
+├── Hud (hud.gd, CanvasLayer)   all UI built in code (vignette, crosshair, HUD, title/pause/results)
+└── TitleCam (Camera3D)         orbiting title camera
 ```
+Shockwaves are added to `tree.current_scene` (Main). Autoloads: `Audio`, `Game`, `Dev`.
 
-Replace the starter scene with the real game scene once the GDD exists; keep the Dev hooks.
+## Systems
 
-## Data flow & patterns
+### Blast / Shockwave (`scripts/systems/blast.gd`, `shockwave.gd`, `shaders/shockwave.gdshader`)
+- `Blast.compute_impulse()` pure static math (radial falloff + floor image-source reflection).
+- `Blast.detonate(tree, origin, cfg)` spawns a `Shockwave` (config = power, radius, damage, speed,
+  self_damage_mult, kind, team, sound, reflect_factor/range, fx_scale, player_credit, source).
+- `Shockwave._physics_process`: advances `front` by `speed·dt`; every tick tests nodes in group
+  `blast_targets` not yet hit: distance ≤ front ⇒ LOS ray (mask 1) ⇒ impulse × occlusion, damage
+  with falloff, self-team multiplier ⇒ `target.apply_blast(dict)`. Marks targets beyond radius.
+- Visuals built in code: turbulent additive sphere shader (scale = front), ground dust ring quad,
+  OmniLight flash, CPUParticles3D bursts (sparks, fire flash, smoke), scorch `Decal` (cap 22).
+- Freed-instance safety: source RID + `_source_is_player` captured in `setup()`.
+- Blast targets: `Player`, `BotBase` subclasses, `ExplosiveBarrel`.
 
-- Input: `Input.get_vector(...)` / `Input.is_action_*` with named actions only.
-- Player controller (`scripts/player.gd`): screen-relative WASD, acceleration-based, gravity from
-  `physics/3d/default_gravity`, jump, sprint; `get_state()` returns a snapshot for playtest checks.
-- Gameplay events: `Dev.log_event("name", data)` → playtest report.
-- Persistence: `Game.save_game(dict, slot)` / `Game.load_game(slot)`; settings via `Game.set_setting`.
+### Player (`scripts/player/player.gd`)
+- Movement/dash/slide/jump/wave-jump/parry/health/camera FOV/shake/recoil; latches just-pressed
+  actions in `_process` for `_physics_process` (also makes playtest input deterministic).
+- `aim_at(point)`, `get_state()`, `teleport()`, `parry_check()` used by projectiles and bots.
+
+### Weapons (`scripts/player/weapons.gd` + `scripts/weapons/*.gd`)
+- 3 weapon state machines, viewmodel container `_vm_root` under the camera (base offset, sway, bob,
+  recoil spring, reload dip, switch raise, dash/slide tilt), muzzle flash quad + light, parry arc.
+- `_hitscan(origin, dir, length, info)`: analytic ray-sphere test against group `shootable`
+  non-physics nodes (rockets/cores) + physics raycast (mask 1|4|8) against world/bots/barrels;
+  colliders with `on_hitscan(info)` return `{handled, hit, kill, weakpoint, blocked, detonated}`;
+  `pierce` continues through targets. Reports hit-markers to GameFlow/HUD.
+- Projectiles: `CoreProjectile` (bounce, fuse, airburst), `RocketProjectile` (40 m/s, 4 s fuse,
+  airburst/remote detonate), `EnemyProjectile` (parry-able, reflects & homes to nearest bot).
+
+### Enemies (`scripts/enemies/`)
+- `NavGrid`: AStarGrid2D 48×48 cells from `ArenaLayout.OBSTACLES` (OBB + inflation 0.55, centre
+  platform + wall margin blocked), string-pulled paths, grid LOS, nearest-free clamping.
+- `BotBase`: physics loop (gravity, knockback/stagger, steering or dash movement, `_dash_tick` hook),
+  faces target, `_move_to` navigation, separation, aim-juke detection, blast dodge, hitscan/blast
+  entry points, weakpoint/shield hook `modify_incoming`, death explosion + GameFlow credit.
+- `Trooper` (bursts, strafing orbit), `Stinger` (windup/lunge/recover state machine, parry
+  handling in `_dash_tick`), `Sapper` (fuse, beep, explode/parry/defuse), `Bulwark` (shield cone,
+  back core, volleys, telegraphed stomp with parry negation).
+- `SquadDirector`: slots on a ring around the player (rotating drift, nav-clamped), attack tokens
+  (max 2 ranged bursts simultaneously), `alert_blast_warning`, `nearest_bot` for reflected bolts.
+
+### Arena (`scripts/arena/arena.gd`, `explosive_barrel.gd`, `scripts/data/arena_layout.gd`)
+- Geometry from `assets/models/arena/arena.glb` (built by `tools/blender/build_arena.py` from
+  `tools/blender/layout.py`, which also emits `scripts/data/arena_layout.gd`).
+- Colliders: trimesh per mesh (skipping Mark/GateGlow/LampGlass/WallGlow strips). Lights, gate
+  alert pulses, barrels at layout positions.
+
+### Game flow & UI (`scripts/game/game_flow.gd`, `scripts/ui/hud.gd`, `crosshair.gd`)
+- States TITLE → PLAYING → VICTORY/DEFEATED, pause (SceneTree.paused + PROCESS_MODE_ALWAYS),
+  scene reload on restart. Wave timeline runner with pending queue + alive cap 8.
+- Style/score, slow-mo/hitstop (`Engine.time_scale` with ignore-time-scale timers + token),
+  announcer voice, popups/banners, HUD polling every frame from `_hud_update()`.
+- Debug/playtest hooks at the bottom of `game_flow.gd` (`debug_*`, `get_state`).
 
 ## Asset pipeline
 
 ```
-Blender 5.3 (MCP or headless scripts) → art/blender/<name>.blend  (source, .gdignore'd)
-        └─ tools/blender/export_glb.py → assets/models/<category>/<name>.glb
-                └─ tools/validate_glb.py (Khronos validator + trimesh stats + budgets)
-                        └─ godot --import → .glb.import + .godot cache → scenes
-Audio: tools/sfxgen/sfxgen.py → assets/audio/sfx/*.wav | tools/audio/tts.sh → assets/audio/voice/ | CC0 library
-Fonts/textures: assets/fonts/, assets/textures/ (sources recorded in docs/ASSET_REGISTRY.md)
+tools/blender/layout.py ──► build_arena.py ──► assets/models/arena/arena.glb + scripts/data/arena_layout.gd
+tools/blender/common.py ──► build_weapons.py / build_bots.py / build_props.py ──► assets/models/{weapons,bots,props}/*.glb
+tools/textures/gen_textures.py ──► assets/textures/{env,fx,decals}/*.png
+tools/audio/synth_audio.py ──► assets/audio/sfx/*.wav + assets/audio/music/*.ogg
+tools/audio/make_voices.sh (Piper TTS + ffmpeg radio FX) ──► assets/audio/voice/announcer/*.wav
+godot --headless --path . --import   (imports glb/png/wav/ogg/ttf → .import + .godot cache)
 ```
+All generators are deterministic and re-runnable; binary assets are LFS-tracked.
 
 ## Testing & verification
 
-- Unit: `tests/test_*.gd` (RefCounted, `test_` methods), runner `tests/test_runner.tscn` (headless).
-- Integration/visual: `tests/playtest_*.json` via `tools/playtest/playtest.py`; Dev autoload executes
-  the steps inside the real window, captures screenshots and metrics (`report.json`, `metrics.json`,
-  `run.log`).
-- Health gate: `tools/kit/check.sh` (`--fast`, `--exports`).
+- Unit: 33 tests in `tests/test_*.gd` (audio kit, blast maths incl. rocket-jump apex window,
+  nav grid, style ranks, Dev helpers, Game autoload).
+- Integration: scripted windowed playtests `tests/playtest_{combat,arsenal,waves,ai,showcase}.json`
+  through `tools/playtest/playtest.py` → `dev/playtests/<name>/` (report.json, metrics.json,
+  run.log, screenshots). `--no-mouselook` (Dev) freezes mouse look for deterministic aim.
+- Gate: `tools/kit/check.sh [--full|--fast|--exports]`.
 
-## Builds
+## Performance
 
-`export_presets.cfg` presets: `Linux` (x86_64, embedded pck), `Windows Desktop` (x86_64, embedded
-pck, rcedit disabled), `Web` (no threads/extensions). `tools/export/export_all.sh` exports release
-builds to `build/{linux,windows,web}/`. Excluded from builds: `tests/*, tools/*, docs/*, dev/*`.
-
-## Performance budget
-
-60+ FPS at 1080p on RTX 5060 Ti (target: avg ≥ 120 FPS, p95 frame ≤ 8.3 ms for the main scene
-until content grows). Track draw calls & primitives in `metrics.json`; keep draw calls < 1500,
-primitives < 1.5 M for the target scene.
+Recent playtests: avg 150–320 FPS, p95 ≈ 5–5.5 ms at 1280×720-class window with 5–8 bots, full
+lighting and explosion FX on RTX 5060 Ti; draw calls ≈ 400–650. The 150 ms max spike is first-frame
+startup (asset upload).

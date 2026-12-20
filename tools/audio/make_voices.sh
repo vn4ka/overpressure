@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Generates the announcer voice lines (Piper TTS + radio filter) into assets/audio/voice/announcer/.
+# Requires: tools/audio/tts.sh (piper), ffmpeg.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+OUT="assets/audio/voice/announcer"
+RAW="$(mktemp -d)"
+trap 'rm -rf "$RAW"' EXIT
+VOICE="${VOICE:-en_US-ryan-high}"
+
+say() { # name text
+	local name="$1" text="$2"
+	tools/audio/tts.sh "$text" "$RAW/$name.wav" "$VOICE" ${PIPER_ARGS:-} >/dev/null 2>&1
+	ffmpeg -y -loglevel error -i "$RAW/$name.wav" -af "highpass=f=260,lowpass=f=3600,acompressor=threshold=-14dB:ratio=5:attack=4:release=60,aecho=0.8:0.55:22:0.22,volume=1.6,aresample=44100" -ac 1 "$OUT/$name.wav"
+	echo "voice: $name"
+}
+
+say vo_online "Overpressure system online. Good hunting, operator."
+say vo_wave_1 "Wave one. Engage."
+say vo_wave_2 "Wave two. Stay mobile."
+say vo_wave_3 "Wave three. Inbound."
+say vo_wave_4 "Wave four. Warning: heavy unit detected."
+say vo_wave_5 "Wave five. Keep the pressure up."
+say vo_wave_6 "Wave six. Heavy unit inbound."
+say vo_wave_7 "Wave seven. They are getting desperate."
+say vo_wave_8 "Wave eight. Two heavies detected."
+say vo_wave_9 "Wave nine. Almost there, operator."
+say vo_wave_10 "Final wave. Everything they have left."
+say vo_clear "Wave cleared. Keep moving."
+say vo_victory "Arena cleared. Outstanding work, operator."
+say vo_defeat "Signal lost."
+echo "announcer lines done: $(ls "$OUT"/*.wav | wc -l)"

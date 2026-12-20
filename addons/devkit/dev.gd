@@ -32,6 +32,7 @@ extends Node
 const OVERLAY_REFRESH_SEC := 0.2
 const MAX_METRIC_SAMPLES := 200000
 
+var no_mouselook := false
 var _args: Dictionary = {}
 var _collect_metrics := false
 var _running_playtest := false
@@ -52,6 +53,7 @@ var _ema_ms := 16.6
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_args = _parse_args(OS.get_cmdline_user_args())
+	no_mouselook = bool(_args.get("no_mouselook", false))
 	if _args.has("mute"):
 		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
 	_overlay_visible = (
@@ -361,6 +363,7 @@ func _run_step(step: Dictionary, out_dir: String, report: Dictionary) -> Diction
 			var action := str(step.get("action", ""))
 			if not InputMap.has_action(action):
 				return {"ok": false, "error": "unknown input action: " + action}
+			await get_tree().process_frame
 			Input.action_press(action, float(step.get("strength", 1.0)))
 			if step.has("seconds"):
 				await get_tree().create_timer(maxf(float(step.seconds), 0.0)).timeout
@@ -375,9 +378,10 @@ func _run_step(step: Dictionary, out_dir: String, report: Dictionary) -> Diction
 			var action := str(step.get("action", ""))
 			if not InputMap.has_action(action):
 				return {"ok": false, "error": "unknown input action: " + action}
+			await get_tree().process_frame
 			Input.action_press(action)
-			await get_tree().physics_frame
-			await get_tree().physics_frame
+			await get_tree().process_frame
+			await get_tree().process_frame
 			Input.action_release(action)
 			return {"ok": true}
 		"mouse_move":
@@ -453,7 +457,7 @@ func _run_step(step: Dictionary, out_dir: String, report: Dictionary) -> Diction
 			)
 			print("[call] %s.%s -> %s" % [str(step.get("node", "")), method, str(value)])
 			if step.has("expect"):
-				var ok: bool = _compare(str(value), str(step.expect), step.get("op", "=="), 0.001)
+				var ok: bool = _compare(value, step.expect, str(step.get("op", "==")), 0.001)
 				if not ok:
 					return {
 						"ok": false,

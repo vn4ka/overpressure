@@ -1,56 +1,56 @@
-# Art Bible — <GAME TITLE>
-
-> Status: **template.** Fill in before producing real art; update budgets here and use them in
-> `tools/validate_glb.py --max-tris`.
+# Art Bible — OVERPRESSURE
 
 ## 1. Style statement
 
-- Style: <e.g. stylised low-poly / semi-realistic / painterly>
-- One-line rule: "<e.g. chunky shapes, 3-colour materials, no tiny details; readable at 15 m>"
-- Shading: <flat / toon / PBR-lite / realistic>; renderer: Forward+.
+Dark industrial / military hard-surface at night. Chunky readable silhouettes, worn painted steel
+with rust streaks and hazard stripes, cold blue moonlight + warm sodium lamps + cyan tech accents.
+"Shockwave orange" (explosions, rank S, teammates' warnings) is reserved for heat and action.
 
-## 2. Visual references & mood board
+- Shading: PBR-lite (albedo + normal maps, metallic/roughness scalars), Forward+ with ACES,
+  SSAO, glow and volumetric fog. MSAA 4× + FXAA.
 
-Store concept art in `art/concepts/`. List files here.
+## 2. Palette
 
-## 3. Palette
-
-| Role | Colour (hex) | Usage |
+| Role | Colour (approx) | Usage |
 | --- | --- | --- |
-| Primary | | |
-| Secondary | | |
-| Accent / interactable | | |
-| Danger | | |
-| Background / fog | | |
+| Night ambient | `#0c1224` → `#3a4660` sky, blue-grey fog | sky, moon light |
+| Sodium lamp | `#ff943f` | arena lamps, gate glow, HUD accent |
+| Teal tech | `#39d5ff` | wall strips, Lance coils/beam, shield, friendly (parried) bolts, HUD cyan |
+| Shockwave | `#ff9c47` → white-hot `#fff0d6` | explosion shell, fire flash, embers |
+| Enemy emissive | `#ff2a0d` / `#ff7410` | visors, cores, bolts, sapper beacon |
+| Hazard | `#d19a14` + near-black | stripes on barriers, gates, catwalk edges, barrels |
+| Container paint | rust orange `#85200e`, teal `#123b40` | cover readability |
+| HUD text | `#ebf0f7`, dim `#949fba` | Bebas Neue / JetBrains Mono / Inter |
 
-## 4. Scale & camera
+## 3. Scale & camera
 
-- 1 unit = 1 m. Player height 1.8 m, door 2.1 m, crate 1 m.
-- Camera: <type, FOV, distance, height>. Readability distance: <N> m.
+- 1 unit = 1 m. Player eye 1.62 m; Trooper 1.85 m; Stinger ≈ 1.0 m tall / 1.8 m long; Sapper 0.93 m
+  hovering sphere; Bulwark 2.6 m + 1.8 m tower shield. Playable area 48×48 m inside 9.2 m walls.
+- First-person camera FOV 92° (58° scoped), near 0.03, far 260.
 
-## 5. Technical budgets
+## 4. Technical budgets (actuals)
 
-| Asset class | Tris (LOD0) | Materials | Texture res | Notes |
-| --- | --- | --- | --- | --- |
-| Standard prop | ≤ 5 000 | 1–2 | 1k | generated kit pieces ≤ 2k |
-| Hero prop / weapon | ≤ 20 000 | ≤ 3 | 2k | |
-| Character | ≤ 30 000 | ≤ 3 | 2k | |
-| Environment module | ≤ 2 000 | 1 | 1k | tiling textures allowed |
-| VFX | ≤ 500 / emitter | additive or unlit | 512 | |
+| Asset class | Tris | Materials | Notes |
+| --- | --- | --- | --- |
+| Viewmodels | 1.5k–3.9k | 5–7 flat PBR + emissive | Breacher 1.5k, Lance 3.9k, Tremor 2.1k |
+| Trooper / Stinger / Sapper / Bulwark | 1.8k / 1.6k / 2.0k / 2.3k | 5–8 | parts animated by script |
+| Barrel | 1.4k | 4 (2 textured) | |
+| Arena | 8.7k total, 175 meshes | 12 (14 embedded textures) | 1k–2k textures, tileable |
+| FX | quads + 16–40 particle bursts | additive billboards | 6 sprites + 1 decal |
 
-Silhouette test: every asset must read at 256 px. No 4k textures. Collision separate from render mesh.
+## 5. Lighting
 
-## 6. Lighting
+Moon directional (0.85, cool blue, 2-split shadows) + 2 shadowed / 2 unshadowed warm omni corner
+masts + 4 cool wall lights (no shadows) + gate alert lights + per-shot/explosion flash omnis.
 
-- Setup: <sun + sky / baked / mixed>. Shadow budget: <one directional shadow + N lights>.
-- Post: <tonemap, SSAO, glow>, fog colour = palette background.
+## 6. UI
 
-## 7. UI
+- **Bebas Neue** for big titles/numbers/rank, **JetBrains Mono** for labels and stats, **Inter** body.
+- Left-top wave/hostiles/score; right-top style rank + tier bar + popup feed; bottom-left health
+  bar + dash pips + parry status; bottom-right weapon, ammo pips / charge bar; center crosshair
+  with dynamic spread + hit markers; red vignette shader for damage / low health.
+- Title: orbiting live-arena camera, huge wordmark, orange rule, controls, pulsing "CLICK TO DEPLOY".
 
-- Fonts: `<family>` (OFL, `assets/fonts/`) — headings / body / numbers. Minimum body size 16 px at 1080p.
-- Layout: 1920×1080 reference, 16:9, safe margins 5 %.
+## 7. Sources allowed
 
-## 8. Sources allowed
-
-Original Blender work, procedural generation, CC0 (Kenney, Poly Haven, …), OFL fonts, local TTS.
-Record every external asset in `docs/ASSET_REGISTRY.md`.
+Original Blender scripts, procedural textures/audio, Piper TTS, OFL fonts. See `ASSET_REGISTRY.md`.

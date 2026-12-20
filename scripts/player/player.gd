@@ -1,0 +1,656 @@
+class_name Player
+extends CharacterBody3D
+## First-person player controller for OVERPRESSURE.
+## Movement: Quake-ish ground accel/friction, air strafing, coyote time, jump buffer.
+## Dash: 2 recharging charges, brief i-frames, preserves momentum.
+## Slide: crouch-slide boost, slide-hop keeps speed. Wave-jump: jump right after a blast
+## wave hits you for a bonus launch. Parry: short window that reflects projectiles,
+## staggers melee attackers, heals and triggers slow-motion.
+
+signal health_changed(hp: float, max_hp: float)
+signal died
+signal damaged(amount: float, info: Dictionary)
+signal parry_succeeded
+signal wave_jumped
+signal dash_changed(charges: int, max_charges: int)
+
+const LAYER_PLAYER := 2
+const WALK_SPEED := 8.6
+const GROUND_ACCEL := 95.0
+const GROUND_FRICTION := 70.0
+const AIR_ACCEL := 30.0
+const AIR_SPEED_CAP := 9.5
+const GRAVITY := 26.0
+const JUMP_VELOCITY := 9.6
+const MAX_FALL_SPEED := 52.0
+const COYOTE_TIME := 0.12
+const JUMP_BUFFER := 0.12
+const DASH_SPEED := 31.0
+const DASH_TIME := 0.16
+const DASH_MAX_CHARGES := 2
+const DASH_RECHARGE := 1.2
+const DASH_IFRAMES := 0.17
+const SLIDE_BOOST := 13.0
+const SLIDE_MIN_SPEED := 4.6
+const SLIDE_FRICTION := 12.0
+const SLIDE_HEIGHT := 0.95
+const STAND_HEIGHT := 1.8
+const EYE_HEIGHT := 1.62
+const PARRY_WINDOW := 0.24
+const PARRY_COOLDOWN := 0.42
+const PARRY_RANGE := 3.1
+const PARRY_CONE := 0.1
+const PARRY_HEAL := 12.0
+const WAVE_JUMP_WINDOW := 0.24
+const WAVE_JUMP_BONUS := 3.4
+const BASE_FOV := 92.0
+const ZOOM_FOV := 58.0
+const MOUSE_SENS := 0.0022
+const STEP_SOUNDS := [
+	"res://assets/audio/sfx/step_1.wav",
+	"res://assets/audio/sfx/step_2.wav",
+	"res://assets/audio/sfx/step_3.wav",
+	"res://assets/audio/sfx/step_4.wav",
+]
+
+var max_hp := 100.0
+var hp := 100.0
+var alive := true
+var active := false
+var camera: Camera3D
+var head: Node3D
+var weapons: Weapons
+
+var _shape: CollisionShape3D
+var _capsule: CapsuleShape3D
+var _yaw := 0.0
+var _pitch := 0.0
+var _tilt := 0.0
+var _coyote := 0.0
+var _jump_buffer := 0.0
+var _dash_charges := float(DASH_MAX_CHARGES)
+var _last_dash_int := DASH_MAX_CHARGES
+var _dash_time := 0.0
+var _dash_dir := Vector3.ZERO
+var _iframe_time := 0.0
+var _sliding := false
+var _wave_window := 0.0
+var _wave_style_cd := 0.0
+var _parry_time := 0.0
+var _parry_cd := 0.0
+var _speed_mult := 1.0
+var _style_boost := false
+var _fov_cur := BASE_FOV
+var _trauma := 0.0
+var _land_dip := 0.0
+var _step_dist := 0.0
+var _was_on_floor := true
+var _slide_puff_cd := 0.0
+var _shake_t := 0.0
+var _jump_latch := false
+var _dash_latch := false
+var _slide_latch := false
+
+
+func _ready() -> void:
+	collision_layer = LAYER_PLAYER
+	collision_mask = 1 | 4 | 8
+	floor_snap_length = 0.35
+	floor_max_angle = deg_to_rad(50.0)
+	add_to_group("player")
+	add_to_group("blast_targets")
+	_capsule = CapsuleShape3D.new()
+	_capsule.radius = 0.4
+	_capsule.height = STAND_HEIGHT
+	_shape = CollisionShape3D.new()
+	_shape.shape = _capsule
+	_shape.position = Vector3(0.0, STAND_HEIGHT * 0.5, 0.0)
+	add_child(_shape)
+	head = Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0.0, EYE_HEIGHT, 0.0)
+	add_child(head)
+	camera = Camera3D.new()
+	camera.name = "Camera"
+	camera.fov = BASE_FOV
+	camera.near = 0.03
+	camera.far = 260.0
+	camera.current = true
+	head.add_child(camera)
+	weapons = Weapons.new()
+	weapons.name = "Weapons"
+	weapons.player = self
+	weapons.camera = camera
+	add_child(weapons)
+
+
+func set_active(on: bool) -> void:
+	active = on
+	if weapons != null:
+		weapons.set_enabled(on and alive)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not active or not alive or Dev.no_mouselook:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var rel: Vector2 = (event as InputEventMouseMotion).relative
+		_yaw -= rel.x * MOUSE_SENS
+		_pitch = clampf(_pitch - rel.y * MOUSE_SENS, -1.52, 1.52)
+
+
+func _process(delta: float) -> void:
+	_parry_time = maxf(0.0, _parry_time - delta)
+	_parry_cd = maxf(0.0, _parry_cd - delta)
+	_iframe_time = maxf(0.0, _iframe_time - delta)
+	_wave_window = maxf(0.0, _wave_window - delta)
+	_wave_style_cd = maxf(0.0, _wave_style_cd - delta)
+	_trauma = maxf(0.0, _trauma - 1.6 * delta)
+	_shake_t += delta
+	_land_dip = lerpf(_land_dip, 0.0, 1.0 - exp(-11.0 * delta))
+	# latch frame-local presses in _process so physics and process loops agree (also testable)
+	if active and alive:
+		if Input.is_action_just_pressed("jump"):
+			_jump_latch = true
+		if Input.is_action_just_pressed("dash"):
+			_dash_latch = true
+		if Input.is_action_just_pressed("slide"):
+			_slide_latch = true
+		if Input.is_action_just_pressed("parry"):
+			try_parry()
+	# body yaw + camera pitch
+	rotation.y = _yaw
+	head.rotation.x = _pitch
+	head.position.y = lerpf(
+		head.position.y, 0.86 if _sliding else EYE_HEIGHT, 1.0 - exp(-16.0 * delta)
+	)
+	# FOV: base + speed + dash + zoom
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var target_fov := BASE_FOV
+	if weapons != null and weapons.is_zooming():
+		target_fov = ZOOM_FOV
+	else:
+		target_fov += clampf((speed - 10.0) * 0.45, -2.0, 4.5)
+	if _dash_time > 0.0:
+		target_fov += 10.0
+	_fov_cur = lerpf(_fov_cur, target_fov, 1.0 - exp(-10.0 * delta))
+	camera.fov = _fov_cur
+	# camera tilt + shake
+	var strafe := Input.get_axis("move_left", "move_right") if (active and alive) else 0.0
+	_tilt = lerpf(_tilt, -strafe * 1.8, 1.0 - exp(-8.0 * delta))
+	var sh := _trauma * _trauma
+	var t := _shake_t
+	camera.position = Vector3(
+		sin(t * 53.0) * 0.03 * sh, -_land_dip + sin(t * 61.0 + 1.3) * 0.028 * sh, 0.0
+	)
+	camera.rotation = Vector3(
+		sin(t * 47.0 + 0.5) * 0.022 * sh,
+		sin(t * 41.0 + 2.1) * 0.02 * sh,
+		deg_to_rad(_tilt) + sin(t * 37.0) * 0.028 * sh
+	)
+	Dev.set_overlay_info(
+		(
+			"pos %.1f %.1f %.1f | hp %d | dash %.1f | parry %s | weapon %d"
+			% [
+				global_position.x,
+				global_position.y,
+				global_position.z,
+				int(hp),
+				_dash_charges,
+				"READY" if _parry_cd <= 0.0 else "%.2f" % _parry_cd,
+				weapons.current if weapons != null else -1
+			]
+		)
+	)
+
+
+func _physics_process(delta: float) -> void:
+	if not alive:
+		velocity.x = move_toward(velocity.x, 0.0, 30.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 30.0 * delta)
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		move_and_slide()
+		return
+	if _dash_charges < float(DASH_MAX_CHARGES):
+		_dash_charges = minf(
+			float(DASH_MAX_CHARGES), _dash_charges + delta / DASH_RECHARGE * dash_recharge_mult()
+		)
+	var di := int(floor(_dash_charges))
+	if di != _last_dash_int:
+		_last_dash_int = di
+		dash_changed.emit(di, DASH_MAX_CHARGES)
+	_slide_puff_cd = maxf(0.0, _slide_puff_cd - delta)
+	if not active:
+		velocity.x = move_toward(velocity.x, 0.0, 40.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 40.0 * delta)
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		move_and_slide()
+		return
+
+	var on_floor := is_on_floor()
+	if on_floor:
+		_coyote = COYOTE_TIME
+	else:
+		_coyote = maxf(0.0, _coyote - delta)
+	var iv := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var wish := Vector3(iv.x, 0.0, iv.y).rotated(Vector3.UP, _yaw)
+	var has_input := iv.length() > 0.08
+	var wish_n := wish.normalized() if has_input else Vector3.ZERO
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+
+	var just_jump := Input.is_action_just_pressed("jump") or _jump_latch
+	_jump_latch = false
+	if just_jump:
+		_jump_buffer = JUMP_BUFFER
+	else:
+		_jump_buffer = maxf(0.0, _jump_buffer - delta)
+
+	# --- wave-jump bonus: jump right as a shockwave hits you ---
+	if just_jump and _wave_window > 0.0:
+		_wave_window = 0.0
+		velocity.y = maxf(velocity.y, 0.0) + WAVE_JUMP_BONUS
+		wave_jumped.emit()
+		Audio.play_sfx("res://assets/audio/sfx/wave_jump.wav", -2.0)
+		(
+			Fx
+			. burst(
+				get_tree(),
+				global_position + Vector3(0.0, 0.1, 0.0),
+				{
+					"amount": 10,
+					"lifetime": 0.4,
+					"explosiveness": 0.9,
+					"direction": Vector3.DOWN,
+					"spread": 60.0,
+					"vel_min": 3.0,
+					"vel_max": 8.0,
+					"gravity": Vector3(0, -6, 0),
+					"scale_min": 0.1,
+					"scale_max": 0.26,
+					"tex": "spark.png",
+					"color": Color(0.6, 0.88, 1.0, 0.9),
+					"additive": true,
+				}
+			)
+		)
+
+	# --- dash ---
+	var dash_pressed := Input.is_action_just_pressed("dash") or _dash_latch
+	_dash_latch = false
+	if dash_pressed and _dash_charges >= 1.0 and _dash_time <= 0.0:
+		var dash_dir := wish_n if has_input else Vector3(-sin(_yaw), 0.0, -cos(_yaw))
+		_dash_charges -= 1.0
+		_dash_time = DASH_TIME
+		_dash_dir = dash_dir
+		_iframe_time = DASH_IFRAMES
+		_sliding = false
+		velocity.y = maxf(velocity.y * 0.25, 0.4)
+		Audio.play_sfx("res://assets/audio/sfx/dash.wav", -1.0, randf_range(0.95, 1.06))
+		(
+			Fx
+			. burst(
+				get_tree(),
+				global_position + Vector3(0.0, 1.0, 0.0),
+				{
+					"amount": 10,
+					"lifetime": 0.35,
+					"explosiveness": 0.9,
+					"direction": -dash_dir,
+					"spread": 20.0,
+					"vel_min": 1.0,
+					"vel_max": 4.0,
+					"gravity": Vector3.ZERO,
+					"scale_min": 0.12,
+					"scale_max": 0.3,
+					"tex": "glow.png",
+					"color": Color(0.6, 0.85, 1.0, 0.5),
+					"additive": true,
+				}
+			)
+		)
+		_last_dash_int = int(floor(_dash_charges))
+		dash_changed.emit(_last_dash_int, DASH_MAX_CHARGES)
+
+	if _dash_time > 0.0:
+		_dash_time -= delta
+		horizontal = _dash_dir * DASH_SPEED
+		velocity.y -= GRAVITY * 0.12 * delta
+		if _dash_time <= 0.0:
+			horizontal = _dash_dir * (WALK_SPEED * 1.05)
+			_dash_time = 0.0
+	else:
+		# --- slide ---
+		var slide_pressed := Input.is_action_just_pressed("slide") or _slide_latch
+		_slide_latch = false
+		if slide_pressed and on_floor and not _sliding and horizontal.length() > 3.0:
+			_sliding = true
+			horizontal = horizontal.normalized() * maxf(horizontal.length(), SLIDE_BOOST)
+			Audio.play_sfx("res://assets/audio/sfx/slide.wav", -4.0)
+		if _sliding:
+			if (
+				not Input.is_action_pressed("slide")
+				or not on_floor
+				or horizontal.length() < SLIDE_MIN_SPEED
+			):
+				_sliding = false
+			else:
+				horizontal = horizontal.move_toward(Vector3.ZERO, SLIDE_FRICTION * delta)
+				if has_input:
+					horizontal += wish_n * 5.0 * delta
+				if _slide_puff_cd <= 0.0:
+					_slide_puff_cd = 0.1
+					(
+						Fx
+						. burst(
+							get_tree(),
+							global_position + Vector3(0.0, 0.08, 0.0),
+							{
+								"amount": 2,
+								"lifetime": 0.45,
+								"explosiveness": 0.4,
+								"direction": -horizontal.normalized(),
+								"spread": 35.0,
+								"vel_min": 0.4,
+								"vel_max": 1.6,
+								"gravity": Vector3(0, 0.8, 0),
+								"scale_min": 0.2,
+								"scale_max": 0.45,
+								"tex": "smoke.png",
+								"color": Color(0.55, 0.53, 0.5, 0.3),
+								"additive": false,
+							}
+						)
+					)
+		if not _sliding:
+			if on_floor:
+				if has_input:
+					horizontal = horizontal.move_toward(
+						wish_n * WALK_SPEED * _speed_mult, GROUND_ACCEL * delta
+					)
+				else:
+					horizontal = horizontal.move_toward(Vector3.ZERO, GROUND_FRICTION * delta)
+			elif has_input:
+				var cur_along := horizontal.dot(wish_n)
+				var cap := AIR_SPEED_CAP * maxf(_speed_mult, 1.0)
+				if cur_along < cap:
+					horizontal += wish_n * minf(AIR_ACCEL * delta, cap - cur_along)
+		# --- jump ---
+		if _jump_buffer > 0.0 and _coyote > 0.0:
+			velocity.y = JUMP_VELOCITY
+			_coyote = 0.0
+			_jump_buffer = 0.0
+			_sliding = false
+			Audio.play_sfx("res://assets/audio/sfx/jump.wav", -7.0, randf_range(0.95, 1.05))
+		if Input.is_action_just_released("jump") and velocity.y > 3.5:
+			velocity.y *= 0.62
+
+	if not on_floor:
+		velocity.y -= GRAVITY * delta
+		if velocity.y < -MAX_FALL_SPEED:
+			velocity.y = -MAX_FALL_SPEED
+	elif velocity.y < 0.0 and _dash_time <= 0.0:
+		velocity.y = -0.5
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	var pre_fall := velocity.y
+	move_and_slide()
+
+	# collider height for slide / stand
+	var target_h := SLIDE_HEIGHT if _sliding else STAND_HEIGHT
+	if not is_equal_approx(_capsule.height, target_h):
+		_capsule.height = target_h
+		_shape.position.y = target_h * 0.5
+
+	var now_floor := is_on_floor()
+	if now_floor and not _was_on_floor:
+		if pre_fall < -7.0:
+			var hard := clampf((-pre_fall - 7.0) / 18.0, 0.0, 1.0)
+			_land_dip = 0.03 + 0.07 * hard
+			add_trauma(0.08 + 0.2 * hard)
+			Audio.play_random(
+				["res://assets/audio/sfx/land_1.wav", "res://assets/audio/sfx/land_2.wav"],
+				-6.0 + 4.0 * hard
+			)
+			Fx.puff(
+				get_tree(),
+				global_position + Vector3(0, 0.06, 0),
+				Vector3.UP,
+				Color(0.55, 0.53, 0.5, 0.35),
+				5,
+				0.8 + hard
+			)
+	_was_on_floor = now_floor
+
+	# footsteps
+	if now_floor and not _sliding:
+		var hs := horizontal.length()
+		if hs > 2.5:
+			_step_dist += hs * delta
+			if _step_dist >= 2.7:
+				_step_dist = 0.0
+				Audio.play_random(STEP_SOUNDS, -10.0, randf_range(0.92, 1.08))
+		else:
+			_step_dist = 2.2
+
+
+# ------------------------------------------------------------------ blast / waves
+func blast_center() -> Vector3:
+	return global_position + Vector3(0.0, 0.55 if _sliding else 0.95, 0.0)
+
+
+func blast_exclude_rids() -> Array[RID]:
+	return [get_rid()]
+
+
+func blast_team() -> int:
+	return 0
+
+
+func blast_enabled() -> bool:
+	return alive
+
+
+func apply_blast(b: Dictionary) -> void:
+	if not alive:
+		return
+	var imp: Vector3 = b.get("impulse", Vector3.ZERO)
+	velocity += imp
+	if imp.y > 1.5:
+		_wave_window = WAVE_JUMP_WINDOW
+	if imp.length() > 6.0:
+		_sliding = false
+		_dash_time = 0.0
+	var dmg := float(b.get("damage", 0.0))
+	var k := clampf(imp.length() / 26.0, 0.0, 1.0)
+	if k > 0.04:
+		add_trauma(0.2 + 0.4 * k)
+		Audio.play_sfx(
+			"res://assets/audio/sfx/shockwave_pass.wav",
+			-8.0 + 11.0 * k,
+			clampf(1.15 - 0.3 * k, 0.8, 1.2)
+		)
+	if dmg > 0.5:
+		take_damage(
+			dmg,
+			{
+				"kind": "blast",
+				"blast_kind": b.get("kind", "blast"),
+				"source": b.get("source"),
+				"origin": b.get("origin", global_position),
+				"impulse": imp,
+			}
+		)
+
+
+# ------------------------------------------------------------------ parry
+func try_parry() -> void:
+	if _parry_cd > 0.0 or not alive:
+		return
+	_parry_time = PARRY_WINDOW
+	_parry_cd = PARRY_COOLDOWN
+	if weapons != null:
+		weapons.play_parry_anim()
+
+
+## Called by projectiles / melee attackers. Returns true when the attack is parried.
+func parry_check(attack_pos: Vector3, source: Node = null) -> bool:
+	if not alive or _parry_time <= 0.0:
+		return false
+	var eye := camera.global_position
+	var to_attack := attack_pos - eye
+	var dist := to_attack.length()
+	if dist > PARRY_RANGE:
+		return false
+	var fwd := -camera.global_transform.basis.z
+	if dist > 0.25 and fwd.dot(to_attack / dist) < PARRY_CONE:
+		return false
+	heal(PARRY_HEAL)
+	Audio.play_sfx("res://assets/audio/sfx/parry.wav", 0.0, randf_range(0.97, 1.04))
+	add_trauma(0.22)
+	if weapons != null:
+		weapons.play_parry_anim()
+	parry_succeeded.emit()
+	var gf := get_tree().get_first_node_in_group("game_flow")
+	if gf != null and gf.has_method("on_player_parry"):
+		gf.call("on_player_parry", attack_pos, source)
+	return true
+
+
+# ------------------------------------------------------------------ health / helpers
+func take_damage(amount: float, info: Dictionary = {}) -> void:
+	if not alive or amount <= 0.0:
+		return
+	if _iframe_time > 0.0:
+		return
+	hp = maxf(0.0, hp - amount)
+	health_changed.emit(hp, max_hp)
+	damaged.emit(amount, info)
+	add_trauma(clampf(amount / 45.0, 0.12, 0.55))
+	Audio.play_random(
+		[
+			"res://assets/audio/sfx/hurt_1.wav",
+			"res://assets/audio/sfx/hurt_2.wav",
+			"res://assets/audio/sfx/hurt_3.wav"
+		],
+		-3.0,
+		randf_range(0.95, 1.05)
+	)
+	if hp <= 0.0:
+		_die()
+
+
+func heal(amount: float) -> float:
+	if not alive:
+		return 0.0
+	var before := hp
+	hp = minf(max_hp, hp + amount)
+	if hp != before:
+		health_changed.emit(hp, max_hp)
+	return hp - before
+
+
+func _die() -> void:
+	alive = false
+	active = false
+	_sliding = false
+	_dash_time = 0.0
+	if weapons != null:
+		weapons.set_enabled(false)
+	Audio.play_sfx("res://assets/audio/sfx/death.wav", 0.0)
+	died.emit()
+
+
+func add_trauma(amount: float) -> void:
+	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+func add_recoil(pitch_deg: float, yaw_deg: float) -> void:
+	_pitch = clampf(_pitch + deg_to_rad(pitch_deg), -1.52, 1.52)
+	_yaw += deg_to_rad(yaw_deg)
+
+
+func set_speed_mult(mult: float) -> void:
+	_speed_mult = mult
+
+
+func set_style_boost(on: bool) -> void:
+	_style_boost = on
+
+
+func dash_recharge_mult() -> float:
+	return 1.25 if _style_boost else 1.0
+
+
+func get_eye_pos() -> Vector3:
+	return camera.global_position
+
+
+func get_aim_dir() -> Vector3:
+	return -camera.global_transform.basis.z
+
+
+## Instantly aims the camera at a world point (used by tests / playtests).
+func aim_at(point: Vector3) -> void:
+	# Use the logical eye position (not camera.global_position) so aiming is correct even
+	# right after a teleport, before child transforms are flushed.
+	var eye := Vector3(global_position.x, global_position.y + head.position.y, global_position.z)
+	var d := point - eye
+	if d.length_squared() < 0.0001:
+		return
+	_yaw = atan2(-d.x, -d.z)
+	_pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -1.52, 1.52)
+	rotation.y = _yaw
+	head.rotation.x = _pitch
+
+
+## Teleports the player (resets momentum, keeps camera yaw).
+func teleport(pos: Vector3, yaw_deg: float = NAN) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	_dash_time = 0.0
+	_sliding = false
+	if not is_nan(yaw_deg):
+		_yaw = deg_to_rad(yaw_deg)
+		rotation.y = _yaw
+
+
+func aim_point_at(pos: Vector3) -> void:
+	_yaw = atan2(-(pos.x - global_position.x), -(pos.z - global_position.z))
+	rotation.y = _yaw
+
+
+func is_parrying() -> bool:
+	return _parry_time > 0.0
+
+
+func is_dashing() -> bool:
+	return _dash_time > 0.0
+
+
+func dash_charges_frac() -> float:
+	return _dash_charges / float(DASH_MAX_CHARGES)
+
+
+func parry_ready() -> bool:
+	return _parry_cd <= 0.0
+
+
+func get_state() -> Dictionary:
+	return {
+		"pos": global_position.snapped(Vector3.ONE * 0.01),
+		"vel": velocity.snapped(Vector3.ONE * 0.01),
+		"hp": hp,
+		"alive": alive,
+		"on_floor": is_on_floor(),
+		"dash": _dash_charges,
+		"weapon": weapons.current if weapons != null else -1,
+		"ammo": weapons.ammo.duplicate() if weapons != null else [],
+		"aim": get_aim_dir().snapped(Vector3.ONE * 0.001),
+		"yaw_deg": snappedf(rad_to_deg(_yaw), 0.1),
+		"pitch_deg": snappedf(rad_to_deg(_pitch), 0.1),
+		"wave_window": snappedf(_wave_window, 0.01),
+	}

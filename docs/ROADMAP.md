@@ -1,36 +1,30 @@
 # Roadmap & Milestones
 
-> Update after every work session. Tick boxes only with evidence (test/playtest/commit).
+> Tick boxes only with evidence (test/playtest/commit).
 
 ## M0 — Toolchain & starter (DONE)
-- [x] Godot 4.8 + export templates (Linux/Windows/Web), starter project, devkit autoloads
+- [x] Godot 4.8 + export templates (Linux/Windows/Web), devkit autoloads (Audio/Game/Dev)
 - [x] Scripted playtest harness, unit test runner, `tools/kit/check.sh`
 - [x] Blender → glb pipeline + validator, SFX generator, Piper TTS, loudness meter, asset library
 
-## M1 — Game definition
-- [ ] `docs/GDD.md` filled: pitch, pillars, core loop, controls, scope
-- [ ] `docs/ART_BIBLE.md` filled: style, palette, budgets
-- [ ] Technical spike of the riskiest mechanic/art need, with playtest screenshots
-- [ ] `docs/DECISIONS.md`: engine/scene architecture choices recorded
+## M1 — Game definition (DONE)
+- [x] `docs/GDD.md`, `docs/ART_BIBLE.md`, `docs/ARCHITECTURE.md`, ADRs 001–007
 
-## M2 — Vertical slice (5–15 min of play)
-- [ ] Core loop playable start → finish (win + lose states)
-- [ ] Player controller feels right (movement, camera, feedback)
-- [ ] First art pass consistent with the art bible
-- [ ] HUD / menus / pause / settings / save
-- [ ] Music + SFX pass, loudness measured
-- [ ] `tests/playtest_*.json` covering the golden path; 60+ FPS
+## M2 — Core game: OVERPRESSURE (DONE)
+- [x] Player controller: accel/friction movement, air strafing, coyote/buffer, dash + i-frames, slide, wave-jump riding
+- [x] 3 weapons with alt-fires: Breacher (pellets / core eject), Lance (charge / pierce / scope), Tremor (rockets / airburst / remote detonation)
+- [x] Shockwave system: expanding front, radial falloff, ground-reflected Mach stem, occlusion, chain reactions, shader shell + particles + scorch decals
+- [x] Parry system (reflect bolts, stagger Stinger, defuse Sapper, negate Bulwark stomp, heal, slow-mo)
+- [x] 4 bot archetypes + squad director (slots, firing tokens, juke/dodge, blast-dodge, weakpoints, shield)
+- [x] Arena built in Blender (cover, catwalks, gates, barrels, lighting, fog), 10 waves, victory/defeat/pause/title, style ranks D–SSS, announcer + music + ambient loops
+- [x] 33 unit tests + 5 playtests green; exports built; exported Linux build playtested
 
-## M3 — Content complete
-- [ ] All content listed in GDD section 7 implemented
-- [ ] Balance pass, edge cases, save/load mid-run
-- [ ] Performance pass (draw calls, memory, load times)
-- [ ] Credits + asset registry complete
-
-## M4 — Release candidate
-- [ ] Full playthrough by a human, bug list burnt down
-- [ ] Builds exported for target platforms, smoke-tested
-- [ ] `tools/kit/check.sh --exports` green; store page/capsule/trailer
+## M3 — Post-release polish (next)
+- [ ] Human playtest rounds (difficulty curve, weapon balance, style thresholds)
+- [ ] Controller support, sensitivity/FOV settings menu, volume sliders in-game
+- [ ] Second arena (new `layout.py`), endless mode + local high-score table
+- [ ] Additional weapon mod (e.g. grapple/coil melee), more bot variants (sniper, flyer)
+- [ ] Art pass: higher-detail bot models, animated part hierarchies, baked lighting/lightmaps, decals variety
 
 ## Backlog (unsorted ideas)
-- ...
+- Wall-jumping / air-strafe tutorial prompts, replay recorder, photo mode, speedrun timer split.

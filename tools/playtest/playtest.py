@@ -61,7 +61,7 @@ def main() -> int:
     cmd: list[str] = [args.godot, "--path", str(ROOT), "--resolution", args.resolution]
     if args.scene:
         cmd.append(args.scene)
-    cmd += ["--", "--playtest", str(scenario), "--playtest-out", str(out)]
+    cmd += ["--", "--playtest", str(scenario), "--playtest-out", str(out), "--no-mouselook"]
     if args.overlay:
         cmd.append("--overlay")
     if args.mute:

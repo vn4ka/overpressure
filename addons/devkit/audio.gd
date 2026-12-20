@@ -13,10 +13,13 @@ extends Node
 
 const BUSES: Array[String] = ["Music", "SFX", "UI", "Voice"]
 const SFX_POOL_SIZE := 16
+const SFX3D_POOL_SIZE := 24
 const MUTE_DB := -60.0
 
 var _pool: Array[AudioStreamPlayer] = []
+var _pool3d: Array[AudioStreamPlayer3D] = []
 var _pool_index := 0
+var _pool3d_index := 0
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_active: AudioStreamPlayer
@@ -34,6 +37,14 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
+	for i in SFX3D_POOL_SIZE:
+		var p3 := AudioStreamPlayer3D.new()
+		p3.name = "Sfx3D%d" % i
+		p3.bus = "SFX"
+		p3.max_distance = 80.0
+		p3.unit_size = 9.0
+		add_child(p3)
+		_pool3d.append(p3)
 	_music_a = _make_music_player("MusicA")
 	_music_b = _make_music_player("MusicB")
 	_music_active = _music_a
@@ -109,6 +120,52 @@ func play_sfx_varied(
 ) -> AudioStreamPlayer:
 	var pitch := _rng.randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
 	return play_sfx(path, volume_db, pitch, bus)
+
+
+## Plays a random stream from a list of paths (sound variations).
+func play_random(
+	paths: Array, volume_db: float = 0.0, pitch: float = 1.0, bus: String = "SFX"
+) -> AudioStreamPlayer:
+	if paths.is_empty():
+		return null
+	return play_sfx(str(paths[_rng.randi_range(0, paths.size() - 1)]), volume_db, pitch, bus)
+
+
+## Plays a positional one-shot at a world position (3D pool).
+func play_sfx_3d(
+	path: String,
+	pos: Vector3,
+	volume_db: float = 0.0,
+	pitch: float = 1.0,
+	max_distance: float = 80.0
+) -> AudioStreamPlayer3D:
+	var s := _stream(path)
+	if s == null:
+		return null
+	var p := _pool3d[_pool3d_index]
+	_pool3d_index = (_pool3d_index + 1) % SFX3D_POOL_SIZE
+	p.stream = s
+	p.global_position = pos
+	p.volume_db = volume_db
+	p.pitch_scale = maxf(pitch, 0.01)
+	p.max_distance = max_distance
+	p.play()
+	return p
+
+
+## Positional one-shot with random variation from a list of paths.
+func play_random_3d(
+	paths: Array,
+	pos: Vector3,
+	volume_db: float = 0.0,
+	pitch: float = 1.0,
+	max_distance: float = 80.0
+) -> AudioStreamPlayer3D:
+	if paths.is_empty():
+		return null
+	return play_sfx_3d(
+		str(paths[_rng.randi_range(0, paths.size() - 1)]), pos, volume_db, pitch, max_distance
+	)
 
 
 ## Plays a UI sound on the UI bus.

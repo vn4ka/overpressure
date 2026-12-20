@@ -1,0 +1,21 @@
+{
+  "name": "ai",
+  "steps": [
+    {"type": "call", "node": "/root/Main", "method": "start_game"},
+    {"type": "wait", "seconds": 4.4},
+    {"type": "call", "node": "/root/Main", "method": "debug_alive", "op": ">=", "expect": 1},
+    {"type": "wait", "seconds": 8.5},
+    {"type": "call", "node": "/root/Main", "method": "debug_hp", "op": "<", "expect": 100.0},
+    {"type": "shot", "name": "01_troopers_firing"},
+
+    {"type": "call", "node": "/root/Main", "method": "start_game"},
+    {"type": "wait", "seconds": 0.4},
+    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
+    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 12.0, 0.0]},
+    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["stinger", 0.0, 3.5]},
+    {"type": "wait", "seconds": 2.4},
+    {"type": "call", "node": "/root/Main", "method": "debug_hp", "op": "<", "expect": 100.0},
+    {"type": "shot", "name": "02_stinger_attack"},
+    {"type": "log", "message": "ai pressure verified"}
+  ]
+}

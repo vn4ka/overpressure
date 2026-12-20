@@ -91,11 +91,14 @@ no key), OpenGameArt (check each license), Quaternius.
 
 ## 7. Project template & scripts
 
-- `~/.local/share/game-dev/godot-starter/` — pristine copy of this starter project (no `.git`,
-  no `.godot`, no build/dev artifacts).
+- `~/.local/share/game-dev/godot-starter/` — pristine copy of the generic starter project (no `.git`,
+  no `.godot`, no build/dev artifacts). OVERPRESSURE itself lives in `~/claude/gameds4.1flash1214`.
 - `~/.local/share/game-dev/new-godot-project.sh <dir> ["Game Name"]` — copies the template, renames
   the project, `git init` + LFS initial commit.
 - `~/.local/bin/git-lfs` 3.8.1 (`git lfs install` done; binary assets tracked via `.gitattributes`).
+- OVERPRESSURE generators: `tools/textures/gen_textures.py`, `tools/audio/synth_audio.py`
+  (`--only name1,name2`), `tools/audio/make_voices.sh`, `tools/blender/{layout.py,build_arena.py,
+  build_weapons.py,build_bots.py,build_props.py}` (run with `blender --background --python …`).
 
 ## 8. Agent-side capabilities (OpenCode)
 
