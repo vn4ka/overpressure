@@ -40,7 +40,6 @@ var _draw_calls: Array[int] = []
 var _primitives: Array[int] = []
 var _objects_in_frame: Array[int] = []
 var _events: Array[Dictionary] = []
-var _shots: Array[String] = []
 
 var _overlay_layer: CanvasLayer
 var _overlay_label: Label
@@ -327,7 +326,6 @@ func _run_playtest(scenario_path: String, out_dir: String) -> void:
 	await get_tree().process_frame
 	report["duration_sec"] = snappedf((Time.get_ticks_msec() - started) / 1000.0, 0.001)
 	report["events"] = _events.duplicate(true)
-	report["shots"] = _shots
 	report["metrics"] = _metrics_summary()
 	_write_json(out_dir.path_join("report.json"), report)
 	_write_json(out_dir.path_join("metrics.json"), report.metrics)
