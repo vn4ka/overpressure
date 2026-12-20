@@ -83,3 +83,14 @@ Newest last. Never rewrite old entries — supersede them.
   external `tools/playtest/playtest.py` adds log scanning and exit codes.
 - **Consequences:** needs a display session; on Hyprland the game window may be tiled (portrait
   screenshots) — set a float window rule for `godot` if exact 16:9 shots matter.
+
+### ADR-008: Blackwell GPU path — Vulkan compute ember field + GPU height-field particle physics — 2026-12-20
+- **Status:** accepted
+- **Context:** target machine is an RTX 5060 Ti (Blackwell GB206, sm_120, Vulkan 1.4 driver 620.85). Requested: optimizations that use the hardware, particle physics.
+- **Decision:** `GpuSwarm` runs 8192 particles in RGBA32F storage textures through a RenderingDevice compute pipeline (push constants: emitter, blast front, dt/gravity, respawn/drag). Rendering is one MultiMesh draw whose vertex shader fetches particles with `texelFetch` via `Texture2DRD`; shock fronts from `Blast.detonate` kick particles radially inside the compute shader. Burst debris uses GPUParticles3D with `GPUParticlesCollisionHeightField3D` (enum resolution 3 = 512 cells). Settings expose presets, MSAA/FXAA/SSAO/glow/fog/shadows, particle density, FSR 2.2/1.0 upscaling + render scale, VSync and FPS limit.
+- **Consequences:** ultra preset keeps full effects at ~150–320 FPS; low/medium cut GPU load with FSR 2.2. Compute path depends on Forward+/Vulkan (falls back gracefully with a warning if RD/shader creation fails).
+
+### ADR-009: Runtime rebindable input map + settings file — 2026-12-20
+- **Status:** accepted
+- **Decision:** `Game` owns ACTIONS/MOUSE_ACTIONS defaults, serialises bindings as `{t:"k"|"m", c:code}` under `[bindings]` in `user://settings.cfg`, and re-applies the whole InputMap on every rebind/reset. HUD builds the settings overlay (GRAPHICS/CONTROLS/AUDIO) in code; rebinding captures the next key/mouse press in `Hud._input`.
+- **Consequences:** playtests still inject actions by name; unit tests cover rebind/restore, labels, presets and persistence.

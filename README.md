@@ -78,6 +78,27 @@ build/linux/game.x86_64             # exported build
 - Title screen (orbiting camera over the live arena + controls), 10 hand-tuned waves (intermission 4.5 s, +20 HP clear heal, spawn-gate warning lights + alarm horn + announcer voice lines), victory / defeat screens with full stats (R redeploy, Q title), pause menu.
 - 4 spawn gates, 8 chained explosive barrels, containers/crates/barriers/catwalks for cover and verticality, 52×52 m industrial night arena with volumetric fog, SSAO, glow and ACES tonemapping.
 
+
+## v1.1 additions (Blackwell / sm_120 update)
+
+**Weapons 4 & 5**
+- **REAVER** — plasma cleaver (key 4): 3-hit slash combo (55 / 60 / 95 dmg, 3.0–3.5 m arcs, lunge on each swing, finisher launches bots), the plasma edge **deflects enemy bolts**, `REAVER KILL +50`.
+- **THUMPER** — kinetic shock projector (key 5, 3 recharging cells): **LMB** forward concussive blast (44 dmg, push + 2.2 m/s self-recoil); **RMB SELF-LAUNCH**: a shockwave at your feet with **zero self-damage** that launches you ~2 m (and pokes enemies for 22 dmg) — press Space as it hits for the **WAVE RIDER** bonus.
+
+**Movement tech**
+- **Bunny-hop**: hold Space — you auto-jump on every landing with no ground friction, and each hop with directional input adds +4% speed (cap 12.5 m/s) on top of air-strafing.
+- **Ground slam** (ULTRAKILL-style): press Slide/Slam (Ctrl, C or G) in the air — you plummet at 42 m/s, the slash-hit cancels horizontal drift, and landing detonates a shockwave (radius 5.6–7.1 m, 40–60 dmg, **no self damage**; grows with fall height, "AERIAL SLAM" ≥ 3 m, +60/+90 style). The slam wave also gives a small hop + wave-jump window.
+
+**GPU particles & Blackwell hardware use** (RTX 5060 Ti, sm_120 — `Vulkan 1.4 · Forward+ · 8192 compute embers`)
+- **Vulkan compute particle field** (`shaders/swarm_compute.glsl` + `swarm_draw.gdshader`, `scripts/systems/gpu_swarm.gd`): 8192 embers (`64×128` RGBA32F storage textures) integrated each frame by a RenderingDevice compute pipeline (gravity, drag, floor bounce, arena bounds, lifetime, respawn) and drawn in **one** MultiMesh draw call whose vertex shader fetches positions/velocities with `texelFetch` through `Texture2DRD`. Explosions push the field: `Blast.detonate` hands the shock front to the shader and particles inside the expanding front get radial kicks. CPU cost: one dispatch + 64-byte push constant.
+- **GPU particle physics**: `GpuFx` runs debris chunks and ember bursts as `GPUParticles3D` on the GPU with a `GPUParticlesCollisionHeightField3D` floor collider (512 cells, `UPDATE_MODE_WHEN_MOVED`) — metal chunks from explosions/slams/blades spin, fall and **bounce on the arena floor** entirely on the GPU. Burst counts scale with particle density.
+- Quality presets tuned for this GPU (`ultra` = MSAA 4×, FXAA, SSAO, glow, volumetric fog, all shadows, 125% particles) and `low/medium` use **FSR 2.2** temporal upscaling at 0.67/0.80 render scale.
+
+**Settings menu** (title screen → SETTINGS, or Esc → SETTINGS in game; mouse-driven, saved to `user://settings.cfg`)
+- **GRAPHICS**: quality preset, upscaler (OFF / FSR 1.0 / FSR 2.2), render scale, MSAA (off/2/4/8×), FXAA, SSAO, glow, volumetric fog, shadows, particle density, VSync, FPS limit (unlimited/60/120/144/165/240), fullscreen. Applied live.
+- **CONTROLS**: every action rebindable to any key or mouse button (click the binding → press a key; Esc cancels), 2 slots for alternate keys, reset to defaults.
+- **AUDIO**: master / music / SFX / UI / voice volume sliders.
+
 ## Repository layout
 
 ```
@@ -93,7 +114,8 @@ scripts/data/arena_layout.gd   AUTO-GENERATED layout (obstacles, gates, barrels,
 shaders/             shockwave.gdshader, vignette.gdshader
 tools/blender/       layout.py (source of truth), build_arena.py, build_weapons.py, build_bots.py, build_props.py
 tools/textures/      gen_textures.py (tileable PBR-ish albedo/normal maps + FX sprites + scorch decal)
-tools/audio/         synth_audio.py (60+ SFX, combat/ambient loops), make_voices.sh (Piper TTS announcer), tts.sh, measure.py
+tools/audio/         synth_audio.py (75+ SFX, combat/ambient loops), make_voices.sh (Piper TTS announcer), tts.sh, measure.py
+scripts/systems/gpu_swarm.gd, scripts/fx/gpu_fx.gd, shaders/swarm_compute.glsl, shaders/swarm_draw.gdshader   GPU compute + GPU particle physics
 tools/playtest/      playtest.py (windowed scripted runs -> report.json, metrics.json, screenshots)
 tests/               test_*.gd unit tests + playtest_*.json scenarios
 docs/                GDD, ART_BIBLE, ARCHITECTURE, ASSET_REGISTRY, ROADMAP, DECISIONS, PLAYTEST, TOOLKIT

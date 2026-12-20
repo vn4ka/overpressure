@@ -237,8 +237,6 @@ func _do_stomp() -> void:
 
 
 func _blow_up(info: Dictionary) -> void:
-	if not alive:
-		return
 	alive = false
 	attack_active = false
 	if squad != null:

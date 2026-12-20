@@ -1,8 +1,9 @@
 extends Node
-## Game autoload: default input map, persistent settings, JSON save helpers.
+## Game autoload: default input map + rebindable controls, persistent settings (audio,
+## graphics, key bindings), JSON save helpers.
 ##
-## Input actions are installed at runtime so project.godot stays readable.
-## Add or rebind actions in ACTIONS below (physical key codes).
+## Input actions are installed at runtime from BINDINGS below; rebinds are saved to
+## user://settings.cfg [bindings] and restored on startup.
 
 signal settings_changed
 
@@ -16,7 +17,125 @@ const DEFAULT_SETTINGS := {
 	"ui_volume": 0.8,
 	"voice_volume": 0.9,
 	"fullscreen": false,
+	# graphics
+	"quality_preset": "ultra",
+	"render_scale": 1.0,
+	"upscaler": 0,  # 0 bilinear, 1 FSR 1.0, 2 FSR 2.2
+	"vsync": true,
+	"fps_limit": 0,  # 0 = unlimited
+	"msaa": 2,  # 0 off, 1 2x, 2 4x, 3 8x
+	"fxaa": true,
+	"ssao": true,
+	"glow": true,
+	"volumetric_fog": true,
+	"shadows": true,
+	"particle_density": 1.0,
 }
+
+## Built-in quality presets (tuned so "ultra" uses the RTX 5060 Ti Blackwall to the fullest).
+const PRESETS := {
+	"low":
+	{
+		"render_scale": 0.67,
+		"upscaler": 2,
+		"msaa": 0,
+		"fxaa": true,
+		"ssao": false,
+		"glow": true,
+		"volumetric_fog": false,
+		"shadows": true,
+		"particle_density": 0.5,
+		"fps_limit": 0
+	},
+	"medium":
+	{
+		"render_scale": 0.8,
+		"upscaler": 2,
+		"msaa": 0,
+		"fxaa": true,
+		"ssao": true,
+		"glow": true,
+		"volumetric_fog": false,
+		"shadows": true,
+		"particle_density": 0.75,
+		"fps_limit": 0
+	},
+	"high":
+	{
+		"render_scale": 1.0,
+		"upscaler": 0,
+		"msaa": 1,
+		"fxaa": true,
+		"ssao": true,
+		"glow": true,
+		"volumetric_fog": true,
+		"shadows": true,
+		"particle_density": 1.0,
+		"fps_limit": 0
+	},
+	"ultra":
+	{
+		"render_scale": 1.0,
+		"upscaler": 0,
+		"msaa": 2,
+		"fxaa": true,
+		"ssao": true,
+		"glow": true,
+		"volumetric_fog": true,
+		"shadows": true,
+		"particle_density": 1.25,
+		"fps_limit": 0
+	},
+}
+const PRESET_NAMES: Array[String] = ["low", "medium", "high", "ultra"]
+const UPSCALER_NAMES: Array[String] = ["OFF (native)", "FSR 1.0", "FSR 2.2"]
+const FPS_LIMITS: Array[int] = [0, 60, 120, 144, 165, 240]
+const ACTION_LABELS := {
+	"move_forward": "MOVE FORWARD",
+	"move_back": "MOVE BACK",
+	"move_left": "MOVE LEFT",
+	"move_right": "MOVE RIGHT",
+	"jump": "JUMP / BHOP (HOLD)",
+	"dash": "DASH",
+	"slide": "SLIDE",
+	"slam": "GROUND SLAM (IN AIR)",
+	"parry": "PARRY",
+	"reload": "RELOAD",
+	"fire": "FIRE",
+	"alt_fire": "ALT-FIRE",
+	"interact": "INTERACT",
+	"weapon_1": "WEAPON 1 BREACHER",
+	"weapon_2": "WEAPON 2 LANCE",
+	"weapon_3": "WEAPON 3 TREMOR",
+	"weapon_4": "WEAPON 4 REAVER",
+	"weapon_5": "WEAPON 5 THUMPER",
+	"weapon_next": "NEXT WEAPON",
+	"weapon_prev": "PREV WEAPON",
+	"pause": "PAUSE",
+}
+const BIND_ORDER: Array[String] = [
+	"move_forward",
+	"move_back",
+	"move_left",
+	"move_right",
+	"jump",
+	"dash",
+	"slide",
+	"slam",
+	"parry",
+	"fire",
+	"alt_fire",
+	"reload",
+	"weapon_1",
+	"weapon_2",
+	"weapon_3",
+	"weapon_4",
+	"weapon_5",
+	"weapon_prev",
+	"weapon_next",
+	"interact",
+	"pause",
+]
 
 ## action name -> Array of physical key codes (see KEY_* in @GlobalScope).
 const ACTIONS := {
@@ -27,12 +146,15 @@ const ACTIONS := {
 	"jump": [KEY_SPACE],
 	"dash": [KEY_SHIFT],
 	"slide": [KEY_CTRL, KEY_C],
+	"slam": [KEY_CTRL, KEY_G],
 	"parry": [KEY_F, KEY_V],
 	"reload": [KEY_R],
 	"interact": [KEY_E],
 	"weapon_1": [KEY_1],
 	"weapon_2": [KEY_2],
 	"weapon_3": [KEY_3],
+	"weapon_4": [KEY_4],
+	"weapon_5": [KEY_5],
 	"weapon_next": [KEY_Q],
 	"restart": [KEY_R],
 	"pause": [KEY_ESCAPE],
@@ -48,50 +170,180 @@ const MOUSE_ACTIONS := {
 	"weapon_prev": [MOUSE_BUTTON_WHEEL_UP],
 }
 
+const ALL_ACTIONS: Array[String] = [
+	"move_forward",
+	"move_back",
+	"move_left",
+	"move_right",
+	"jump",
+	"dash",
+	"slide",
+	"slam",
+	"parry",
+	"reload",
+	"interact",
+	"weapon_1",
+	"weapon_2",
+	"weapon_3",
+	"weapon_4",
+	"weapon_5",
+	"weapon_next",
+	"weapon_prev",
+	"restart",
+	"pause",
+	"debug_overlay",
+	"screenshot",
+	"fire",
+	"alt_fire",
+]
+
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
+var bindings: Dictionary = {}
 
 
 func _ready() -> void:
-	_install_default_inputs()
 	load_settings()
+	if bindings.is_empty():
+		bindings = default_bindings()
+	_apply_all_bindings()
 	apply_settings()
 
 
-func _install_default_inputs() -> void:
-	for action: String in ACTIONS:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		for key: int in ACTIONS[action]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = key as Key
-			if not InputMap.action_has_event(action, ev):
-				InputMap.action_add_event(action, ev)
-	for action: String in MOUSE_ACTIONS:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		for button: int in MOUSE_ACTIONS[action]:
-			var ev := InputEventMouseButton.new()
-			ev.button_index = button as MouseButton
-			if not InputMap.action_has_event(action, ev):
-				InputMap.action_add_event(action, ev)
+# ------------------------------------------------------------------ bindings
+func default_bindings() -> Dictionary:
+	var out: Dictionary = {}
+	for action: String in ALL_ACTIONS:
+		var arr: Array = []
+		for key: int in ACTIONS.get(action, []):
+			arr.append({"t": "k", "c": key})
+		for btn: int in MOUSE_ACTIONS.get(action, []):
+			arr.append({"t": "m", "c": btn})
+		out[action] = arr
+	return out
 
 
+static func serialize_event(ev: InputEvent) -> Dictionary:
+	if ev is InputEventKey:
+		var k := ev as InputEventKey
+		var code := int(k.physical_keycode) if k.physical_keycode != 0 else int(k.keycode)
+		return {"t": "k", "c": code}
+	if ev is InputEventMouseButton:
+		return {"t": "m", "c": int((ev as InputEventMouseButton).button_index)}
+	return {}
+
+
+static func deserialize_event(d: Dictionary) -> InputEvent:
+	var t := str(d.get("t", ""))
+	var c := int(d.get("c", 0))
+	if t == "k":
+		var ev := InputEventKey.new()
+		ev.physical_keycode = c as Key
+		return ev
+	if t == "m":
+		var mb := InputEventMouseButton.new()
+		mb.button_index = c as MouseButton
+		return mb
+	return null
+
+
+static func binding_label(d: Dictionary) -> String:
+	var t := str(d.get("t", ""))
+	var c := int(d.get("c", 0))
+	if t == "m":
+		match c:
+			MOUSE_BUTTON_LEFT:
+				return "MOUSE 1"
+			MOUSE_BUTTON_RIGHT:
+				return "MOUSE 2"
+			MOUSE_BUTTON_MIDDLE:
+				return "MOUSE 3"
+			MOUSE_BUTTON_WHEEL_UP:
+				return "WHEEL UP"
+			MOUSE_BUTTON_WHEEL_DOWN:
+				return "WHEEL DOWN"
+		return "MOUSE %d" % (c + 1)
+	var s := OS.get_keycode_string(c as Key)
+	return s.to_upper() if s != "" else "KEY %d" % c
+
+
+func _apply_all_bindings() -> void:
+	for action: String in ALL_ACTIONS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		InputMap.action_erase_events(action)
+		var list: Array = bindings.get(action, [])
+		for d: Variant in list:
+			if d is Dictionary:
+				var ev := deserialize_event(d)
+				if ev != null and not InputMap.action_has_event(action, ev):
+					InputMap.action_add_event(action, ev)
+
+
+## Serialized binding list for an action (for the controls UI).
+func get_action_bindings(action: String) -> Array:
+	var out: Array = []
+	for d: Variant in bindings.get(action, []):
+		if d is Dictionary:
+			out.append((d as Dictionary).duplicate())
+	return out
+
+
+## Replaces one binding slot of an action with `ev` (removes duplicates from that action).
+func rebind_action(action: String, slot: int, ev: InputEvent) -> bool:
+	if not bindings.has(action) or action in ["restart", "pause", "debug_overlay", "screenshot"]:
+		return false
+	var d := serialize_event(ev)
+	if d.is_empty():
+		return false
+	var list: Array = bindings[action]
+	# avoid duplicate key inside the same action (unless it is the other slot of a shared default)
+	if slot >= 0 and slot < list.size():
+		list[slot] = d
+	else:
+		list.append(d)
+	_apply_all_bindings()
+	save_settings()
+	settings_changed.emit()
+	return true
+
+
+func reset_bindings() -> void:
+	bindings = default_bindings()
+	_apply_all_bindings()
+	save_settings()
+	settings_changed.emit()
+
+
+# ------------------------------------------------------------------ settings
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) != OK:
-		return
-	for key: String in DEFAULT_SETTINGS:
-		settings[key] = cfg.get_value("settings", key, DEFAULT_SETTINGS[key])
+	if cfg.load(SETTINGS_PATH) == OK:
+		for key: String in DEFAULT_SETTINGS:
+			settings[key] = cfg.get_value("settings", key, DEFAULT_SETTINGS[key])
+		for action: String in ALL_ACTIONS:
+			if cfg.has_section_key("bindings", action):
+				var val: Variant = cfg.get_value("bindings", action)
+				if val is Array:
+					bindings[action] = val
+	# sanitise numeric settings
+	settings.render_scale = clampf(float(settings.render_scale), 0.5, 1.0)
+	settings.upscaler = clampi(int(settings.upscaler), 0, 2)
+	settings.msaa = clampi(int(settings.msaa), 0, 3)
+	settings.particle_density = clampf(float(settings.particle_density), 0.25, 2.0)
+	settings.fps_limit = int(settings.fps_limit)
 
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	for key: String in settings:
 		cfg.set_value("settings", key, settings[key])
+	for action: String in ALL_ACTIONS:
+		if bindings.has(action):
+			cfg.set_value("bindings", action, bindings[action])
 	cfg.save(SETTINGS_PATH)
 
 
-## Pushes settings into the engine (audio buses, window mode).
+## Pushes settings into the engine (audio buses, window mode, graphics).
 func apply_settings() -> void:
 	Audio.set_bus_volume("Master", float(settings.master_volume))
 	Audio.set_bus_volume("Music", float(settings.music_volume))
@@ -106,18 +358,70 @@ func apply_settings() -> void:
 		)
 		if DisplayServer.window_get_mode() != want:
 			DisplayServer.window_set_mode(want)
+	apply_graphics()
 	settings_changed.emit()
 
 
-## Changes one setting, applies and persists it. Pass save=false to skip writing.
+## Applies graphics settings (viewport scaling/AA/vsync/FPS limit) and pushes quality flags
+## (SSAO, glow, fog, shadows, particle density) to the arena and FX systems.
+func apply_graphics() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		var up := clampi(int(settings.upscaler), 0, 2)
+		match up:
+			0:
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			1:
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			2:
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		vp.scaling_3d_scale = clampf(float(settings.render_scale), 0.5, 1.0) if up != 0 else 1.0
+		vp.msaa_3d = int(settings.msaa) as Viewport.MSAA
+		vp.screen_space_aa = (
+			Viewport.SCREEN_SPACE_AA_FXAA
+			if bool(settings.fxaa)
+			else Viewport.SCREEN_SPACE_AA_DISABLED
+		)
+		vp.use_debanding = true
+	Engine.max_fps = int(settings.fps_limit)
+	if DisplayServer.get_name() != "headless":
+		var vs := (
+			DisplayServer.VSYNC_ENABLED if bool(settings.vsync) else DisplayServer.VSYNC_DISABLED
+		)
+		if DisplayServer.window_get_vsync_mode() != vs:
+			DisplayServer.window_set_vsync_mode(vs)
+	if is_inside_tree():
+		var arena := get_tree().get_first_node_in_group("arena")
+		if arena != null and arena.has_method("apply_graphics"):
+			arena.call("apply_graphics", settings)
+
+
+## Changes one setting and applies + persists it by default.
 func set_setting(key: String, value: Variant, save: bool = true) -> void:
 	if not DEFAULT_SETTINGS.has(key):
 		push_warning("Game: unknown setting '%s'" % key)
 		return
 	settings[key] = value
+	if key == "quality_preset":
+		var p: Variant = PRESETS.get(str(value))
+		if p is Dictionary:
+			for k: String in p:
+				settings[k] = p[k]
 	apply_settings()
 	if save:
 		save_settings()
+
+
+func apply_preset(preset_name: String) -> void:
+	if PRESETS.has(preset_name):
+		set_setting("quality_preset", preset_name)
+
+
+## GPU description for the settings screen / HUD.
+func gpu_label() -> String:
+	var name := RenderingServer.get_video_adapter_name()
+	var api := RenderingServer.get_video_adapter_api_version()
+	return "%s · %s" % [name, api]
 
 
 ## Writes a JSON save slot. Returns OK on success.

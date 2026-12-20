@@ -30,6 +30,10 @@ const POINTS := {
 	"close_call": 50.0,
 	"wave_clear": 120.0,
 	"barrel_kill": 40.0,
+	"slam": 60.0,
+	"slam_aerial": 90.0,
+	"blade_kill": 50.0,
+	"thump_kill": 35.0,
 }
 
 

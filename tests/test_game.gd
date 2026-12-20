@@ -80,3 +80,91 @@ func test_save_roundtrip() -> Array:
 func test_load_missing_slot_returns_empty() -> Array:
 	var loaded := Game.load_game(123456)
 	return [loaded.is_empty(), "missing slot should load as {}"]
+
+
+func test_rebind_action_changes_input_map_and_restores() -> Array:
+	var orig := Game.get_action_bindings("jump")
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_J
+	Game.rebind_action("jump", 0, ev)
+	var now_ok: bool = (
+		InputMap.action_get_events("jump").size() == orig.size()
+		and InputMap.action_get_events("jump")[0] is InputEventKey
+		and (InputMap.action_get_events("jump")[0] as InputEventKey).physical_keycode == KEY_J
+	)
+	Game.bindings["jump"] = orig
+	Game._apply_all_bindings()
+	Game.save_settings()
+	if not now_ok:
+		return [false, "rebind did not update InputMap: %s" % str(Game.get_action_bindings("jump"))]
+	return [
+		(InputMap.action_get_events("jump")[0] as InputEventKey).physical_keycode == KEY_SPACE,
+		"restore failed"
+	]
+
+
+func test_binding_labels() -> Array:
+	var ok: bool = (
+		Game.binding_label({"t": "k", "c": KEY_SPACE}) == "SPACE"
+		and Game.binding_label({"t": "m", "c": MOUSE_BUTTON_LEFT}) == "MOUSE 1"
+		and Game.binding_label({"t": "m", "c": MOUSE_BUTTON_RIGHT}) == "MOUSE 2"
+		and Game.binding_label({"t": "k", "c": KEY_W}) == "W"
+	)
+	return [
+		ok,
+		(
+			"binding labels wrong: %s %s"
+			% [
+				Game.binding_label({"t": "k", "c": KEY_SPACE}),
+				Game.binding_label({"t": "m", "c": MOUSE_BUTTON_LEFT})
+			]
+		)
+	]
+
+
+func test_graphics_presets_apply() -> Array:
+	var prev: Dictionary = Game.settings.duplicate(true)
+	Game.apply_preset("low")
+	var low_ok: bool = (
+		int(Game.settings.msaa) == 0
+		and float(Game.settings.render_scale) < 0.7
+		and int(Game.settings.upscaler) == 2
+		and not bool(Game.settings.volumetric_fog)
+	)
+	Game.apply_preset("ultra")
+	var ultra_ok: bool = (
+		int(Game.settings.msaa) == 2
+		and is_equal_approx(float(Game.settings.render_scale), 1.0)
+		and bool(Game.settings.volumetric_fog)
+		and float(Game.settings.particle_density) > 1.0
+	)
+	for k: String in prev:
+		Game.settings[k] = prev[k]
+	Game.apply_settings()
+	Game.save_settings()
+	return [
+		low_ok and ultra_ok,
+		"preset values not applied (low_ok=%s ultra_ok=%s)" % [str(low_ok), str(ultra_ok)]
+	]
+
+
+func test_settings_persist_to_disk() -> Array:
+	var prev_scale: float = float(Game.settings.render_scale)
+	Game.set_setting("render_scale", 0.75)
+	Game.settings["render_scale"] = 1.0
+	Game.load_settings()
+	var loaded := float(Game.settings.render_scale)
+	var ok := is_equal_approx(loaded, 0.75)
+	Game.set_setting("render_scale", prev_scale)
+	return [ok, "render_scale did not persist (loaded %f)" % loaded]
+
+
+func test_reaver_thumper_constants() -> Array:
+	var ok: bool = (
+		Weapons.WEAPON_DEFS.size() == 5
+		and Weapons.BLADE_DAMAGE.size() == 3
+		and Weapons.THUMPER_MAX_CHARGES == 3
+		and str(Weapons.WEAPON_DEFS[3].id) == "reaver"
+		and str(Weapons.WEAPON_DEFS[4].id) == "thumper"
+	)
+	return [ok, "weapon table broken"]

@@ -9,13 +9,14 @@ machine (Kenney CC0, Poly Haven, Google Fonts) are listed at the bottom for refe
 | Asset | Type | Generator | Notes |
 | --- | --- | --- | --- |
 | `assets/models/arena/arena.glb` (+ `art/blender/arena/arena.blend`) | arena geometry | `tools/blender/build_arena.py` from `layout.py` | 52×52 m, 175 meshes, ~8.7k tris, 14 embedded textures |
-| `assets/models/weapons/viewmodel_{breacher,lanse,tremor}.glb` | viewmodels | `tools/blender/build_weapons.py` | 1.5k–3.9k tris each, emissive accents, `Muzzle`/`Pump` nodes |
+| `assets/models/weapons/viewmodel_{breacher,lance,tremor,reaver,thumper}.glb` | viewmodels | `tools/blender/build_weapons.py` | 0.9k–3.9k tris each, emissive accents, `Muzzle`/`Pump` nodes; REAVER plasma cleaver, THUMPER kinetic projector |
 | `assets/models/bots/{trooper,stinger,sapper,bulwark}.glb` | characters | `tools/blender/build_bots.py` | 1.6k–2.3k tris, named animated parts, emissive visors/cores/shield |
 | `assets/models/props/barrel.glb` | prop | `tools/blender/build_props.py` | 1.4k tris, barrel_red/rusty textures |
 | `assets/textures/env/*` (16 files) | PBR-ish maps | `tools/textures/gen_textures.py` | concrete floor, metal panels, 2 container skins, hazard stripes, crate, barrel, rusty steel, tread plate (albedo/normal/rough, tileable) |
 | `assets/textures/fx/*` (6 files) | sprites | `gen_textures.py` | glow, spark, smoke, flash, tracer, ring |
 | `assets/textures/decals/scorch.png` | decal | `gen_textures.py` | explosion scorch + bullet holes |
-| `assets/audio/sfx/*.wav` (~64 files) | SFX | `tools/audio/synth_audio.py` | weapons, explosions, shockwave, parry, UI, bots, movement — all synthesised |
+| `assets/audio/sfx/*.wav` (~75 files) | SFX | `tools/audio/synth_audio.py` | weapons, blade, slam, thumper, explosions, shockwave, parry, UI, bots, movement — all synthesised |
+| `shaders/swarm_compute.glsl`, `shaders/swarm_draw.gdshader` | GPU compute + draw shaders | original | 8192-particle ember field on RenderingDevice compute + MultiMesh/Texture2DRD |
 | `assets/audio/music/{combat_loop,amb_loop}.ogg` | music/ambience | `tools/audio/synth_audio.py` | 20.57 s seamless 140 BPM industrial loop, 24 s ambience bed |
 | `assets/audio/voice/announcer/*.wav` (14 lines) | VO | `tools/audio/make_voices.sh` | Piper TTS `en_US-ryan-high` + radio filter |
 | `assets/fonts/` | fonts | Google Fonts | **Bebas Neue**, **Inter**, **JetBrains Mono** — SIL OFL 1.1 (`OFL-*.txt` alongside) |

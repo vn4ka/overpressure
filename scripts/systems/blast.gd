@@ -25,6 +25,7 @@ const DEFAULTS := {
 	"reflect_range": 1.25,
 	"fx_scale": 1.0,
 	"player_credit": false,
+	"self_impulse_mult": 1.0,
 }
 
 
@@ -82,4 +83,7 @@ static func detonate(tree: SceneTree, origin: Vector3, cfg: Dictionary = {}) -> 
 		parent = tree.root
 	parent.add_child(sw)
 	sw.global_position = origin
+	var swarm := tree.get_first_node_in_group("gpu_swarm")
+	if swarm != null and swarm.has_method("push_blast"):
+		swarm.call("push_blast", origin, sw.radius, sw.power)
 	return sw

@@ -19,9 +19,10 @@
 - [x] Arena built in Blender (cover, catwalks, gates, barrels, lighting, fog), 10 waves, victory/defeat/pause/title, style ranks D–SSS, announcer + music + ambient loops
 - [x] 33 unit tests + 5 playtests green; exports built; exported Linux build playtested
 
-## M3 — Post-release polish (next)
+## M3 — Post-release polish (in progress)
+- [x] v1.1: GPU compute ember field + GPU particle physics, graphics/controls/audio settings menu, key rebinding, REAVER melee, THUMPER wave launcher, bunny-hop, ground slam
 - [ ] Human playtest rounds (difficulty curve, weapon balance, style thresholds)
-- [ ] Controller support, sensitivity/FOV settings menu, volume sliders in-game
+- [ ] Controller support, sensitivity/FOV sliders
 - [ ] Second arena (new `layout.py`), endless mode + local high-score table
 - [ ] Additional weapon mod (e.g. grapple/coil melee), more bot variants (sniper, flyer)
 - [ ] Art pass: higher-detail bot models, animated part hierarchies, baked lighting/lightmaps, decals variety

@@ -100,6 +100,7 @@ var kills := 0
 var parries := 0
 var wave_jumps := 0
 var airbursts := 0
+var slams := 0
 var waves_cleared := 0
 var peak_rank_idx := 0
 var run_time := 0.0
@@ -108,6 +109,7 @@ var _combo := 0
 var _rng := RandomNumberGenerator.new()
 var _slowmo_token := 0
 var _t := 0.0
+var gpu_swarm: GpuSwarm
 
 
 func _ready() -> void:
@@ -124,6 +126,9 @@ func _ready() -> void:
 	entities.add_to_group("entities")
 	entities.add_to_group("fx_root")
 	add_child(entities)
+	gpu_swarm = GpuSwarm.new()
+	gpu_swarm.name = "GpuSwarm"
+	add_child(gpu_swarm)
 	squad = SquadDirector.new()
 	squad.name = "Squad"
 	add_child(squad)
@@ -134,9 +139,11 @@ func _ready() -> void:
 	player.damaged.connect(_on_player_damaged)
 	player.parry_succeeded.connect(_on_player_parry_succeeded)
 	player.wave_jumped.connect(_on_player_wave_jumped)
+	player.slammed.connect(_on_player_slammed)
 	hud = Hud.new()
 	hud.name = "Hud"
 	add_child(hud)
+	hud.menu_action.connect(_on_menu_action)
 	title_cam = Camera3D.new()
 	title_cam.fov = 58.0
 	title_cam.near = 0.05
@@ -189,6 +196,8 @@ func start_game() -> void:
 	player.hp = 100.0
 	player.alive = true
 	player.velocity = Vector3.ZERO
+	player.bhop_count = 0
+	player.slam_active = false
 	player.teleport(_spawn_pos(), 0.0)
 	player.aim_at(Vector3(0.0, 1.3, 0.0))
 	player.weapons.reset_loadout()
@@ -213,6 +222,7 @@ func _reset_stats() -> void:
 	parries = 0
 	wave_jumps = 0
 	airbursts = 0
+	slams = 0
 	waves_cleared = 0
 	run_time = 0.0
 	_last_kill_t = -10.0
@@ -244,6 +254,7 @@ func _stats() -> Dictionary:
 		"parries": parries,
 		"wave_jumps": wave_jumps,
 		"airbursts": airbursts,
+		"slams": slams,
 		"time": "%d:%02d" % [int(run_time) / 60, int(run_time) % 60],
 	}
 
@@ -445,6 +456,30 @@ func _on_player_parry_succeeded() -> void:
 	Dev.log_event("parry", {"total": parries})
 
 
+func _on_player_slammed(_power: float, height: float) -> void:
+	slams += 1
+	if height >= 3.0:
+		add_style("slam_aerial", "AERIAL SLAM")
+	else:
+		add_style("slam", "GROUND SLAM")
+	Dev.log_event("slam", {"height": height})
+
+
+func _on_menu_action(action: String) -> void:
+	match action:
+		"deploy":
+			if state == St.TITLE:
+				start_game()
+		"resume":
+			_set_pause(false)
+		"restart":
+			_restart()
+		"title":
+			go_title()
+		"quit":
+			get_tree().quit()
+
+
 func _on_player_wave_jumped() -> void:
 	wave_jumps += 1
 	add_style("wave_rider", "WAVE RIDER")
@@ -487,6 +522,12 @@ func on_bot_killed(bot: Node, info: Dictionary) -> void:
 		add_style("parry_kill", "PARRY KILL")
 	elif wk == "barrel":
 		add_style("barrel_kill", "BARREL KILL")
+	elif wk == "melee_blade":
+		add_style("blade_kill", "REAVER KILL")
+	elif wk == "slam":
+		add_style("thump_kill", "SLAM KILL")
+	elif wk == "thump" or wk == "launch":
+		add_style("thump_kill", "THUMP KILL")
 	if bool(info.get("weakpoint", false)):
 		add_style("weakpoint", "WEAK POINT")
 	if _combo == 2:
@@ -565,14 +606,25 @@ func _process(delta: float) -> void:
 		var a := _t * 0.11
 		title_cam.global_position = Vector3(cos(a) * 16.5, 8.2 + sin(_t * 0.3) * 0.8, sin(a) * 16.5)
 		title_cam.look_at(Vector3(0.0, 1.4, 0.0), Vector3.UP)
+		if gpu_swarm != null:
+			gpu_swarm.set_emitter(Vector3(0.0, 1.2, 0.0), 3.2)
+		if hud.is_settings_open():
+			if Input.is_action_just_pressed("pause"):
+				hud.close_settings()
+			return
 		if Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("ui_accept"):
 			start_game()
 		return
 	if state == St.PLAYING:
+		if gpu_swarm != null:
+			gpu_swarm.set_emitter(player.global_position + Vector3(0.0, 0.5, 0.0))
 		if paused:
 			if Input.is_action_just_pressed("pause"):
-				_set_pause(false)
-			elif Input.is_action_just_pressed("restart"):
+				if hud.is_settings_open():
+					hud.close_settings()
+				else:
+					_set_pause(false)
+			elif Input.is_action_just_pressed("restart") and not hud.is_settings_open():
 				_restart()
 			return
 		if Input.is_action_just_pressed("pause"):
@@ -652,6 +704,7 @@ func get_state() -> Dictionary:
 		"rank": Style.RANKS[clampi(rank_idx, 0, Style.RANKS.size() - 1)],
 		"hp": player.hp,
 		"parries": parries,
+		"slams": slams,
 		"wave_jumps": wave_jumps,
 		"airbursts": airbursts,
 		"waves_cleared": waves_cleared,
@@ -730,6 +783,20 @@ func debug_freeze(on: bool) -> void:
 	squad.combat_active = not on
 	for b in squad.alive_bots():
 		b.set_physics_process(not on)
+
+
+func debug_place_player_3d(x: float, y: float, z: float, yaw_deg: float = 0.0) -> void:
+	player.teleport(Vector3(x, y, z), yaw_deg)
+	player._pitch = 0.0
+	player.head.rotation.x = 0.0
+
+
+func debug_open_settings(tab: String = "graphics") -> void:
+	hud.open_settings(tab)
+
+
+func debug_close_settings() -> void:
+	hud.close_settings()
 
 
 func debug_place_player(x: float, z: float, yaw_deg: float = 0.0) -> void:
@@ -882,6 +949,10 @@ func debug_ammo() -> int:
 
 func debug_alive() -> int:
 	return squad.alive_count()
+
+
+func debug_bhop_count() -> int:
+	return player.bhop_count
 
 
 func debug_hp() -> float:

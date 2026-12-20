@@ -39,8 +39,9 @@ relevant `docs/` files before changing things.
 
 Playtest scenarios: `combat` (shotgun kill), `arsenal` (rocket-jump wave rider, parry, railgun vs
 Bulwark shield, barrel chain, rocket airburst, dash+slide), `waves` (wave spawn, clears, final wave,
-victory), `ai` (troopers & stinger actually hurt the player), `showcase` (title + gallery + fight
-screenshots). `--no-mouselook` is passed automatically by `playtest.py` (Dev flag) so mouse jitter
+victory), `features` (bhop on held jump, ground slam kill, REAVER combo kill, THUMPER self-launch
+with zero self-damage + wave jump, settings screens), `ai` (troopers & stinger actually hurt the
+player), `showcase` (title + gallery + fight screenshots). `--no-mouselook` is passed automatically by `playtest.py` (Dev flag) so mouse jitter
 never disturbs scripted aim. Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
 
 ## Repository rules
@@ -63,7 +64,8 @@ never disturbs scripted aim. Debug hooks live at the bottom of `scripts/game/gam
 
 - Tabs, `snake_case` functions/vars, `PascalCase` classes, leading `_` private, static types
   everywhere practical, signals past tense. No gameplay logic in autoloads.
-- Input only through named actions (`game.gd` ACTIONS / MOUSE_ACTIONS). `_process` reads
+- Input only through named actions (`game.gd` ACTIONS / MOUSE_ACTIONS, rebindable via Game.rebind_action; settings in Game.DEFAULT_SETTINGS/PRESETS applied by Game.apply_graphics).
+- GPU: GpuSwarm (Vulkan compute embers: shaders/swarm_compute.glsl + swarm_draw.gdshader, RD compute list API takes the int handle returned by compute_list_begin); GpuFx debris use GPUParticles3D + GPUParticlesCollisionHeightField3D (resolution is an enum index: 3 = 512). `_process` reads
   just-pressed actions and latches them for `_physics_process` (see `Player`), because playtests
   inject input during idle frames.
 - UI is built in code (`hud.gd`, `crosshair.gd`) with fonts from `assets/fonts/`.

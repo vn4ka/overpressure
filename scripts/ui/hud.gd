@@ -1,6 +1,9 @@
 class_name Hud
 extends CanvasLayer
-## All in-game UI built in code: HUD, style rank, popups, banners, title/pause/result screens.
+## All UI built in code: HUD, style rank, popups, banners, title / pause / result screens and the
+## SETTINGS menu (GRAPHICS / CONTROLS with key rebinding / AUDIO).
+
+signal menu_action(action: String)
 
 const COL_TEXT := Color(0.92, 0.94, 0.97)
 const COL_DIM := Color(0.58, 0.64, 0.72)
@@ -9,7 +12,8 @@ const COL_CYAN := Color(0.36, 0.84, 1.0)
 const COL_RED := Color(1.0, 0.24, 0.15)
 const COL_HP := Color(0.96, 0.36, 0.24)
 const COL_BAR_BG := Color(0.04, 0.05, 0.07, 0.72)
-const COL_PANEL := Color(0.03, 0.04, 0.06, 0.5)
+const COL_BTN := Color(0.07, 0.085, 0.12, 0.92)
+const COL_BTN_HOVER := Color(0.16, 0.19, 0.27, 0.96)
 
 var _f_bebas: Font
 var _f_mono: Font
@@ -60,15 +64,29 @@ var _results_sub: Label
 var _results_stats: Label
 var _results_hint: Label
 
+# Settings overlay
+var _settings_root: Control
+var _settings_tab := "graphics"
+var _settings_content: VBoxContainer
+var _settings_tabs: Array[Button] = []
+var _tab_buttons_by_name: Dictionary = {}
+var _capture_action := ""
+var _capture_slot := -1
+var _capture_button: Button = null
+var _gpu_info_label: Label
+
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_f_bebas = load("res://assets/fonts/BebasNeue-Regular.ttf") as Font
 	_f_mono = load("res://assets/fonts/JetBrainsMono-Variable.ttf") as Font
 	_f_body = load("res://assets/fonts/Inter-Variable.ttf") as Font
 	_build_vignette()
 	_build_play_hud()
 	_build_overlays()
+	_build_settings()
+	_apply_theme_fonts()
 	show_title()
 
 
@@ -155,7 +173,62 @@ func _rect(color: Color) -> ColorRect:
 	return r
 
 
-# ------------------------------------------------------------------ build
+func _button(text: String, font_size: int = 34, min_w: float = 260.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(min_w, 54.0)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", _f_bebas)
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", COL_TEXT)
+	b.add_theme_color_override("font_hover_color", COL_ACCENT)
+	b.add_theme_color_override("font_pressed_color", COL_ACCENT)
+	return b
+
+
+func _style_button(b: Button, font: Font, size: int) -> void:
+	b.add_theme_font_override("font", font)
+	b.add_theme_font_size_override("font_size", size)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_BTN
+	sb.border_color = Color(0.3, 0.36, 0.46, 0.8)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(8)
+	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = COL_BTN_HOVER
+	sbh.border_color = COL_ACCENT
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sbh)
+	b.add_theme_stylebox_override("pressed", sbh)
+	b.add_theme_stylebox_override("focus", sb)
+	b.add_theme_color_override("font_color", COL_TEXT)
+	b.add_theme_color_override("font_hover_color", COL_ACCENT)
+	b.add_theme_color_override("font_pressed_color", COL_ACCENT)
+	b.focus_mode = Control.FOCUS_NONE
+
+
+func _apply_theme_fonts() -> void:
+	var theme := Theme.new()
+	theme.default_font = _f_body
+	theme.default_font_size = 22
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_BTN
+	sb.border_color = Color(0.3, 0.36, 0.46, 0.8)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(8)
+	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = COL_BTN_HOVER
+	sbh.border_color = COL_ACCENT
+	for ctrl: Control in [_settings_root]:
+		if ctrl != null:
+			ctrl.theme = theme
+	for b: Button in _settings_tabs:
+		_style_button(b, _f_mono, 20)
+
+
+# ------------------------------------------------------------------ build: vignette + HUD
 func _build_vignette() -> void:
 	var v := ColorRect.new()
 	v.name = "Vignette"
@@ -179,7 +252,6 @@ func _build_play_hud() -> void:
 	_crosshair = Crosshair.new()
 	_play_root.add_child(_crosshair)
 
-	# --- top-left: wave / enemies / score
 	_wave_label = _label("WAVE 01 / 10", _f_bebas, 46, COL_TEXT)
 	_outline(_wave_label, 8)
 	_place(_wave_label, 0, 40.0, 26.0, 420.0, 52.0)
@@ -197,7 +269,6 @@ func _build_play_hud() -> void:
 	_place(_inter_label, 0, 460.0, 34.0, 1000.0, 42.0)
 	_play_root.add_child(_inter_label)
 
-	# --- top-right: style rank
 	_rank_label = _label("D", _f_bebas, 128, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	_outline(_rank_label, 12)
 	_place(_rank_label, 1, 40.0, 8.0, 320.0, 120.0)
@@ -213,7 +284,6 @@ func _build_play_hud() -> void:
 	_place(_style_fill, 1, 100.0, 158.0, 0.0, 8.0)
 	_play_root.add_child(_style_fill)
 
-	# --- popup feed (right side, below rank)
 	_popups = VBoxContainer.new()
 	_popups.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -221,7 +291,7 @@ func _build_play_hud() -> void:
 	_place(_popups, 1, 40.0, 190.0, 380.0, 320.0)
 	_play_root.add_child(_popups)
 
-	# --- bottom-left: health / dash / parry
+	# bottom-left: health / dash / parry
 	var hp_title := _label("INTEGRITY", _f_mono, 16, COL_DIM)
 	_outline(hp_title, 4)
 	_place(hp_title, 2, 40.0, 146.0, 300.0, 22.0)
@@ -246,12 +316,16 @@ func _build_play_hud() -> void:
 	_place(_parry_label, 2, 316.0, 134.0, 200.0, 22.0)
 	_play_root.add_child(_parry_label)
 
-	# --- bottom-right: weapon
+	# bottom-right: weapon
 	_weapon_list = _label(
-		"[1] BREACHER   [2] LANCE   [3] TREMOR", _f_mono, 16, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT
+		"[1] BREACHER  [2] LANCE  [3] TREMOR  [4] REAVER  [5] THUMPER",
+		_f_mono,
+		15,
+		COL_DIM,
+		HORIZONTAL_ALIGNMENT_RIGHT
 	)
 	_outline(_weapon_list, 4)
-	_place(_weapon_list, 3, 40.0, 190.0, 470.0, 22.0)
+	_place(_weapon_list, 3, 40.0, 190.0, 540.0, 22.0)
 	_play_root.add_child(_weapon_list)
 	_weapon_name = _label("BREACHER", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 	_outline(_weapon_name, 8)
@@ -284,17 +358,16 @@ func _build_play_hud() -> void:
 	_play_root.add_child(_charge_label)
 
 	_hints_label = _label(
-		"WASD MOVE   ·   SPACE JUMP   ·   SHIFT DASH   ·   CTRL SLIDE   ·   F PARRY   ·   R RELOAD   ·   LMB FIRE   ·   RMB ALT",
+		"WASD MOVE · SPACE JUMP (HOLD = BHOP) · SHIFT DASH · CTRL SLIDE / AIR = SLAM · F PARRY · R RELOAD · LMB FIRE · RMB ALT · 1-5 WEAPONS",
 		_f_mono,
 		14,
 		Color(0.62, 0.68, 0.76, 0.8),
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
 	_outline(_hints_label, 4)
-	_place(_hints_label, 4, -520.0, 420.0, 1040.0, 22.0)
+	_place(_hints_label, 4, -640.0, 420.0, 1280.0, 22.0)
 	_play_root.add_child(_hints_label)
 
-	# --- banner (big center-top announcements)
 	_banner_label = _label("", _f_bebas, 84, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	_outline(_banner_label, 12)
 	_place(_banner_label, 4, -600.0, -300.0, 1200.0, 90.0)
@@ -307,6 +380,7 @@ func _build_play_hud() -> void:
 	_play_root.add_child(_banner_sub)
 
 
+# ------------------------------------------------------------------ build: overlays
 func _build_overlays() -> void:
 	# --- TITLE ---
 	_title_root = Control.new()
@@ -319,10 +393,10 @@ func _build_overlays() -> void:
 	_title_root.add_child(shade)
 	var title := _label("OVERPRESSURE", _f_bebas, 190, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	_outline(title, 16, Color(0.02, 0.02, 0.03, 0.9))
-	_place(title, 4, -900.0, -330.0, 1800.0, 190.0)
+	_place(title, 4, -900.0, -350.0, 1800.0, 190.0)
 	_title_root.add_child(title)
 	var accent_line := _rect(COL_ACCENT)
-	_place(accent_line, 4, -420.0, -138.0, 840.0, 5.0)
+	_place(accent_line, 4, -420.0, -158.0, 840.0, 5.0)
 	_title_root.add_child(accent_line)
 	var sub := _label(
 		"S H O C K W A V E   C O M B A T   P R O T O C O L",
@@ -331,32 +405,47 @@ func _build_overlays() -> void:
 		COL_ACCENT,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	_place(sub, 4, -600.0, -122.0, 1200.0, 36.0)
+	_place(sub, 4, -600.0, -142.0, 1200.0, 36.0)
 	_title_root.add_child(sub)
-	_deploy_label = _label("CLICK TO DEPLOY", _f_bebas, 58, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	_outline(_deploy_label, 10)
-	_place(_deploy_label, 4, -400.0, 70.0, 800.0, 64.0)
+	_deploy_label = _label("CLICK TO DEPLOY", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_outline(_deploy_label, 8)
+	_place(_deploy_label, 4, -400.0, 52.0, 800.0, 52.0)
 	_title_root.add_child(_deploy_label)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	_place(row, 4, -520.0, 112.0, 1040.0, 60.0)
+	_title_root.add_child(row)
+	var b_deploy := _button("DEPLOY", 40, 250.0)
+	b_deploy.pressed.connect(func() -> void: menu_action.emit("deploy"))
+	row.add_child(b_deploy)
+	var b_settings := _button("SETTINGS", 40, 250.0)
+	b_settings.pressed.connect(func() -> void: open_settings("graphics"))
+	row.add_child(b_settings)
+	var b_quit := _button("QUIT", 40, 220.0)
+	b_quit.pressed.connect(func() -> void: menu_action.emit("quit"))
+	row.add_child(b_quit)
 	var controls_text := (
-		"WASD  move      MOUSE  aim      LMB  fire      RMB  alt-fire (core eject / zoom / detonate rockets)\n"
-		+ "SPACE  jump (jump again as a shockwave hits you = WAVE JUMP)      SHIFT  dash (i-frames)      CTRL  slide\n"
-		+ "F  parry (reflect bolts, stagger rushers, cancel sappers)      R  reload      1 2 3 / Q  weapons      ESC  pause\n\n"
-		+ "Survive 10 waves. Rocket-jump, parry, dodge and keep the style rank high."
+		"WASD move · MOUSE aim · LMB fire · RMB alt-fire (core eject / scope / detonate / blade-guard / self-launch)\n"
+		+ "SPACE jump — HOLD for bunny-hop · SHIFT dash (i-frames) · CTRL slide on ground / GROUND SLAM in the air\n"
+		+ "F parry (reflect bolts, stagger rushers, defuse sappers) · R reload · 1-5 weapons · Q cycle · ESC pause\n\n"
+		+ "1 BREACHER shotgun + Core Eject  ·  2 LANCE railgun  ·  3 TREMOR rockets  ·  4 REAVER plasma cleaver  ·  5 THUMPER shock launcher\n"
+		+ "Survive 10 waves. Ride shockwaves, parry everything, keep the style rank alive."
 	)
 	var ctrl := _label(
-		controls_text, _f_mono, 19, Color(0.78, 0.83, 0.9), HORIZONTAL_ALIGNMENT_CENTER
+		controls_text, _f_mono, 17, Color(0.78, 0.83, 0.9), HORIZONTAL_ALIGNMENT_CENTER
 	)
 	_outline(ctrl, 5)
-	_place(ctrl, 4, -800.0, 150.0, 1600.0, 170.0)
+	_place(ctrl, 4, -870.0, 186.0, 1740.0, 190.0)
 	_title_root.add_child(ctrl)
 	_title_hint = _label(
-		"v1.0  ·  Godot 4.8 Forward+  ·  all models, textures, sounds & code original",
+		"v1.1 · Godot 4.8 Forward+ / Vulkan · GPU compute particles + FSR 2.2 · all assets original",
 		_f_mono,
 		15,
 		COL_DIM,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	_place(_title_hint, 4, -700.0, 380.0, 1400.0, 22.0)
+	_place(_title_hint, 4, -700.0, 400.0, 1400.0, 22.0)
 	_title_root.add_child(_title_hint)
 
 	# --- PAUSE ---
@@ -366,21 +455,39 @@ func _build_overlays() -> void:
 	_full(_pause_root)
 	_pause_root.visible = false
 	add_child(_pause_root)
-	var pshade := _rect(Color(0.01, 0.015, 0.03, 0.66))
+	_pause_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	var pshade := _rect(Color(0.01, 0.015, 0.03, 0.72))
 	_full(pshade)
 	_pause_root.add_child(pshade)
 	var ptitle := _label("PAUSED", _f_bebas, 140, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	_outline(ptitle, 14)
-	_place(ptitle, 4, -500.0, -150.0, 1000.0, 140.0)
+	_place(ptitle, 4, -500.0, -230.0, 1000.0, 140.0)
 	_pause_root.add_child(ptitle)
+	var prow := HBoxContainer.new()
+	prow.alignment = BoxContainer.ALIGNMENT_CENTER
+	prow.add_theme_constant_override("separation", 18)
+	_place(prow, 4, -720.0, -60.0, 1440.0, 62.0)
+	_pause_root.add_child(prow)
+	var p_resume := _button("RESUME", 36, 230.0)
+	p_resume.pressed.connect(func() -> void: menu_action.emit("resume"))
+	prow.add_child(p_resume)
+	var p_settings := _button("SETTINGS", 36, 230.0)
+	p_settings.pressed.connect(func() -> void: open_settings("graphics"))
+	prow.add_child(p_settings)
+	var p_restart := _button("RESTART", 36, 230.0)
+	p_restart.pressed.connect(func() -> void: menu_action.emit("restart"))
+	prow.add_child(p_restart)
+	var p_title := _button("QUIT TO TITLE", 36, 260.0)
+	p_title.pressed.connect(func() -> void: menu_action.emit("title"))
+	prow.add_child(p_title)
 	var ptxt := _label(
 		"ESC  resume        R  restart run        Q  quit to title",
 		_f_mono,
-		24,
+		22,
 		COL_DIM,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	_place(ptxt, 4, -600.0, 10.0, 1200.0, 34.0)
+	_place(ptxt, 4, -600.0, 20.0, 1200.0, 34.0)
 	_pause_root.add_child(ptxt)
 
 	# --- RESULTS (defeat / victory) ---
@@ -411,12 +518,385 @@ func _build_overlays() -> void:
 	_results_root.add_child(_results_hint)
 
 
+# ------------------------------------------------------------------ build: settings menu
+func _build_settings() -> void:
+	_settings_root = Control.new()
+	_settings_root.name = "Settings"
+	_settings_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_full(_settings_root)
+	_settings_root.visible = false
+	_settings_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_settings_root)
+	var shade := _rect(Color(0.01, 0.015, 0.03, 0.9))
+	_full(shade)
+	_settings_root.add_child(shade)
+	var title := _label("SETTINGS", _f_bebas, 84, COL_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_outline(title, 10)
+	_place(title, 0, 120.0, 46.0, 500.0, 84.0)
+	_settings_root.add_child(title)
+	var tab_names := {"graphics": "GRAPHICS", "controls": "CONTROLS", "audio": "AUDIO"}
+	var x := 120.0
+	for key: String in ["graphics", "controls", "audio"]:
+		var tb := _button(tab_names[key], 28, 250.0)
+		_place(tb, 0, x, 140.0, 250.0, 50.0)
+		tb.pressed.connect(open_settings.bind(key))
+		_settings_root.add_child(tb)
+		_settings_tabs.append(tb)
+		_tab_buttons_by_name[key] = tb
+		x += 266.0
+	var close_b := _button("CLOSE  (ESC)", 28, 240.0)
+	_place(close_b, 0, 1600.0, 140.0, 240.0, 50.0)
+	close_b.pressed.connect(close_settings)
+	_settings_root.add_child(close_b)
+	_style_button(close_b, _f_mono, 20)
+	_settings_content = VBoxContainer.new()
+	_settings_content.add_theme_constant_override("separation", 10)
+	_place(_settings_content, 0, 120.0, 210.0, 1720.0, 800.0)
+	_settings_root.add_child(_settings_content)
+	_gpu_info_label = _label("", _f_mono, 16, COL_DIM)
+	_place(_gpu_info_label, 0, 120.0, 1032.0, 1720.0, 24.0)
+	_settings_root.add_child(_gpu_info_label)
+
+
+func is_settings_open() -> bool:
+	return _settings_root != null and _settings_root.visible
+
+
+func open_settings(tab: String = "graphics") -> void:
+	if _settings_root == null:
+		return
+	_capture_action = ""
+	_settings_tab = tab
+	_settings_root.visible = true
+	_title_root.visible = false if _title_root.visible else _title_root.visible
+	_pause_root.visible = false
+	_rebuild_settings()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Audio.play_sfx("res://assets/audio/sfx/ui_click.wav", -6.0, 1.0, "UI")
+
+
+func close_settings() -> void:
+	if _settings_root == null:
+		return
+	_capture_action = ""
+	_settings_root.visible = false
+	Game.save_settings()
+	if _title_root.visible == false and menu_action.is_connected(_noop_signal) == false:
+		pass
+	# restore the screen that opened the settings
+	if not _play_root.visible and not _results_root.visible:
+		if _was_paused():
+			_pause_root.visible = true
+		else:
+			_title_root.visible = true
+
+
+func _noop_signal(_a: String) -> void:
+	pass
+
+
+func _was_paused() -> bool:
+	return get_tree().paused
+
+
+func _clear(node: Node) -> void:
+	for c in node.get_children():
+		node.remove_child(c)
+		c.queue_free()
+
+
+func _rebuild_settings() -> void:
+	_clear(_settings_content)
+	_gpu_info_label.text = (
+		"GPU: %s  ·  renderer: Forward+ / Vulkan  ·  GPU compute particles: %d embers (swarm compute shader) + GPU height-field debris"
+		% [Game.gpu_label(), _swarm_count()]
+	)
+	for key: String in _tab_buttons_by_name:
+		var tb: Button = _tab_buttons_by_name[key]
+		tb.add_theme_color_override("font_color", COL_ACCENT if key == _settings_tab else COL_TEXT)
+	match _settings_tab:
+		"graphics":
+			_build_graphics_tab()
+		"controls":
+			_build_controls_tab()
+		"audio":
+			_build_audio_tab()
+
+
+func _swarm_count() -> int:
+	var sw := get_tree().get_first_node_in_group("gpu_swarm")
+	if sw != null and sw is GpuSwarm:
+		return (sw as GpuSwarm).particle_count()
+	return 0
+
+
+func _row() -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 24)
+	r.custom_minimum_size = Vector2(1720.0, 46.0)
+	return r
+
+
+func _row_label(text: String) -> Label:
+	var l := _label(text, _f_mono, 22, COL_TEXT)
+	l.custom_minimum_size = Vector2(620.0, 44.0)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _add_option(text: String, options: Array, selected: int, cb: Callable) -> void:
+	var r := _row()
+	r.add_child(_row_label(text))
+	var ob := OptionButton.new()
+	ob.custom_minimum_size = Vector2(520.0, 44.0)
+	ob.focus_mode = Control.FOCUS_NONE
+	_style_button(ob, _f_mono, 20)
+	for o: Variant in options:
+		ob.add_item(str(o))
+	ob.select(clampi(selected, 0, maxi(options.size() - 1, 0)))
+	ob.item_selected.connect(cb)
+	r.add_child(ob)
+	_settings_content.add_child(r)
+
+
+func _add_check(text: String, value: bool, cb: Callable) -> void:
+	var r := _row()
+	r.add_child(_row_label(text))
+	var cb_btn := CheckButton.new()
+	cb_btn.button_pressed = value
+	cb_btn.focus_mode = Control.FOCUS_NONE
+	cb_btn.custom_minimum_size = Vector2(120.0, 44.0)
+	cb_btn.toggled.connect(cb)
+	r.add_child(cb_btn)
+	_settings_content.add_child(r)
+
+
+func _add_slider(
+	text: String, min_v: float, max_v: float, step: float, value: float, cb: Callable
+) -> void:
+	var r := _row()
+	r.add_child(_row_label(text))
+	var sl := HSlider.new()
+	sl.min_value = min_v
+	sl.max_value = max_v
+	sl.step = step
+	sl.value = value
+	sl.custom_minimum_size = Vector2(560.0, 30.0)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.focus_mode = Control.FOCUS_NONE
+	var val_l := _label("%.2f" % value, _f_mono, 20, COL_ACCENT)
+	val_l.custom_minimum_size = Vector2(110.0, 44.0)
+	val_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sl.value_changed.connect(
+		func(v: float) -> void:
+			val_l.text = "%.2f" % v
+			cb.call(v)
+	)
+	r.add_child(sl)
+	r.add_child(val_l)
+	_settings_content.add_child(r)
+
+
+func _build_graphics_tab() -> void:
+	var preset_names: Array = []
+	for p: String in Game.PRESET_NAMES:
+		preset_names.append(p.to_upper())
+	_add_option(
+		"QUALITY PRESET",
+		preset_names,
+		Game.PRESET_NAMES.find(str(Game.settings.quality_preset)),
+		func(idx: int) -> void:
+			Game.apply_preset(Game.PRESET_NAMES[idx])
+			_rebuild_settings()
+	)
+	_add_option(
+		"UPSCALER (render scale mode)",
+		Game.UPSCALER_NAMES,
+		int(Game.settings.upscaler),
+		func(idx: int) -> void:
+			Game.set_setting("upscaler", idx)
+			_rebuild_settings()
+	)
+	_add_slider(
+		"RENDER SCALE (FSR input resolution)",
+		0.5,
+		1.0,
+		0.05,
+		float(Game.settings.render_scale),
+		func(v: float) -> void:
+			Game.set_setting("render_scale", v, false)
+			Game.apply_graphics()
+	)
+	_add_option(
+		"MSAA",
+		["OFF", "2x", "4x", "8x"],
+		int(Game.settings.msaa),
+		func(idx: int) -> void:
+			Game.set_setting("msaa", idx)
+			_rebuild_settings()
+	)
+	_add_check(
+		"FXAA", bool(Game.settings.fxaa), func(on: bool) -> void: Game.set_setting("fxaa", on)
+	)
+	_add_check(
+		"SSAO", bool(Game.settings.ssao), func(on: bool) -> void: Game.set_setting("ssao", on)
+	)
+	_add_check(
+		"GLOW / BLOOM",
+		bool(Game.settings.glow),
+		func(on: bool) -> void: Game.set_setting("glow", on)
+	)
+	_add_check(
+		"VOLUMETRIC FOG",
+		bool(Game.settings.volumetric_fog),
+		func(on: bool) -> void: Game.set_setting("volumetric_fog", on)
+	)
+	_add_check(
+		"SHADOWS",
+		bool(Game.settings.shadows),
+		func(on: bool) -> void: Game.set_setting("shadows", on)
+	)
+	_add_slider(
+		"PARTICLE DENSITY",
+		0.25,
+		2.0,
+		0.05,
+		float(Game.settings.particle_density),
+		func(v: float) -> void: Game.set_setting("particle_density", v, false)
+	)
+	_add_check(
+		"VSYNC", bool(Game.settings.vsync), func(on: bool) -> void: Game.set_setting("vsync", on)
+	)
+	var fps_names: Array = []
+	for f: int in Game.FPS_LIMITS:
+		fps_names.append("UNLIMITED" if f == 0 else str(f))
+	_add_option(
+		"FPS LIMIT",
+		fps_names,
+		Game.FPS_LIMITS.find(int(Game.settings.fps_limit)),
+		func(idx: int) -> void:
+			Game.set_setting("fps_limit", Game.FPS_LIMITS[idx])
+			_rebuild_settings()
+	)
+	_add_check(
+		"FULLSCREEN",
+		bool(Game.settings.fullscreen),
+		func(on: bool) -> void: Game.set_setting("fullscreen", on)
+	)
+
+
+func _build_audio_tab() -> void:
+	var rows := [
+		["MASTER VOLUME", "master_volume"],
+		["MUSIC VOLUME", "music_volume"],
+		["SFX VOLUME", "sfx_volume"],
+		["UI VOLUME", "ui_volume"],
+		["VOICE / ANNOUNCER VOLUME", "voice_volume"],
+	]
+	for r: Array in rows:
+		var key: String = r[1]
+		_add_slider(
+			r[0],
+			0.0,
+			1.0,
+			0.05,
+			float(Game.settings[key]),
+			func(v: float) -> void: Game.set_setting(key, v, false)
+		)
+
+
+func _build_controls_tab() -> void:
+	var hint := _label(
+		"Click a binding, then press a key or mouse button (ESC cancels). Bindings are saved to user://settings.cfg.",
+		_f_mono,
+		18,
+		COL_DIM
+	)
+	_settings_content.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(1720.0, 640.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_settings_content.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(grid)
+	for action: String in Game.BIND_ORDER:
+		var label_text := str(Game.ACTION_LABELS.get(action, action.to_upper()))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.custom_minimum_size = Vector2(840.0, 46.0)
+		var l := _label(label_text, _f_mono, 20, COL_TEXT)
+		l.custom_minimum_size = Vector2(330.0, 44.0)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(l)
+		var list: Array = Game.get_action_bindings(action)
+		for slot in list.size():
+			var b := _button(Game.binding_label(list[slot]), 22, 170.0)
+			b.custom_minimum_size = Vector2(170.0, 42.0)
+			_style_button(b, _f_mono, 20)
+			b.pressed.connect(_start_capture.bind(action, slot, b))
+			row.add_child(b)
+		grid.add_child(row)
+	# reset button row
+	var reset_b := _button("RESET BINDINGS TO DEFAULTS", 30, 460.0)
+	reset_b.pressed.connect(
+		func() -> void:
+			Game.reset_bindings()
+			_rebuild_settings()
+	)
+	_style_button(reset_b, _f_mono, 20)
+	_settings_content.add_child(reset_b)
+
+
+func _start_capture(action: String, slot: int, button: Button) -> void:
+	_capture_action = action
+	_capture_slot = slot
+	_capture_button = button
+	button.text = "PRESS KEY..."
+
+
+func _input(event: InputEvent) -> void:
+	if _capture_action == "":
+		return
+	if (
+		event is InputEventKey
+		and (event as InputEventKey).pressed
+		and not (event as InputEventKey).echo
+	):
+		var k := event as InputEventKey
+		get_viewport().set_input_as_handled()
+		if k.physical_keycode == KEY_ESCAPE or k.keycode == KEY_ESCAPE:
+			_capture_action = ""
+			_rebuild_settings()
+			return
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k.physical_keycode if k.physical_keycode != 0 else k.keycode
+		_finish_capture(ev)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		var mb := event as InputEventMouseButton
+		get_viewport().set_input_as_handled()
+		var ev2 := InputEventMouseButton.new()
+		ev2.button_index = mb.button_index
+		_finish_capture(ev2)
+
+
+func _finish_capture(ev: InputEvent) -> void:
+	Game.rebind_action(_capture_action, _capture_slot, ev)
+	Audio.play_sfx("res://assets/audio/sfx/ui_click.wav", -8.0, 1.0, "UI")
+	_capture_action = ""
+	_capture_button = null
+	_rebuild_settings()
+
+
 # ------------------------------------------------------------------ public API
 func show_title() -> void:
 	_title_root.visible = true
 	_play_root.visible = false
 	_pause_root.visible = false
 	_results_root.visible = false
+	_settings_root.visible = false
 
 
 func hide_title() -> void:
@@ -427,32 +907,45 @@ func show_play() -> void:
 	_title_root.visible = false
 	_pause_root.visible = false
 	_results_root.visible = false
+	_settings_root.visible = false
 	_play_root.visible = true
 
 
 func show_pause(on: bool) -> void:
 	_pause_root.visible = on
+	if not on:
+		_settings_root.visible = false
 
 
 func show_results(victory: bool, stats: Dictionary) -> void:
 	_play_root.visible = false
+	_settings_root.visible = false
 	_results_root.visible = true
 	_results_title.text = "ARENA CLEARED" if victory else "SIGNAL LOST"
 	_results_title.add_theme_color_override("font_color", COL_ACCENT if victory else COL_RED)
 	_results_sub.text = "ALL 10 WAVES NEUTRALISED" if victory else "REDEPLOY TO TRY AGAIN"
-	_results_stats.text = (
-		"WAVES CLEARED   %d / 10\nKILLS   %d          SCORE   %d          PEAK RANK   %s\nPARRIES   %d          WAVE JUMPS   %d          AIRBURSTS   %d\nTIME   %s"
+	var stats_txt := "WAVES CLEARED   %d / 10\n" % int(stats.get("waves_cleared", 0))
+	stats_txt += (
+		"KILLS   %d          SCORE   %d          PEAK RANK   %s\n"
 		% [
-			int(stats.get("waves_cleared", 0)),
 			int(stats.get("kills", 0)),
 			int(stats.get("score", 0)),
 			str(stats.get("peak_rank", "D")),
+		]
+	)
+	stats_txt += (
+		"PARRIES   %d          WAVE JUMPS   %d          AIRBURSTS   %d\n"
+		% [
 			int(stats.get("parries", 0)),
 			int(stats.get("wave_jumps", 0)),
 			int(stats.get("airbursts", 0)),
-			str(stats.get("time", "0:00")),
 		]
 	)
+	stats_txt += (
+		"SLAMS   %d          TIME   %s"
+		% [int(stats.get("slams", 0)), str(stats.get("time", "0:00"))]
+	)
+	_results_stats.text = stats_txt
 
 
 func banner(text: String, sub: String = "", hold: float = 1.8, color: Color = COL_TEXT) -> void:
@@ -516,7 +1009,6 @@ func update_play(info: Dictionary) -> void:
 	)
 	_hp_num.add_theme_color_override("font_color", COL_TEXT if frac > 0.3 else COL_RED)
 	_low_hp = clampf((0.35 - frac) / 0.35, 0.0, 1.0)
-	# dash pips
 	var dash := float(info.dash)
 	for i in _dash_pips.size():
 		var fill := clampf(dash - float(i), 0.0, 1.0)
@@ -526,12 +1018,10 @@ func update_play(info: Dictionary) -> void:
 	_parry_label.add_theme_color_override(
 		"font_color", COL_CYAN if bool(info.parry_ready) else COL_DIM
 	)
-	# wave info
 	_wave_label.text = "WAVE %02d / %02d" % [int(info.wave), int(info.total_waves)]
 	_enemy_label.text = "HOSTILES %d" % int(info.alive)
 	_score_label.text = "SCORE %06d" % int(info.score)
 	_inter_label.text = str(info.intermission_text)
-	# style
 	var ri := int(info.rank_idx)
 	_rank_label.text = Style.RANKS[clampi(ri, 0, Style.RANKS.size() - 1)]
 	_rank_label.add_theme_color_override(
@@ -540,11 +1030,13 @@ func update_play(info: Dictionary) -> void:
 	_style_fill.offset_right = _style_fill.offset_left + 260.0 * float(info.tier_frac)
 	_style_fill.color = Style.COLORS[clampi(ri, 0, Style.COLORS.size() - 1)]
 	_style_score.text = "STYLE %d" % int(info.style_points)
-	# weapon
+
+	# --- weapon panel ---
 	var ws: Dictionary = info.weapon
 	_weapon_name.text = str(ws.name)
 	var idx := int(ws.index)
 	var mag := int(ws.mag)
+	var ammo := int(ws.ammo)
 	if idx == 1:
 		_ammo_label.text = "CHARGE"
 		_ammo_label.add_theme_color_override(
@@ -566,12 +1058,40 @@ func update_play(info: Dictionary) -> void:
 				else "HOLD LMB TO CHARGE · RMB SCOPE"
 			)
 		)
+	elif idx == 3:
+		_ammo_label.text = "MELEE"
+		_ammo_label.add_theme_color_override("font_color", COL_ACCENT)
+		_ammo_pips_box.visible = false
+		_charge_bar.visible = true
+		_charge_fill.visible = true
+		_charge_label.visible = true
+		var mcd := clampf(1.0 - float(ws.melee_cd), 0.0, 1.0)
+		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * mcd
+		_charge_fill.color = COL_ACCENT
+		_charge_label.text = "LMB 3-HIT SLASH COMBO · DEFLECTS BOLTS · FINISHER LAUNCHES"
+	elif idx == 4:
+		_ammo_label.text = "%d / %d" % [ammo, mag]
+		_ammo_label.add_theme_color_override("font_color", COL_ACCENT if ammo == 0 else COL_TEXT)
+		_ammo_pips_box.visible = true
+		for i in _ammo_pips.size():
+			_ammo_pips[i].visible = i < mag
+			_ammo_pips[i].color = COL_CYAN if i < ammo else Color(0.18, 0.2, 0.24, 0.75)
+		var regen := float(ws.regen_frac)
+		_charge_bar.visible = regen >= 0.0
+		_charge_fill.visible = regen >= 0.0
+		_charge_label.visible = true
+		_charge_label.text = (
+			"RMB SELF-LAUNCH (NO SELF DAMAGE) · LMB SHOCK BLAST"
+			+ ("  ·  RECHARGING..." if regen >= 0.0 else "")
+		)
+		if regen >= 0.0:
+			_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * regen
+			_charge_fill.color = COL_CYAN
 	else:
 		_ammo_pips_box.visible = true
 		_charge_bar.visible = false
 		_charge_fill.visible = false
 		_charge_label.visible = false
-		var ammo := int(ws.ammo)
 		_ammo_label.text = (
 			"RELOADING" if float(ws.reload_frac) >= 0.0 else ("%d / %d" % [ammo, mag])
 		)
@@ -582,10 +1102,8 @@ func update_play(info: Dictionary) -> void:
 		for i in _ammo_pips.size():
 			_ammo_pips[i].visible = i < mag
 			_ammo_pips[i].color = COL_ACCENT if i < ammo else Color(0.18, 0.2, 0.24, 0.75)
-	# crosshair spread
 	if _crosshair != null:
 		_crosshair.spread = float(info.crosshair_spread)
-	# control hint fades out during combat
 	_hints_label.modulate.a = lerpf(
 		_hints_label.modulate.a,
 		0.75 if int(info.wave) <= 1 and float(info.alive) <= 0 else 0.0,
@@ -599,12 +1117,10 @@ func _process(delta: float) -> void:
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("damage", _damage_flash)
 		_vignette_mat.set_shader_parameter("low_hp", _low_hp)
-	# pulsing prompts
 	if _title_root.visible and _deploy_label != null:
 		_deploy_label.modulate.a = 0.72 + 0.28 * sin(_t * 4.2)
 	if _results_root.visible and _results_hint != null:
 		_results_hint.modulate.a = 0.72 + 0.28 * sin(_t * 4.2)
-	# banner fade
 	if _banner_t > 0.0:
 		_banner_t -= delta
 		if _banner_t <= 0.0:

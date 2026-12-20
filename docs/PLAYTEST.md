@@ -23,6 +23,7 @@ wf-recorder -g "$(slurp)" -f dev/screenshots/session.webm   # record a human ses
 | 2026-12-20 | `ai` | PASS | stationary player is killed by wave-1 troopers (bolts + lead + tokens) within ~9 s; a Stinger rush deals 18 dmg in 2.4 s |
 | 2026-12-20 | `showcase` | PASS | title screen, 6-bot gallery (2 Troopers, 2 Stingers, Sapper, Bulwark), unfreeze → bots engage (player at 23 HP, sapper detonates) — screenshots reviewed |
 | 2026-12-20 | exported Linux build + `combat` | PASS | 187 FPS avg, screenshots identical to editor run |
+| 2026-12-20 | `features` (v1.1) | PASS | bhop on held jump (2 hops, 18 m in 2.3 s), aerial ground slam kills a frozen Sapper (+90 AERIAL SLAM, no self damage), REAVER 2-hit combo kills a Trooper, THUMPER RMB self-launch: hp stays 100, y > 1 m, WAVE RIDER +70; settings tabs screenshots reviewed (GPU line: RTX 5060 Ti, 8192 compute embers) |
 
 ## Metrics snapshot (1280×720-class window, RTX 5060 Ti, Forward+)
 

@@ -1,12 +1,14 @@
 class_name Weapons
 extends Node
-## Weapon controller + first-person viewmodels.
-##   1 BREACHER — pump shotgun (12 pellets). Alt fire: CORE EJECT (bouncy explosive core,
-##                shoot it in mid-air to airburst).
-##   2 LANCE    — railgun: hold LMB to charge, release to fire a piercing beam.
-##                RMB zooms. Headshots / weak points deal bonus damage.
-##   3 TREMOR   — rocket launcher: rockets explode on impact, can be shot mid-air or
-##                remote-detonated with RMB. The shockwave launches you (rocket jumps).
+## Weapon controller + first-person viewmodels (5 weapons).
+##   1 BREACHER — pump shotgun (12 pellets). Alt: CORE EJECT (bouncy core, shoot it to airburst).
+##   2 LANCE    — railgun: hold LMB to charge, release for a piercing beam. RMB zooms.
+##   3 TREMOR   — rocket launcher: rockets explode on impact, can be shot mid-air (AIRBURST)
+##                or remote-detonated (RMB). Shockwaves launch you (rocket jumps).
+##   4 REAVER   — plasma cleaver: 3-hit slash combo, wide arcs, deflects enemy bolts,
+##                launches bots on the finisher.
+##   5 THUMPER  — kinetic shock projector: LMB forward concussive blast, RMB self-launch
+##                shockwave at your feet (NO self damage — ride the wave, press jump to WAVE JUMP).
 
 const SFX := "res://assets/audio/sfx/"
 const WEAPON_DEFS: Array[Dictionary] = [
@@ -16,7 +18,7 @@ const WEAPON_DEFS: Array[Dictionary] = [
 		"model": "res://assets/models/weapons/viewmodel_breacher.glb",
 		"mag": 8,
 		"base_pos": Vector3(0.235, -0.225, -0.40),
-		"base_rot": Vector3(0.0, -1.5, 0.0),
+		"base_rot": Vector3(0.0, -1.5, 0.0)
 	},
 	{
 		"id": "lance",
@@ -24,7 +26,7 @@ const WEAPON_DEFS: Array[Dictionary] = [
 		"model": "res://assets/models/weapons/viewmodel_lance.glb",
 		"mag": -1,
 		"base_pos": Vector3(0.225, -0.215, -0.36),
-		"base_rot": Vector3(0.0, -1.5, 0.0),
+		"base_rot": Vector3(0.0, -1.5, 0.0)
 	},
 	{
 		"id": "tremor",
@@ -32,7 +34,23 @@ const WEAPON_DEFS: Array[Dictionary] = [
 		"model": "res://assets/models/weapons/viewmodel_tremor.glb",
 		"mag": 4,
 		"base_pos": Vector3(0.26, -0.235, -0.36),
-		"base_rot": Vector3(0.0, -1.5, 0.0),
+		"base_rot": Vector3(0.0, -1.5, 0.0)
+	},
+	{
+		"id": "reaver",
+		"name": "REAVER",
+		"model": "res://assets/models/weapons/viewmodel_reaver.glb",
+		"mag": -1,
+		"base_pos": Vector3(0.285, -0.235, -0.40),
+		"base_rot": Vector3(-6.0, -9.0, 8.0)
+	},
+	{
+		"id": "thumper",
+		"name": "THUMPER",
+		"model": "res://assets/models/weapons/viewmodel_thumper.glb",
+		"mag": 3,
+		"base_pos": Vector3(0.25, -0.235, -0.40),
+		"base_rot": Vector3(0.0, -1.5, 0.0)
 	},
 ]
 const PELLETS := 12
@@ -54,12 +72,23 @@ const SFX_FIRE := [
 	"res://assets/audio/sfx/shotgun_fire_2.wav",
 	"res://assets/audio/sfx/shotgun_fire_3.wav"
 ]
+# Reaver (melee)
+const BLADE_SWING_TIME := 0.27
+const BLADE_DAMAGE: Array[float] = [55.0, 60.0, 95.0]
+const BLADE_RANGE: Array[float] = [3.0, 3.0, 3.5]
+const BLADE_HALF_ANGLE_DEG: Array[float] = [55.0, 55.0, 72.0]
+const BLADE_COOLDOWN: Array[float] = [0.36, 0.36, 0.54]
+const BLADE_HIT_DELAY := 0.07
+# Thumper (kinetic projector)
+const THUMPER_MAX_CHARGES := 3
+const THUMPER_REGEN := 1.9
+const THUMPER_FIRE_CD := 0.5
 
 var player: Player = null
 var camera: Camera3D = null
 var enabled := false
 var current := 0
-var ammo: Array[int] = [8, -1, 4]
+var ammo: Array[int] = [8, -1, 4, -1, 3]
 
 var _vm_root: Node3D
 var _models: Array[Node3D] = []
@@ -87,6 +116,19 @@ var _zooming := false
 var _rockets: Array = []
 var _raise := 1.0
 
+# reaver state
+var _melee_cd := 0.0
+var _combo_idx := 0
+var _combo_reset := 0.0
+var _swing_t := 0.0
+var _swing_idx := 0
+var _pending_hit := false
+var _pending_t := 0.0
+
+# thumper state
+var _thumper_fire_cd := 0.0
+var _thumper_regen := 0.0
+
 # viewmodel animation state
 var _cur_pos := Vector3.ZERO
 var _cur_rot := Vector3.ZERO
@@ -111,8 +153,7 @@ func _ready() -> void:
 		inst.rotation_degrees = Vector3.ZERO
 		inst.visible = false
 		_models.append(inst)
-		var mz := inst.find_child("Muzzle", true, false) as Node3D
-		_muzzles.append(mz)
+		_muzzles.append(inst.find_child("Muzzle", true, false) as Node3D)
 		if def.id == "breacher":
 			_pump_node = inst.find_child("Pump", true, false) as Node3D
 			if _pump_node != null:
@@ -175,6 +216,8 @@ func set_enabled(on: bool) -> void:
 		_vm_root.visible = on
 	if not on:
 		_cancel_charge()
+		_pending_hit = false
+		_swing_t = 0.0
 		_flash_quad.visible = false
 		_parry_arc.visible = false
 
@@ -222,13 +265,31 @@ func _tick_timers(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_alt_cd = maxf(0.0, _alt_cd - delta)
 	_switch_lock = maxf(0.0, _switch_lock - delta)
+	_melee_cd = maxf(0.0, _melee_cd - delta)
+	_thumper_fire_cd = maxf(0.0, _thumper_fire_cd - delta)
+	_combo_reset = maxf(0.0, _combo_reset - delta)
+	if _combo_reset <= 0.0:
+		_combo_idx = 0
+	if _swing_t > 0.0:
+		_swing_t = maxf(0.0, _swing_t - delta)
+	if _pending_hit:
+		_pending_t -= delta
+		if _pending_t <= 0.0:
+			_pending_hit = false
+			_resolve_blade_hit(_swing_idx)
+	# thumper charges regenerate
+	if ammo[4] < THUMPER_MAX_CHARGES:
+		_thumper_regen += delta
+		if _thumper_regen >= THUMPER_REGEN:
+			_thumper_regen = 0.0
+			ammo[4] = mini(THUMPER_MAX_CHARGES, ammo[4] + 1)
 	_raise = minf(1.0, _raise + delta * 6.0)
 	if _reload_t > 0.0:
 		_reload_t -= delta
 		if _reload_t <= 0.0:
 			_reload_t = 0.0
 			var mag := int(WEAPON_DEFS[current].mag)
-			if mag > 0:
+			if mag > 0 and current != 4:
 				ammo[current] = mag
 	if _pump_t >= 0.0:
 		_pump_t += delta
@@ -253,6 +314,10 @@ func _handle_input(delta: float) -> void:
 			switch_to(1)
 		elif Input.is_action_just_pressed("weapon_3"):
 			switch_to(2)
+		elif Input.is_action_just_pressed("weapon_4"):
+			switch_to(3)
+		elif Input.is_action_just_pressed("weapon_5"):
+			switch_to(4)
 		elif Input.is_action_just_pressed("weapon_next"):
 			switch_to((current + 1) % WEAPON_DEFS.size())
 		elif Input.is_action_just_pressed("weapon_prev"):
@@ -266,6 +331,10 @@ func _handle_input(delta: float) -> void:
 			_tick_lance(delta)
 		2:
 			_tick_tremor()
+		3:
+			_tick_reaver()
+		4:
+			_tick_thumper()
 
 
 func switch_to(index: int) -> void:
@@ -274,12 +343,14 @@ func switch_to(index: int) -> void:
 	if _charging:
 		_cancel_charge()
 	_reload_t = 0.0
+	_pending_hit = false
+	_swing_t = 0.0
 	current = index
 	for i in _models.size():
 		_models[i].visible = i == current
 	_raise = 0.0
-	_switch_lock = 0.22
-	_cooldown = maxf(_cooldown, 0.12)
+	_switch_lock = 0.2
+	_cooldown = maxf(_cooldown, 0.1)
 	_cur_pos = WEAPON_DEFS[current].base_pos + Vector3(0.02, -0.16, 0.04)
 	Audio.play_sfx("res://assets/audio/sfx/weapon_switch.wav", -8.0, randf_range(0.95, 1.05))
 
@@ -292,6 +363,8 @@ func _cancel_charge() -> void:
 
 
 func _start_reload() -> void:
+	if current == 3 or current == 4:
+		return
 	var mag := int(WEAPON_DEFS[current].mag)
 	if mag <= 0 or _reload_t > 0.0 or ammo[current] >= mag:
 		return
@@ -308,7 +381,7 @@ func _can_fire() -> bool:
 	return _cooldown <= 0.0 and _reload_t <= 0.0 and _switch_lock <= 0.0
 
 
-# ------------------------------------------------------------------ BREACHER
+# ------------------------------------------------------------------ 1 BREACHER
 func _tick_breacher() -> void:
 	if Input.is_action_just_pressed("alt_fire"):
 		_fire_core()
@@ -355,7 +428,6 @@ func _fire_breacher() -> void:
 		if i % 4 == 0:
 			Fx.tracer(get_tree(), muzzle_pos, res.end, Color(1.0, 0.82, 0.5, 0.45), 0.018, 0.05)
 	_report_hit(any_hit, any_kill, any_weak, any_blocked)
-	# feedback
 	player.add_recoil(randf_range(1.3, 1.9), randf_range(-0.5, 0.5))
 	player.add_trauma(0.16)
 	Audio.play_random(SFX_FIRE, 0.0, randf_range(0.97, 1.03))
@@ -395,7 +467,7 @@ func _fire_core() -> void:
 	Fx.muzzle_smoke(get_tree(), muzzle_pos, forward)
 
 
-# ------------------------------------------------------------------ LANCE
+# ------------------------------------------------------------------ 2 LANCE
 func _tick_lance(delta: float) -> void:
 	_zooming = (
 		enabled and Input.is_action_pressed("alt_fire") and not _charging and _switch_lock <= 0.0
@@ -448,7 +520,7 @@ func _fire_rail() -> void:
 	_show_flash(muzzle_pos, 1.1 + 0.8 * charge, Color(0.55, 0.88, 1.0))
 
 
-# ------------------------------------------------------------------ TREMOR
+# ------------------------------------------------------------------ 3 TREMOR
 func _tick_tremor() -> void:
 	if Input.is_action_just_pressed("alt_fire"):
 		_detonate_rockets()
@@ -504,6 +576,200 @@ func _detonate_rockets() -> void:
 		Audio.play_sfx("res://assets/audio/sfx/core_fire.wav", -6.0, 1.4)
 
 
+# ------------------------------------------------------------------ 4 REAVER (melee)
+func _tick_reaver() -> void:
+	if Input.is_action_just_pressed("fire") and _switch_lock <= 0.0 and _melee_cd <= 0.0:
+		var idx := _combo_idx if _combo_reset > 0.0 else 0
+		_swing_idx = idx
+		_combo_idx = (idx + 1) % 3
+		_combo_reset = 1.15
+		_swing_t = BLADE_SWING_TIME
+		_pending_hit = true
+		_pending_t = BLADE_HIT_DELAY
+		_melee_cd = BLADE_COOLDOWN[idx]
+		# short forward lunge (3rd hit lunges harder)
+		var fwd := Vector3(-sin(player._yaw), 0.0, -cos(player._yaw))
+		player.velocity += fwd * (3.2 if idx < 2 else 5.5) * (1.0 if player.is_on_floor() else 0.45)
+		Audio.play_sfx("res://assets/audio/sfx/blade_swing.wav", -2.0, [0.95, 1.08, 0.86][idx])
+		_kick_pos += Vector3(-0.02, 0.01, 0.02)
+
+
+func _resolve_blade_hit(idx: int) -> void:
+	var origin := player.get_eye_pos()
+	var fwd := player.get_aim_dir()
+	var reach: float = BLADE_RANGE[idx]
+	var dmg: float = BLADE_DAMAGE[idx]
+	var cos_half := cos(deg_to_rad(BLADE_HALF_ANGLE_DEG[idx]))
+	var space := player.get_world_3d().direct_space_state
+	var any_hit := false
+	var any_kill := false
+	var any_weak := false
+	var any_blocked := false
+	for b: Node in get_tree().get_nodes_in_group("bots"):
+		if not is_instance_valid(b) or not (b is BotBase) or not (b as BotBase).alive:
+			continue
+		var bot := b as BotBase
+		var target := bot.blast_center()
+		var to := target - origin
+		var dist := to.length()
+		if dist > reach + bot.collider_radius:
+			continue
+		var dir := to / maxf(dist, 0.001)
+		if fwd.dot(dir) < cos_half:
+			continue
+		# cover blocks the swing
+		var q := PhysicsRayQueryParameters3D.create(origin, target, 1, [player.get_rid()])
+		var wall := space.intersect_ray(q)
+		if not wall.is_empty() and (wall.position as Vector3).distance_to(origin) < dist - 0.5:
+			continue
+		var res: Dictionary = bot.on_hitscan(
+			{
+				"damage": dmg,
+				"kind": "melee_blade",
+				"weapon": "reaver",
+				"origin": origin,
+				"dir": dir,
+				"point": target,
+				"normal": -dir,
+				"source": player,
+				"charge": 0.0
+			}
+		)
+		if bool(res.get("hit", false)):
+			any_hit = true
+			bot.velocity += (
+				dir * (9.5 if idx == 2 else 4.5) + Vector3(0.0, 3.5 if idx == 2 else 1.2, 0.0)
+			)
+			Fx.sparks(get_tree(), target, -dir, 10, Color(1.0, 0.65, 0.3))
+		if bool(res.get("kill", false)):
+			any_kill = true
+		if bool(res.get("weakpoint", false)):
+			any_weak = true
+		if bool(res.get("blocked", false)):
+			any_blocked = true
+	# the plasma edge also deflects enemy bolts in the swing arc
+	for p: Node in get_tree().get_nodes_in_group("enemy_projectiles"):
+		if not is_instance_valid(p) or not (p is EnemyProjectile):
+			continue
+		var proj := p as EnemyProjectile
+		if proj.team != 1:
+			continue
+		var to_p := proj.global_position - origin
+		var d := to_p.length()
+		if d > reach + 1.0 or d < 0.05:
+			continue
+		if fwd.dot(to_p / d) >= 0.3:
+			proj.call("_reflect")
+			any_hit = true
+	_report_hit(any_hit, any_kill, any_weak, any_blocked)
+	if any_hit:
+		Audio.play_sfx("res://assets/audio/sfx/blade_hit.wav", -1.0, [1.0, 1.08, 0.9][idx])
+		player.add_trauma(0.14 + (0.12 if idx == 2 else 0.0))
+	else:
+		Audio.play_sfx("res://assets/audio/sfx/blade_hit.wav", -9.0, 1.3)
+	Fx.slash(
+		get_tree(),
+		origin,
+		fwd,
+		reach * 0.75,
+		Color(1.0, 0.55, 0.2, 0.8) if idx < 2 else Color(1.0, 0.75, 0.35, 0.9),
+		0.12
+	)
+
+
+# ------------------------------------------------------------------ 5 THUMPER (kinetic projector)
+func _tick_thumper() -> void:
+	if Input.is_action_just_pressed("fire"):
+		if _can_fire() and _thumper_fire_cd <= 0.0:
+			if ammo[4] > 0:
+				_fire_thumper_blast()
+			else:
+				Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
+	if Input.is_action_just_pressed("alt_fire"):
+		_fire_thumper_launch()
+
+
+func _fire_thumper_blast() -> void:
+	ammo[4] -= 1
+	_thumper_fire_cd = THUMPER_FIRE_CD
+	_cooldown = THUMPER_FIRE_CD
+	var forward := player.get_aim_dir()
+	var muzzle_pos := _muzzle_pos()
+	var origin := origin_ahead(forward, 1.4)
+	(
+		Blast
+		. detonate(
+			get_tree(),
+			origin,
+			{
+				"power": 16.5,
+				"radius": 5.5,
+				"damage": 44.0,
+				"kind": "thump",
+				"team": 0,
+				"self_damage_mult": 0.0,
+				"self_impulse_mult": 0.25,
+				"reflect_factor": 0.2,
+				"sound": "thumper_fire",
+				"sound_db": 0.0,
+				"source": player,
+				"fx_scale": 0.8,
+				"player_credit": true,
+			}
+		)
+	)
+	var squad := _squad()
+	if squad != null and squad.has_method("alert_blast_warning"):
+		squad.call("alert_blast_warning", origin, 5.5, player, 0.5)
+	player.velocity -= forward * 2.2
+	player.add_recoil(2.2, randf_range(-0.5, 0.5))
+	player.add_trauma(0.3)
+	_kick_pos += Vector3(0.0, 0.02, 0.12)
+	_kick_rot += Vector3(-7.0, 0.0, 0.0)
+	_show_flash(muzzle_pos, 1.4, Color(1.0, 0.65, 0.3))
+	Fx.muzzle_smoke(get_tree(), muzzle_pos, forward)
+
+
+func _fire_thumper_launch() -> void:
+	if _alt_cd > 0.0 or _switch_lock > 0.0 or ammo[4] <= 0:
+		return
+	ammo[4] -= 1
+	_alt_cd = 0.7
+	_cooldown = maxf(_cooldown, 0.3)
+	var fwd := Vector3(-sin(player._yaw), 0.0, -cos(player._yaw))
+	var origin := player.global_position + Vector3(0.0, 0.12, 0.0) + fwd * 0.3
+	(
+		Blast
+		. detonate(
+			get_tree(),
+			origin,
+			{
+				"power": 19.5,
+				"radius": 6.4,
+				"damage": 22.0,
+				"kind": "launch",
+				"team": 0,
+				"self_damage_mult": 0.0,
+				"self_impulse_mult": 1.0,
+				"reflect_factor": 0.42,
+				"sound": "thumper_launch",
+				"sound_db": 0.0,
+				"source": player,
+				"fx_scale": 0.8,
+				"player_credit": true,
+			}
+		)
+	)
+	player.add_recoil(1.0, 0.0)
+	player.add_trauma(0.2)
+	_kick_pos += Vector3(0.0, 0.04, 0.06)
+	_kick_rot += Vector3(10.0, 0.0, 0.0)
+
+
+func origin_ahead(forward: Vector3, dist: float) -> Vector3:
+	return _projectile_spawn(forward) + forward * maxf(dist - 0.55, 0.0)
+
+
 # ------------------------------------------------------------------ shared
 func _ray_sphere(origin: Vector3, dir: Vector3, center: Vector3, radius: float) -> float:
 	var oc := center - origin
@@ -527,7 +793,7 @@ func _hitscan(origin: Vector3, dir: Vector3, length: float, info: Dictionary) ->
 		"weakpoint": false,
 		"blocked": false,
 		"detonated": false,
-		"end": origin + dir * length,
+		"end": origin + dir * length
 	}
 	for _i in 10:
 		# 1) analytic ray-sphere test against non-physics shootables (rockets, ejected cores)
@@ -671,19 +937,16 @@ func _update_viewmodel(delta: float) -> void:
 	var def: Dictionary = WEAPON_DEFS[current]
 	var base_pos: Vector3 = def.base_pos
 	var base_rot: Vector3 = def.base_rot
-	# bob
 	var speed := Vector2(player.velocity.x, player.velocity.z).length() if player != null else 0.0
 	var grounded := player.is_on_floor() if player != null else true
 	var bob_amp := clampf(speed / 8.6, 0.0, 1.6) * (1.0 if grounded else 0.25)
 	_bob_t += delta * (4.5 + speed * 1.05)
 	var bob := Vector3(sin(_bob_t * 0.5) * 0.011, absf(cos(_bob_t * 0.5)) * -0.013, 0.0) * bob_amp
-	# strafe tilt
 	var strafe := Input.get_axis("move_left", "move_right") if enabled else 0.0
 	_tilt = lerpf(_tilt, -strafe * 2.6, 1.0 - exp(-8.0 * delta))
 	var euler := Vector3(0.0, 0.0, _tilt)
 	var pos := base_pos + bob + _kick_pos
 	var rot := base_rot + _kick_rot + euler
-	# sway
 	pos += Vector3(-_sway.x * 0.025, _sway.y * 0.02, 0.0)
 	rot += Vector3(_sway.y * 3.0, -_sway.x * 3.5, -_sway.x * 2.0)
 	# reload dip
@@ -697,10 +960,30 @@ func _update_viewmodel(delta: float) -> void:
 		var r2 := 1.0 - ease(_raise, 0.35)
 		pos += Vector3(0.03, -0.3, 0.06) * r2
 		rot += Vector3(-24.0, 8.0, 0.0) * r2
-	# charge jitter (lance)
+	# lance charge jitter
 	if current == 1 and _charging:
 		pos += Vector3(0.0, 0.0, 0.03 * _charge)
 		rot += Vector3(sin(_bob_t * 61.0) * 0.25 * _charge, 0.0, 0.0)
+	# reaver slash animation (3 swings: right-to-left, left-to-right, overhead)
+	if current == 3 and _swing_t > 0.0:
+		var k := 1.0 - clampf(_swing_t / BLADE_SWING_TIME, 0.0, 1.0)
+		var e := ease(k, 0.55)
+		match _swing_idx:
+			0:
+				pos += Vector3(
+					lerpf(0.10, -0.34, e), lerpf(0.06, -0.06, e), lerpf(0.02, -0.16, sin(e * PI))
+				)
+				rot += Vector3(lerpf(10.0, -24.0, e), lerpf(58.0, -74.0, e), lerpf(22.0, -34.0, e))
+			1:
+				pos += Vector3(
+					lerpf(-0.30, 0.14, e), lerpf(-0.06, 0.05, e), lerpf(0.02, -0.16, sin(e * PI))
+				)
+				rot += Vector3(lerpf(-18.0, 14.0, e), lerpf(-70.0, 56.0, e), lerpf(30.0, -16.0, e))
+			_:
+				pos += Vector3(
+					lerpf(0.06, -0.10, e), lerpf(0.16, -0.16, e), lerpf(0.04, -0.26, sin(e * PI))
+				)
+				rot += Vector3(lerpf(58.0, -66.0, e), lerpf(-16.0, 10.0, e), lerpf(-8.0, 6.0, e))
 	# slide lower
 	if player != null and player._sliding:
 		pos += Vector3(0.0, -0.03, 0.02)
@@ -709,6 +992,10 @@ func _update_viewmodel(delta: float) -> void:
 	if player != null and player._dash_time > 0.0:
 		pos += Vector3(0.02, -0.02, 0.06)
 		rot += Vector3(4.0, 0.0, -6.0)
+	# slam: weapon pulled up while plummeting
+	if player != null and player.slam_active:
+		pos += Vector3(0.0, 0.06, -0.04)
+		rot += Vector3(18.0, 0.0, 0.0)
 	_cur_pos = _cur_pos.lerp(pos, 1.0 - exp(-22.0 * delta))
 	_cur_rot = _cur_rot.lerp(rot, 1.0 - exp(-22.0 * delta))
 	_vm_root.position = _cur_pos
@@ -727,7 +1014,6 @@ func is_zooming() -> bool:
 	return current == 1 and _zooming
 
 
-## Snapshot for the HUD.
 func reset_loadout() -> void:
 	_cancel_charge()
 	_reload_t = 0.0
@@ -739,7 +1025,14 @@ func reset_loadout() -> void:
 	_zooming = false
 	_switch_lock = 0.0
 	_rockets.clear()
-	ammo = [8, -1, 4]
+	_melee_cd = 0.0
+	_combo_idx = 0
+	_combo_reset = 0.0
+	_swing_t = 0.0
+	_pending_hit = false
+	_thumper_fire_cd = 0.0
+	_thumper_regen = 0.0
+	ammo = [8, -1, 4, -1, 3]
 	current = 0
 	for i in _models.size():
 		_models[i].visible = i == current
@@ -748,6 +1041,7 @@ func reset_loadout() -> void:
 	_cur_rot = WEAPON_DEFS[current].base_rot
 
 
+## Snapshot for the HUD.
 func get_hud_state() -> Dictionary:
 	var def: Dictionary = WEAPON_DEFS[current]
 	return {
@@ -759,4 +1053,11 @@ func get_hud_state() -> Dictionary:
 		"charge": _charge if current == 1 else -1.0,
 		"charging": _charging,
 		"core_cd": maxf(_alt_cd / CORE_COOLDOWN, 0.0),
+		"regen_frac":
+		(
+			clampf(_thumper_regen / THUMPER_REGEN, 0.0, 1.0)
+			if (current == 4 and ammo[4] < THUMPER_MAX_CHARGES)
+			else -1.0
+		),
+		"melee_cd": clampf(_melee_cd / 0.54, 0.0, 1.0) if current == 3 else 0.0,
 	}

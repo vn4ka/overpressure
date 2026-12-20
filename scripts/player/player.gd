@@ -13,6 +13,7 @@ signal damaged(amount: float, info: Dictionary)
 signal parry_succeeded
 signal wave_jumped
 signal dash_changed(charges: int, max_charges: int)
+signal slammed(power: float, height: float)
 
 const LAYER_PLAYER := 2
 const WALK_SPEED := 8.6
@@ -46,6 +47,12 @@ const WAVE_JUMP_BONUS := 3.4
 const BASE_FOV := 92.0
 const ZOOM_FOV := 58.0
 const MOUSE_SENS := 0.0022
+const BHOP_BONUS := 1.04
+const BHOP_SPEED_CAP := 12.5
+const SLAM_SPEED := 42.0
+const SLAM_POWER := 14.0
+const SLAM_RADIUS := 5.6
+const SLAM_DAMAGE := 40.0
 const STEP_SOUNDS := [
 	"res://assets/audio/sfx/step_1.wav",
 	"res://assets/audio/sfx/step_2.wav",
@@ -90,6 +97,12 @@ var _shake_t := 0.0
 var _jump_latch := false
 var _dash_latch := false
 var _slide_latch := false
+var _slam_latch := false
+var slam_active := false
+var _slam_cd := 0.0
+var _slam_start_y := 0.0
+var bhop_count := 0
+var _just_teleported := false
 
 
 func _ready() -> void:
@@ -147,6 +160,7 @@ func _process(delta: float) -> void:
 	_iframe_time = maxf(0.0, _iframe_time - delta)
 	_wave_window = maxf(0.0, _wave_window - delta)
 	_wave_style_cd = maxf(0.0, _wave_style_cd - delta)
+	_slam_cd = maxf(0.0, _slam_cd - delta)
 	_trauma = maxf(0.0, _trauma - 1.6 * delta)
 	_shake_t += delta
 	_land_dip = lerpf(_land_dip, 0.0, 1.0 - exp(-11.0 * delta))
@@ -158,6 +172,8 @@ func _process(delta: float) -> void:
 			_dash_latch = true
 		if Input.is_action_just_pressed("slide"):
 			_slide_latch = true
+		if Input.is_action_just_pressed("slam"):
+			_slam_latch = true
 		if Input.is_action_just_pressed("parry"):
 			try_parry()
 	# body yaw + camera pitch
@@ -231,7 +247,8 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	var on_floor := is_on_floor()
+	var on_floor := is_on_floor() and not _just_teleported
+	_just_teleported = false
 	if on_floor:
 		_coyote = COYOTE_TIME
 	else:
@@ -248,6 +265,8 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer = JUMP_BUFFER
 	else:
 		_jump_buffer = maxf(0.0, _jump_buffer - delta)
+	var jump_held := Input.is_action_pressed("jump")
+	var bhop_jump := jump_held and on_floor and _coyote > 0.0 and not _sliding
 
 	# --- wave-jump bonus: jump right as a shockwave hits you ---
 	if just_jump and _wave_window > 0.0:
@@ -288,6 +307,7 @@ func _physics_process(delta: float) -> void:
 		_dash_dir = dash_dir
 		_iframe_time = DASH_IFRAMES
 		_sliding = false
+		slam_active = false
 		velocity.y = maxf(velocity.y * 0.25, 0.4)
 		Audio.play_sfx("res://assets/audio/sfx/dash.wav", -1.0, randf_range(0.95, 1.06))
 		(
@@ -366,7 +386,7 @@ func _physics_process(delta: float) -> void:
 						)
 					)
 		if not _sliding:
-			if on_floor:
+			if on_floor and not bhop_jump:
 				if has_input:
 					horizontal = horizontal.move_toward(
 						wish_n * WALK_SPEED * _speed_mult, GROUND_ACCEL * delta
@@ -375,18 +395,71 @@ func _physics_process(delta: float) -> void:
 					horizontal = horizontal.move_toward(Vector3.ZERO, GROUND_FRICTION * delta)
 			elif has_input:
 				var cur_along := horizontal.dot(wish_n)
-				var cap := AIR_SPEED_CAP * maxf(_speed_mult, 1.0)
+				var cap := (AIR_SPEED_CAP + (1.6 if jump_held else 0.0)) * maxf(_speed_mult, 1.0)
 				if cur_along < cap:
 					horizontal += wish_n * minf(AIR_ACCEL * delta, cap - cur_along)
-		# --- jump ---
-		if _jump_buffer > 0.0 and _coyote > 0.0:
+		# --- jump (press / buffer / coyote) + bunny-hop while holding jump ---
+		if (_jump_buffer > 0.0 or bhop_jump) and _coyote > 0.0:
+			var was_bhop := bhop_jump and _jump_buffer <= 0.0
 			velocity.y = JUMP_VELOCITY
 			_coyote = 0.0
 			_jump_buffer = 0.0
 			_sliding = false
-			Audio.play_sfx("res://assets/audio/sfx/jump.wav", -7.0, randf_range(0.95, 1.05))
+			if was_bhop:
+				bhop_count += 1
+				if has_input and horizontal.length() >= WALK_SPEED * 0.85:
+					horizontal = (horizontal * BHOP_BONUS).limit_length(BHOP_SPEED_CAP)
+			Audio.play_sfx(
+				"res://assets/audio/sfx/jump.wav",
+				-9.0 if was_bhop else -7.0,
+				randf_range(0.95, 1.05)
+			)
 		if Input.is_action_just_released("jump") and velocity.y > 3.5:
 			velocity.y *= 0.62
+
+	# --- ground slam: press SLAM in the air to plummet and detonate on landing (no self damage) ---
+	var slam_pressed := Input.is_action_just_pressed("slam") or _slam_latch
+	_slam_latch = false
+	if (
+		slam_pressed
+		and not on_floor
+		and not slam_active
+		and _slam_cd <= 0.0
+		and _dash_time <= 0.0
+		and velocity.y < 8.0
+	):
+		slam_active = true
+		_sliding = false
+		_slam_start_y = global_position.y
+		velocity = Vector3(velocity.x * 0.15, -SLAM_SPEED, velocity.z * 0.15)
+		Audio.play_sfx("res://assets/audio/sfx/slam_start.wav", -2.0, randf_range(0.95, 1.06))
+		add_trauma(0.15)
+	if slam_active:
+		horizontal = Vector3.ZERO
+		velocity.x = 0.0
+		velocity.z = 0.0
+		velocity.y = -SLAM_SPEED
+		if _slide_puff_cd <= 0.0:
+			_slide_puff_cd = 0.035
+			Fx.burst(
+				get_tree(),
+				global_position + Vector3(0, 1.0, 0),
+				{
+					"amount": 2,
+					"lifetime": 0.3,
+					"explosiveness": 0.2,
+					"direction": Vector3.UP,
+					"spread": 25.0,
+					"vel_min": 0.5,
+					"vel_max": 2.0,
+					"gravity": Vector3.ZERO,
+					"scale_min": 0.12,
+					"scale_max": 0.28,
+					"tex": "glow.png",
+					"color": Color(0.55, 0.85, 1.0, 0.6),
+					"additive": true
+				}
+			)
 
 	if not on_floor:
 		velocity.y -= GRAVITY * delta
@@ -407,7 +480,10 @@ func _physics_process(delta: float) -> void:
 
 	var now_floor := is_on_floor()
 	if now_floor and not _was_on_floor:
-		if pre_fall < -7.0:
+		var did_slam := slam_active
+		if did_slam:
+			_do_slam()
+		if pre_fall < -7.0 and not did_slam:
 			var hard := clampf((-pre_fall - 7.0) / 18.0, 0.0, 1.0)
 			_land_dip = 0.03 + 0.07 * hard
 			add_trauma(0.08 + 0.2 * hard)
@@ -558,6 +634,7 @@ func _die() -> void:
 	active = false
 	_sliding = false
 	_dash_time = 0.0
+	slam_active = false
 	if weapons != null:
 		weapons.set_enabled(false)
 	Audio.play_sfx("res://assets/audio/sfx/death.wav", 0.0)
@@ -608,11 +685,67 @@ func aim_at(point: Vector3) -> void:
 
 
 ## Teleports the player (resets momentum, keeps camera yaw).
+func _do_slam() -> void:
+	var fall_h := maxf(0.0, _slam_start_y - global_position.y)
+	var bonus := clampf(fall_h * 0.55, 0.0, 9.0)
+	slam_active = false
+	_slam_cd = 0.35
+	_land_dip = 0.12
+	add_trauma(0.55)
+	var fwd := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
+	var origin := (
+		Vector3(global_position.x, global_position.y + 0.12, global_position.z) + fwd * 0.35
+	)
+	Blast.detonate(
+		get_tree(),
+		origin,
+		{
+			"power": SLAM_POWER + bonus * 0.5,
+			"radius": SLAM_RADIUS + minf(1.5, fall_h * 0.15),
+			"damage": SLAM_DAMAGE + bonus * 2.2,
+			"kind": "slam",
+			"team": 0,
+			"self_damage_mult": 0.0,
+			"self_impulse_mult": 0.45,
+			"sound": "slam_hit",
+			"sound_db": 3.0,
+			"source": self,
+			"fx_scale": 0.85,
+			"player_credit": true
+		}
+	)
+	Fx.burst(
+		get_tree(),
+		origin + Vector3(0, 0.1, 0),
+		{
+			"amount": 16,
+			"lifetime": 0.5,
+			"explosiveness": 0.95,
+			"direction": Vector3.UP,
+			"spread": 75.0,
+			"vel_min": 4.0,
+			"vel_max": 13.0,
+			"gravity": Vector3(0, -22, 0),
+			"scale_min": 0.06,
+			"scale_max": 0.18,
+			"tex": "spark.png",
+			"color": Color(0.6, 0.88, 1.0, 0.95),
+			"additive": true
+		}
+	)
+	GpuFx.debris(get_tree(), origin + Vector3(0, 0.2, 0), Vector3.UP, 1.0, Color(0.75, 0.72, 0.68))
+	slammed.emit(SLAM_POWER + bonus * 0.5, fall_h)
+
+
 func teleport(pos: Vector3, yaw_deg: float = NAN) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	_dash_time = 0.0
 	_sliding = false
+	slam_active = false
+	_just_teleported = true
+	_was_on_floor = false
+	_coyote = 0.0
 	if not is_nan(yaw_deg):
 		_yaw = deg_to_rad(yaw_deg)
 		rotation.y = _yaw
@@ -653,4 +786,5 @@ func get_state() -> Dictionary:
 		"yaw_deg": snappedf(rad_to_deg(_yaw), 0.1),
 		"pitch_deg": snappedf(rad_to_deg(_pitch), 0.1),
 		"wave_window": snappedf(_wave_window, 0.01),
+		"slam": slam_active,
 	}

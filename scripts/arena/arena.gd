@@ -12,9 +12,13 @@ var _gate_glow_mats: Array[StandardMaterial3D] = []
 var _gate_alert_t: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _t := 0.0
 var _model: Node3D
+var _env: Environment
+var _moon: DirectionalLight3D
+var _shadow_lamps: Array[OmniLight3D] = []
 
 
 func _ready() -> void:
+	add_to_group("arena")
 	_build_environment()
 	_model = (load(MODEL_PATH) as PackedScene).instantiate()
 	_model.name = "Model"
@@ -71,12 +75,14 @@ func _build_environment() -> void:
 	env.adjustment_contrast = 1.07
 	env.adjustment_saturation = 1.06
 	env.adjustment_brightness = 1.0
+	_env = env
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
 
 	var moon := DirectionalLight3D.new()
+	_moon = moon
 	moon.name = "Moon"
 	moon.rotation_degrees = Vector3(-56.0, 32.0, 0.0)
 	moon.light_color = Color(0.58, 0.7, 1.0)
@@ -123,6 +129,8 @@ func _build_lights() -> void:
 		light.omni_range = float(l.range) * 1.15
 		light.omni_attenuation = 0.95
 		light.shadow_enabled = bool(l.shadows)
+		if bool(l.shadows):
+			_shadow_lamps.append(light)
 		light.shadow_bias = 0.06
 		add_child(light)
 	for wl: Dictionary in ArenaLayout.WALL_LIGHTS:
@@ -171,6 +179,19 @@ func _build_barrels() -> void:
 		add_child(barrel)
 		barrel.position = Vector3(p.x, 0.0, p.y)
 		idx += 1
+
+
+## Pushes graphics quality flags from Game.settings (SSAO, glow, fog, shadows).
+func apply_graphics(s: Dictionary) -> void:
+	if _env != null:
+		_env.ssao_enabled = bool(s.get("ssao", true))
+		_env.glow_enabled = bool(s.get("glow", true))
+		_env.volumetric_fog_enabled = bool(s.get("volumetric_fog", true))
+	var sh := bool(s.get("shadows", true))
+	if _moon != null:
+		_moon.shadow_enabled = sh
+	for l in _shadow_lamps:
+		l.shadow_enabled = sh
 
 
 ## Flashes the gate frame + light for a moment before bots spawn there.

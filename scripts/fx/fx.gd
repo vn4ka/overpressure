@@ -38,7 +38,8 @@ static func _particle_mesh(tex: String, color: Color, additive: bool) -> QuadMes
 ## vel_min, vel_max, gravity (Vector3), scale_min, scale_max, tex, color, additive, damping.
 static func burst(tree: SceneTree, pos: Vector3, cfg: Dictionary = {}) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.amount = int(cfg.get("amount", 10))
+	var dens := clampf(float(Game.settings.get("particle_density", 1.0)), 0.25, 2.0)
+	p.amount = maxi(int(round(float(cfg.get("amount", 10)) * dens)), 1)
 	p.lifetime = float(cfg.get("lifetime", 0.5))
 	p.one_shot = true
 	p.explosiveness = float(cfg.get("explosiveness", 1.0))
@@ -297,3 +298,31 @@ static func spawn_flash(
 			"damping": 1.0,
 		}
 	)
+
+
+## Big plasma-arc flash in front of the player (Reaver slashes).
+static func slash(
+	tree: SceneTree, origin: Vector3, fwd: Vector3, radius: float, color: Color, life: float = 0.12
+) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(radius * 2.0, radius * 1.35)
+	mi.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load(FX_DIR + "flash.png")
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	mat.disable_fog = true
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root(tree).add_child(mi)
+	var up := Vector3.UP if absf(fwd.y) < 0.95 else Vector3.RIGHT
+	mi.look_at_from_position(origin + fwd * radius * 0.85, origin + fwd * radius * 1.7, up)
+	mi.rotate_object_local(Vector3.FORWARD, randf_range(-0.5, 0.5))
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "transparency", 1.0, life)
+	tw.tween_callback(mi.queue_free)

@@ -637,6 +637,73 @@ def weapon_switch():
     return fade(norm(x, -6.0), 0.003)
 
 
+def blade_swing():
+    dur = 0.26
+    t = tt(dur)
+    n = n_of(dur)
+    u = t / dur
+    a = bp(noise(dur, 210), 900, 1800) * np.exp(-((u - 0.45) / 0.22) ** 2)
+    b = bp(noise(dur, 211), 2200, 6500) * np.exp(-((u - 0.5) / 0.16) ** 2) * 0.8
+    ring = np.sin(ph(sweep(3200, 1900, dur, 0.8))) * np.exp(-((u - 0.5) / 0.18) ** 2) * 0.18
+    return fade(norm((a + b + ring) * (u ** 0.6) * np.clip(1 - u, 0, 1) ** 0.5, -3.0), 0.004)
+
+
+def blade_hit():
+    dur = 0.42
+    n = n_of(dur)
+    x = hp(noise(dur, 212), 1800) * dec(n, 0.02) * 0.9 + bp(noise(dur, 213), 500, 2600) * dec(n, 0.05) * 0.7
+    x += np.sin(ph(sweep(160, 60, dur))) * dec(n, 0.045) * 1.0
+    for f, a, tau in ((1420, 0.4, 0.09), (2230, 0.3, 0.07), (3310, 0.22, 0.05), (880, 0.3, 0.1)):
+        x += np.sin(2 * np.pi * f * tt(dur)) * dec(n, tau) * a
+    return fade(norm(sat(x, 1.9), -1.5), 0.002)
+
+
+def slam_start():
+    dur = 0.32
+    t = tt(dur)
+    n = n_of(dur)
+    f = sweep(1500, 180, dur, 0.7)
+    x = bp(noise(dur, 214), 400, 3000) * (t / dur) ** 0.5 * 0.8 + np.sin(ph(f)) * 0.25 * dec(n, 0.2)
+    return fade(norm(x * np.clip(1 - t / dur * 0.6, 0, 1), -4.0), 0.004)
+
+
+def slam_hit():
+    n = n_of(0.9)
+    x = explosion("small")[:n].copy()
+    m = n_of(0.3)
+    sub = np.sin(ph(sweep(120, 34, 0.3))) * dec(m, 0.09) * 1.2 + bp(noise(0.3, 215), 200, 1500) * dec(m, 0.05) * 0.8
+    x[:m] += sub
+    return norm(sat(x, 1.8), -0.8)
+
+
+def thumper_fire():
+    dur = 0.55
+    t = tt(dur)
+    n = n_of(dur)
+    x = np.sin(ph(sweep(130, 38, dur, 0.6))) * dec(n, 0.09) * 1.2 + lp(noise(dur, 216), 1800) * dec(n, 0.07) * 1.0 + bp(noise(dur, 217), 300, 900) * dec(n, 0.14) * 0.7
+    x += np.sin(2 * np.pi * 240 * t) * dec(n, 0.025) * 0.5
+    x = reverb(x, wet=0.18, dur=0.5, bright=2400, tau=0.18, seed=218)[: n + n_of(0.2)]
+    return norm(sat(x, 2.0), -1.0)
+
+
+def thumper_launch():
+    dur = 0.6
+    t = tt(dur)
+    n = n_of(dur)
+    x = np.sin(ph(sweep(90, 150, 0.3, 0.7))) * dec(n_of(0.3), 0.1) * 0.9
+    x = np.pad(x, (0, n - len(x)))
+    x += np.sin(ph(sweep(70, 30, dur))) * dec(n, 0.07) * 1.1
+    x += hp(noise(dur, 219), 1500) * np.exp(-((t - 0.08) / 0.05) ** 2) * 0.8
+    x += bp(noise(dur, 220), 400, 2200) * np.sin(np.clip(t / 0.45, 0, 1) * np.pi) * 0.5
+    return fade(norm(sat(x, 1.8), -2.0), 0.004)
+
+
+def ui_click():
+    n = n_of(0.05)
+    x = (np.sin(2 * np.pi * 1500 * tt(0.05)) + 0.5 * np.sin(2 * np.pi * 3000 * tt(0.05))) * dec(n, 0.012)
+    return fade(norm(x, -9.0), 0.001)
+
+
 def dry_fire():
     n = n_of(0.07)
     x = np.sin(2 * np.pi * 1900 * tt(0.07)) * dec(n, 0.008) * 0.6 + bp(noise(0.07, 201), 1200, 4000) * dec(n, 0.006) * 0.5
@@ -852,6 +919,8 @@ SINGLE = {
     "wave_horn": wave_horn, "wave_clear": wave_clear, "rank_up": rank_up, "ui_start": ui_start,
     "victory_sting": victory_sting, "defeat_sting": defeat_sting, "hitmarker": hitmarker, "kill_confirm": kill_confirm, "weak_hit": weak_hit,
     "weapon_switch": weapon_switch, "dry_fire": dry_fire,
+    "blade_swing": blade_swing, "blade_hit": blade_hit, "slam_start": slam_start, "slam_hit": slam_hit,
+    "thumper_fire": thumper_fire, "thumper_launch": thumper_launch, "ui_click": ui_click,
 }
 LOOPS = {"combat_loop": combat_loop, "amb_loop": amb_loop}
 

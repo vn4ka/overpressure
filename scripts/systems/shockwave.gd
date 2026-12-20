@@ -20,6 +20,7 @@ var sound_db := 2.0
 var reflect_factor := 0.35
 var reflect_range := 1.25
 var fx_scale := 1.0
+var self_impulse_mult := 1.0
 var player_credit := false
 var source: Node = null
 
@@ -199,6 +200,22 @@ func _build_visuals() -> void:
 		false
 	)
 
+	# --- GPU physics debris (GPUParticles3D + height-field floor collision, Blackwell compute) ---
+	var dens := clampf(float(Game.settings.get("particle_density", 1.0)), 0.25, 2.0)
+	GpuFx.debris(
+		get_tree(),
+		_origin + Vector3(0.0, 0.25, 0.0),
+		Vector3.UP,
+		1.0,
+		Color(0.72, 0.68, 0.62),
+		int(round((14.0 + radius * 2.5) * fx_scale)),
+		9.5 * fx_scale,
+		0.055,
+		1.9
+	)
+	if dens > 0.8:
+		GpuFx.embers(get_tree(), _origin, radius, fx_scale)
+
 	# --- scorch decal ---
 	if has_ground:
 		var decal := Decal.new()
@@ -331,6 +348,7 @@ func _process_targets() -> void:
 			target_team = int(t.call("blast_team"))
 		if team >= 0 and target_team == team:
 			dmg *= self_damage_mult
+			impulse *= self_impulse_mult
 		impulse *= los
 		if impulse.length_squared() < 0.0001 and dmg < 0.5:
 			continue

@@ -122,8 +122,58 @@ def build_tremor(m):
     return root
 
 
+def build_reaver(m):
+    root = C.empty("Reaver")
+    edge = C.mat("BladePlasma", (1.0, 0.45, 0.1), 0.0, 0.4, emission=(1.0, 0.42, 0.08), emission_strength=8.0)
+    edge_dim = C.mat("BladePlasmaDim", (0.55, 0.22, 0.05), 0.2, 0.45, emission=(1.0, 0.4, 0.08), emission_strength=2.2)
+    blade_steel = C.mat("BladeSteel", (0.30, 0.31, 0.34), 0.95, 0.24)
+    C.box("Grip", (0.046, 0.058, 0.12), loc=(0, -0.07, -0.055), rot=(C.rad(14), 0, 0), material=m["poly"], parent=root, bevel=0.010, segments=2)
+    C.box("Pommel", (0.055, 0.04, 0.07), loc=(0, -0.135, -0.085), rot=(C.rad(14), 0, 0), material=m["gun"], parent=root, bevel=0.012, segments=1)
+    C.box("Hilt", (0.055, 0.26, 0.07), loc=(0, 0.09, 0.0), material=m["gun"], parent=root, bevel=0.012, segments=2)
+    C.box("Guard", (0.17, 0.04, 0.11), loc=(0, 0.235, 0.015), material=m["steel"], parent=root, bevel=0.012, segments=1)
+    C.box("GuardGlow", (0.175, 0.02, 0.03), loc=(0, 0.235, 0.062), material=edge_dim, parent=root)
+    # main cleaver blade (flat faces sideways)
+    C.box("Blade", (0.022, 0.62, 0.17), loc=(0, 0.56, 0.075), material=blade_steel, parent=root, bevel=0.012, segments=2)
+    C.box("BladeTip", (0.022, 0.20, 0.15), loc=(0, 0.955, 0.10), rot=(C.rad(-22), 0, 0), material=blade_steel, parent=root, bevel=0.012, segments=2)
+    C.box("Spine", (0.034, 0.56, 0.03), loc=(0, 0.55, 0.165), material=m["gun"], parent=root, bevel=0.008, segments=1)
+    for i in range(5):
+        C.box(f"Tooth{i}", (0.03, 0.045, 0.05), loc=(0, 0.34 + i * 0.11, 0.195), rot=(C.rad(-18), 0, 0), material=m["steel"], parent=root, bevel=0.006, segments=1)
+    C.box("PlasmaEdge", (0.03, 0.62, 0.024), loc=(0, 0.565, -0.012), material=edge, parent=root)
+    C.box("PlasmaTip", (0.03, 0.19, 0.024), loc=(0, 0.955, 0.028), rot=(C.rad(-22), 0, 0), material=edge, parent=root)
+    C.box("Fuller", (0.028, 0.40, 0.02), loc=(0, 0.52, 0.085), material=edge_dim, parent=root)
+    C.box("BladeHazard", (0.028, 0.075, 0.155), loc=(0, 0.30, 0.075), material=m["yellow"], parent=root)
+    C.box("AccentGrip", (0.05, 0.07, 0.02), loc=(0, 0.02, 0.045), material=m["accent"], parent=root, bevel=0.005, segments=1)
+    C.empty("Muzzle", loc=(0, 1.06, 0.07), parent=root)
+    return root
+
+
+def build_thumper(m):
+    root = C.empty("Thumper")
+    tank = C.mat("ThumperTank", (0.72, 0.36, 0.06), 0.35, 0.45)
+    gauge = C.mat("ThumperGauge", (0.3, 0.85, 1.0), 0.0, 0.4, emission=(0.3, 0.85, 1.0), emission_strength=4.0)
+    C.cyl("Barrel", 0.075, 0.42, loc=(0, 0.30, 0.025), rot=(C.rad(90), 0, 0), material=m["olive"], parent=root, verts=18)
+    C.cyl("Bell", 0.155, 0.20, loc=(0, 0.60, 0.025), rot=(C.rad(90), 0, 0), material=m["gun"], parent=root, verts=18, radius2=0.08)
+    C.torus("BellRim", 0.152, 0.024, loc=(0, 0.695, 0.025), rot=(C.rad(90), 0, 0), material=m["steel"], parent=root)
+    C.torus("BellBand", 0.10, 0.018, loc=(0, 0.535, 0.025), rot=(C.rad(90), 0, 0), material=m["yellow"], parent=root, seg=18, ring=6)
+    C.box("Housing", (0.135, 0.24, 0.15), loc=(0, 0.14, 0.03), material=m["gun"], parent=root, bevel=0.022, segments=2)
+    C.cyl("Tank", 0.056, 0.28, loc=(0, 0.17, -0.075), rot=(C.rad(90), 0, 0), material=tank, parent=root, verts=14)
+    for i, y in enumerate((0.06, 0.28)):
+        C.torus(f"TankBand{i}", 0.060, 0.010, loc=(0, y, -0.075), rot=(C.rad(90), 0, 0), material=m["steel"], parent=root, seg=14, ring=6)
+    C.cyl("Hose", 0.022, 0.20, loc=(0, 0.46, -0.045), rot=(C.rad(78), 0, 0), material=m["poly"], parent=root, verts=8)
+    C.box("Grip", (0.046, 0.058, 0.115), loc=(0, -0.02, -0.06), rot=(C.rad(14), 0, 0), material=m["poly"], parent=root, bevel=0.010, segments=2)
+    C.box("Foregrip", (0.042, 0.055, 0.10), loc=(0, 0.33, -0.085), rot=(C.rad(-6), 0, 0), material=m["poly"], parent=root, bevel=0.010, segments=2)
+    C.box("ShoulderPad", (0.075, 0.035, 0.17), loc=(0, -0.14, 0.02), material=m["poly"], parent=root, bevel=0.012, segments=2)
+    C.box("TopRail", (0.03, 0.24, 0.02), loc=(0, 0.24, 0.115), material=m["gun"], parent=root, bevel=0.004, segments=1)
+    C.cyl("Gauge", 0.035, 0.028, loc=(-0.085, 0.15, 0.075), rot=(0, C.rad(90), 0), material=m["gun"], parent=root, verts=14)
+    C.cyl("GaugeFace", 0.026, 0.006, loc=(-0.10, 0.15, 0.075), rot=(0, C.rad(90), 0), material=gauge, parent=root, verts=14)
+    C.box("Accent", (0.14, 0.03, 0.03), loc=(0, 0.24, 0.11), material=m["accent"], parent=root, bevel=0.005, segments=1)
+    C.box("HazardBand", (0.16, 0.04, 0.165), loc=(0, 0.10, 0.03), material=m["yellow"], parent=root, bevel=0.008, segments=1)
+    C.empty("Muzzle", loc=(0, 0.75, 0.025), parent=root)
+    return root
+
+
 def build_all():
-    for name, fn in (("breacher", build_breacher), ("lance", build_lance), ("tremor", build_tremor)):
+    for name, fn in (("breacher", build_breacher), ("lance", build_lance), ("tremor", build_tremor), ("reaver", build_reaver), ("thumper", build_thumper)):
         C.reset_scene()
         m = mats()
         fn(m)

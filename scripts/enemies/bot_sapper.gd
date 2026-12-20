@@ -179,8 +179,6 @@ func _detonate_self() -> void:
 
 ## Shooting a sapper before it detonates still sets it off (chain reactions!).
 func _blow_up(info: Dictionary) -> void:
-	if not alive:
-		return
 	alive = false
 	attack_active = false
 	if squad != null:
