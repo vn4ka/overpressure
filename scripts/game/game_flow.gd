@@ -575,6 +575,15 @@ func _voice(name: String, vol: float = 0.0) -> void:
 
 # ------------------------------------------------------------------ input & loop
 func _unhandled_input(event: InputEvent) -> void:
+	# Click on empty title space deploys (clicks on title buttons are consumed by the GUI).
+	if state == St.TITLE and hud != null and not hud.is_settings_open():
+		if (
+			event is InputEventMouseButton
+			and (event as InputEventMouseButton).pressed
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+		):
+			start_game()
+			return
 	if (
 		paused
 		and event is InputEventKey
@@ -612,7 +621,9 @@ func _process(delta: float) -> void:
 			if Input.is_action_just_pressed("pause"):
 				hud.close_settings()
 			return
-		if Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("ui_accept"):
+		# NOTE: do NOT poll the "fire" action here — LMB also triggers it while clicking the
+		# title buttons (SETTINGS / QUIT) and would start the game on mouse-press.
+		if Input.is_action_just_pressed("ui_accept"):
 			start_game()
 		return
 	if state == St.PLAYING:
@@ -793,6 +804,18 @@ func debug_place_player_3d(x: float, y: float, z: float, yaw_deg: float = 0.0) -
 
 func debug_open_settings(tab: String = "graphics") -> void:
 	hud.open_settings(tab)
+
+
+func debug_settings_open() -> bool:
+	return hud.is_settings_open()
+
+
+## Simulates a left click on empty title space (event that reaches _unhandled_input).
+func debug_simulate_title_click() -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	_unhandled_input(ev)
 
 
 func debug_close_settings() -> void:

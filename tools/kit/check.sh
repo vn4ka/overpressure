@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Project health check: unit tests, GLB validation, scripted playtests, optional exports.
 #
-#   tools/kit/check.sh              # unit tests + GLB validation + core playtests (combat, arsenal, waves, features)
+#   tools/kit/check.sh              # unit tests + GLB validation + core playtests (combat, arsenal, waves, features, title_ui)
 #   tools/kit/check.sh --full       # + AI pressure test + showcase screenshots (slower)
 #   tools/kit/check.sh --fast       # unit tests + GLB validation only
 #   tools/kit/check.sh --exports    # also export Linux / Windows / Web builds
@@ -50,7 +50,7 @@ else
 fi
 
 if [ "$FAST" -eq 0 ]; then
-	SCENARIOS=(combat arsenal waves features)
+	SCENARIOS=(combat arsenal waves features title_ui)
 	if [ "$FULL" -eq 1 ]; then
 		SCENARIOS+=(ai showcase)
 	fi

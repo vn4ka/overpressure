@@ -74,6 +74,7 @@ var _capture_action := ""
 var _capture_slot := -1
 var _capture_button: Button = null
 var _gpu_info_label: Label
+var _dbg_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -425,6 +426,9 @@ func _build_overlays() -> void:
 	var b_quit := _button("QUIT", 40, 220.0)
 	b_quit.pressed.connect(func() -> void: menu_action.emit("quit"))
 	row.add_child(b_quit)
+	_dbg_buttons["deploy"] = b_deploy
+	_dbg_buttons["settings"] = b_settings
+	_dbg_buttons["quit"] = b_quit
 	var controls_text := (
 		"WASD move · MOUSE aim · LMB fire · RMB alt-fire (core eject / scope / detonate / blade-guard / self-launch)\n"
 		+ "SPACE jump — HOLD for bunny-hop · SHIFT dash (i-frames) · CTRL slide on ground / GROUND SLAM in the air\n"
@@ -556,6 +560,29 @@ func _build_settings() -> void:
 	_gpu_info_label = _label("", _f_mono, 16, COL_DIM)
 	_place(_gpu_info_label, 0, 120.0, 1032.0, 1720.0, 24.0)
 	_settings_root.add_child(_gpu_info_label)
+
+
+## Test helper: real LMB press+release on a title button through Input.parse_input_event
+## (goes through Godot's Input action system AND the GUI, like a physical click).
+func debug_cursor_click(which: String) -> void:
+	if not _dbg_buttons.has(which):
+		return
+	var b: Button = _dbg_buttons[which]
+	var c := b.get_global_rect().get_center()
+	# Canvas coordinates -> window pixels (stretch mode canvas_items scales the 1920-wide canvas).
+	var canon := get_viewport().get_visible_rect().size
+	var win := Vector2(get_window().size)
+	var scale := Vector2(win.x / maxf(canon.x, 1.0), win.y / maxf(canon.y, 1.0))
+	var wp := (c * scale).round()
+	Input.warp_mouse(wp)
+	for pressed: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = wp
+		ev.global_position = wp
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
 
 
 func is_settings_open() -> bool:

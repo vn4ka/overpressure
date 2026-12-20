@@ -40,7 +40,7 @@ relevant `docs/` files before changing things.
 Playtest scenarios: `combat` (shotgun kill), `arsenal` (rocket-jump wave rider, parry, railgun vs
 Bulwark shield, barrel chain, rocket airburst, dash+slide), `waves` (wave spawn, clears, final wave,
 victory), `features` (bhop on held jump, ground slam kill, REAVER combo kill, THUMPER self-launch
-with zero self-damage + wave jump, settings screens), `ai` (troopers & stinger actually hurt the
+with zero self-damage + wave jump, settings screens), `title_ui` (real GUI clicks on title buttons: SETTINGS opens the menu without starting the game, DEPLOY/empty-click start it, pause menu + settings), `ai` (troopers & stinger actually hurt the
 player), `showcase` (title + gallery + fight screenshots). `--no-mouselook` is passed automatically by `playtest.py` (Dev flag) so mouse jitter
 never disturbs scripted aim. Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
 
