@@ -1,0 +1,17 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+export_credentials.cfg
+
+# Builds and local playtest artifacts (not tracked)
+build/
+dev/playtests/
+dev/screenshots/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/

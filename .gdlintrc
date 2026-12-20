@@ -1,0 +1,4 @@
+# gdtoolkit configuration (gdlint / gdformat)
+max-line-length: 160
+# The playtest step interpreter and comparison helpers are intentionally branchy.
+max-returns: 40
