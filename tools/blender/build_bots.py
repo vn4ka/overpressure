@@ -803,13 +803,98 @@ def build_warden(m):
     return root
 
 
+def merge_rig_parts():
+    """Joins the many decorative mesh children of every animated pivot empty into one
+    multi-material mesh per pivot. Pivot empties (BotBase.PART_NAMES) are untouched, so
+    animation/hide logic is identical while draw calls per bot drop ~2x (v3.0 open-world
+    atoll fights need <900 draws with 5+ bots on screen)."""
+    import bpy
+    if bpy.context.object is not None and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    groups = {}
+    for o in list(bpy.context.scene.objects):
+        if o.type != "MESH":
+            continue
+        p = o.parent
+        while p is not None and p.type == "MESH":
+            p = p.parent
+        groups.setdefault(p, []).append(o)
+    for p, objs in groups.items():
+        if not objs:
+            continue
+        # normalise UV layers (name + single layer) so joined meshes export clean glTF primitives
+        for o in objs:
+            if o.data is None:
+                continue
+            while len(o.data.uv_layers) > 1:
+                o.data.uv_layers.remove(o.data.uv_layers[-1])
+            if len(o.data.uv_layers) == 1:
+                o.data.uv_layers[0].name = "UVMap"
+        if len(objs) > 1:
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in objs:
+                o.select_set(True)
+            active = objs[0]
+            bpy.context.view_layer.objects.active = active
+            bpy.ops.object.join()
+            # drop unused material slots (duplicate datablocks from joined meshes)
+            bpy.ops.object.material_slot_remove_unused()
+        else:
+            active = objs[0]
+        if p is not None:
+            active.name = p.name + "_Mesh"
+            active.data.name = p.name + "_Mesh"
+
+
+def fix_glb_texcoord(path):
+    """Post-export GLB JSON fix: Blender's glTF exporter occasionally emits `texCoord: -1`
+    on material texture refs of merged multi-material meshes (KHR validator error)."""
+    import json as _json
+    import struct as _struct
+
+    data = open(path, "rb").read()
+    _magic, _ver, total = _struct.unpack("<III", data[:12])
+    off = 12
+    chunks = []
+    while off < total:
+        clen, ctype = _struct.unpack("<II", data[off : off + 8])
+        chunks.append((ctype, data[off + 8 : off + 8 + clen]))
+        off += 8 + clen
+    js = _json.loads(chunks[0][1].decode("utf-8"))
+    fixed = 0
+    for mat in js.get("materials", []):
+        for key in ("normalTexture", "occlusionTexture", "emissiveTexture"):
+            if key in mat and mat[key].get("texCoord") == -1:
+                mat[key]["texCoord"] = 0
+                fixed += 1
+        pbr = mat.get("pbrMetallicRoughness", {})
+        for key in ("baseColorTexture", "metallicRoughnessTexture"):
+            if key in pbr and pbr[key].get("texCoord") == -1:
+                pbr[key]["texCoord"] = 0
+                fixed += 1
+    if fixed == 0:
+        return
+    new_json = _json.dumps(js, separators=(",", ":")).encode("utf-8")
+    new_json += b" " * ((4 - len(new_json) % 4) % 4)
+    bin_chunk = chunks[1][1] if len(chunks) > 1 else b""
+    total_len = 12 + 8 + len(new_json) + (8 + len(bin_chunk) if bin_chunk else 0)
+    out = b"glTF" + _struct.pack("<II", 2, total_len)
+    out += _struct.pack("<II", len(new_json), 0x4E4F534A) + new_json
+    if bin_chunk:
+        out += _struct.pack("<II", len(bin_chunk), 0x004E4942) + bin_chunk
+    open(path, "wb").write(out)
+
+
 def build_all():
     for name, fn in (("trooper", build_trooper), ("stinger", build_stinger), ("sapper", build_sapper), ("bulwark", build_bulwark), ("warden", build_warden)):
         C.reset_scene()
         m = mats()
         fn(m)
+        merge_rig_parts()
         C.save_blend(os.path.join(BLEND, f"{name}.blend"))
-        C.export_glb(os.path.join(OUT, f"{name}.glb"))
+        glb_path = os.path.join(OUT, f"{name}.glb")
+        C.export_glb(glb_path)
+        fix_glb_texcoord(glb_path)
 
 
 if __name__ == "__main__":
