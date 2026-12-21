@@ -100,7 +100,7 @@ no key), OpenGameArt (check each license), Quaternius.
 - OVERPRESSURE high-res modeling: `tools/blender/hires.py` (superellipse lofts, parallel-transport tubes, spherical shells, bevelled plates, subsurf, auto UVs) and `tools/blender/preview.py` (Cycles CPU studio previews into `dev/previews/`).
 - OVERPRESSURE generators: `tools/textures/gen_textures.py`, `tools/audio/synth_audio.py`
   (`--only name1,name2`), `tools/audio/make_voices.sh`, `tools/blender/{layout.py,build_arena.py,
-  build_weapons.py,build_bots.py,build_props.py}` (run with `blender --background --python …`).
+  build_weapons.py,build_bots.py,build_ship.py,build_props.py,build_world_kit.py}` (run with `blender --background --python …`).
 
 ## 8. Agent-side capabilities (OpenCode)
 
@@ -131,3 +131,11 @@ no key), OpenGameArt (check each license), Quaternius.
 - `tools/blender/layout.py`: `_zone_cover(cx, cz, theme, kind, zi, rng, out)` (stack/street/arena/vertical), `_zone_gates(..., kind)`, 3 relays per world, setpiece transforms in `zones[]`; prints per-world validation (must be 0 problems) then emits `scripts/data/layout_data.gd`. Rebuild worlds with `blender --background --python tools/blender/build_arena.py`.
 - Playtests: `tests/playtest_{features,title_ui,systems}.json` extended for settings isolation, HOW TO PLAY, Training/Endless, weather/hazard/grip debug calls, relay destruction and the 48 dmg parry slash; `waves` covers the boss wave & ending.
 - `dev/previews/` keeps renders of shipped models only (removed Breacher/Lance/Tremor previews); `.blend1` backup files and `__pycache__` are git-ignored.
+
+## v3.0 tooling notes
+
+- Procedural worlds: `tools/blender/build_world_kit.py` → `assets/models/worlds/kit_{arc9,kepler,vesta}.glb` (~29–30 single-mesh modules each, 6–8k tris per kit); `scripts/world/world_gen.gd` generates layouts per seed/chapter; `Arena` instances them via one MultiMesh per module. Rebuild kits with `blender --background --python tools/blender/build_world_kit.py`, then `godot --headless --path . --import`.
+- Bots: `tools/blender/build_bots.py` now calls `merge_rig_parts()` (join decorative meshes per pivot empty, normalise UV layers, drop unused material slots) and `fix_glb_texcoord()` (patches a Blender exporter `texCoord: -1` variant on sapper.glb in the GLB JSON). All 5 bot GLBs validate with 0 errors.
+- Audio: `synth_audio.py` grew to 87 SFX (`explosion_large`, `pressure_ready`, `pressure_vent`, `wave_parry`, `disarm`, `tether`, `relay_overload`, `tide`, `squall_thunder`, `whiteout`, `bulwark_shield_break`, `spawn_warn`); `test_audio.gd` recursively checks script-referenced SFX.
+- Playtests: 12 scenarios — base gate `combat arsenal waves features title_ui campaign systems hud mechanics worldgen`, `--full` adds `ai showcase`. `worldgen` uses `start_game(chapter, false, seed)` for deterministic worlds, `debug_nature_force`, `debug_water_y`, `debug_fog_density`, `debug_place_player_near_core/relay`, `debug_collect_core`, `debug_endless_switch`, `debug_*_has_seed`, `debug_weather_matches_world`.
+- Draw-call probes: `GameFlow.debug_draw_calls()` (RenderingServer total draws) and `debug_draw_stats()` (kit MultiMeshes/surfaces + dynamic node counts).

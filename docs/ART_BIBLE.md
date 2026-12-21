@@ -25,7 +25,8 @@ with rust streaks and hazard stripes, cold blue moonlight + warm sodium lamps + 
 ## 3. Scale & camera
 
 - 1 unit = 1 m. Player eye 1.62 m; Trooper 1.85 m; Stinger ≈ 1.0 m tall / 1.8 m long; Sapper 0.93 m
-  hovering sphere; Bulwark 2.6 m + 1.8 m tower shield. Playable area 48×48 m inside 9.2 m walls.
+  hovering sphere; Bulwark 2.6 m + 1.8 m tower shield. Playable district 120 × 120 m inside 8.2 m walls
+  (v3.0 procedural: 2 × 28 m zones, 8 gates each, 3 relays, 2 data cores).
 - First-person camera FOV 92° (58° scoped), near 0.03, far 260.
 
 ## 4. Technical budgets (actuals)
@@ -75,3 +76,29 @@ Original Blender scripts, procedural textures/audio, Piper TTS, OFL fonts. See `
   spinning ring emblem; small cyan/amber/red patrol drones orbit the roads.
 - **UI**: dark translucent plates behind all readable text; cyan tip strip; red boss bar with phase /
   shield text; accent-coloured relay counter; transit lower-third panel with chapter/planet info.
+
+## 9. v3.0 additions — "ПОТОК" kinetic HUD & modular worlds
+
+- **Kinetic HUD**: right-column event feed cards (orange bar + Bebas headline + mono sub-line,
+  slide-in with back-ease overshoot, ×N merge, row re-flow), giant rank letter + 12-segment tier
+  bar with threshold ticks and rank-up/streak burst, ghost HP bar with segment separators and
+  low-HP edge vignette, boss bar with phase ticks + 5-segment shield burst, relay icons that fly
+  apart on destruction, top-centre nav ticks, sliding weapon panel with popping ammo counter and
+  running Overcharge stripe, nature indicator (orange while active), cyan RUN SEED lines on
+  title/pause/results. `hud_motion` full/subtle/off and `hud_scale` 0.8–1.3.
+- **Planet kits**: ARC-9 = full port floor + concrete/asphalt, 4 lit-window facade palettes, edge
+  canals (deep teal water), hazard-striped bridge slabs, orange orbital-elevator spire; KEPLER =
+  circular atoll islands with dark cliff sides, teal-blue sea, glassy slabs/bridges and ramps,
+  cyan/teal crystal clusters + two huge sky rings; VESTA = thick blue-ice plates over a dark
+  abyss with orange/violet glowing rifts, metal auto-bridge decks, a dark roofed hall, orange
+  reactor towers. Skyline towers ring every generated district from outside the walls.
+- **Nature**: Kepler tide (teal water plane rising around atolls, surge shell), ARC-9 squall
+  (amber-teal lightning telegraph ring + white-blue strike flash), VESTA whiteout (fog ×2.5,
+  pale blue horizon).
+- **Data cores**: bright cyan sphere in two tilted white-cyan rings on the world's POI (overpass
+  deck / atoll island / rift edge) with a soft cyan light.
+- **Relays** (orange orb + ring pylon), **Overload pickup/zone** (ring marker + pulsing zone),
+  **disarm debris** (gold scrap chunk + sparks), **tether line** (cyan additive line).
+- **Bots**: meshes are merged per animated pivot (same silhouettes/materials; 2–3.5× fewer
+  draw calls) — gold elite trim still applied per surface.
+

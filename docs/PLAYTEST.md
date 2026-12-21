@@ -6,7 +6,7 @@ Scripted runs live in `dev/playtests/<name>/` (ignored by git): `report.json`, `
 ## Commands
 
 ```bash
-tools/kit/check.sh --full          # unit tests + GLB validation + all 9 playtests
+tools/kit/check.sh --full          # unit tests + GLB validation + all 12 playtests
 python3 tools/playtest/playtest.py --scenario tests/playtest_arsenal.json --out dev/playtests/arsenal
 godot --path .                     # human play: F3 overlay, F12 screenshot
 wf-recorder -g "$(slurp)" -f dev/screenshots/session.webm   # record a human session (Hyprland)
@@ -106,3 +106,22 @@ The 150 ms max frame in every editor playtest is first-frame startup (asset uplo
 shadow-casting was removed (3 pylons alone were ~520 shadow-pass draw calls) and weather runs on
 GPUParticles3D. Gameplay scenes sit at ~600–800 draw calls; the short title/boot samples and the
 6-bot gallery are higher because they draw the full city + many shadowed bot parts.
+
+## v3.0 verification log — "ПОТОК / FLOW" (2026-12-21)
+
+| Date | Scenario / artifact | Result | Notes |
+| --- | --- | --- | --- |
+| 2026-12-21 | unit tests (67) | PASS | 52 v2.2 + `test_hud_feed` 4 + `test_mechanics` 5 + `test_worldgen` 5; `test_runner` now awaits coroutine tests; `test_audio` audits all script-referenced SFX (87 wavs) |
+| 2026-12-21 | worldgen sweep probe | PASS | 100 seeds/planet unique signatures = 100/100/100; 200 seeds/planet `validate()==[]` (0 failures); generate 2–10 ms per planet (budget 800 ms) |
+| 2026-12-21 | `hud` | PASS | 52 steps, 6 shots: feed cascade + ×N merge, subtitle/plate separation, rank-up/S/SSS panel + streaks, motion off, scale 1.2, weapon swap pop, boss bar ghost/phase/shield, nav ticks |
+| 2026-12-21 | `mechanics` | PASS | 72 steps, 9 shots: pressure 60→100→vent blast, wave parry (hp stays 100, +250, pressure +25), wave dash refund + speed 34 + 0.9 s cd, tether pull 14→10.1 m, disarm Trooper/Bulwark (speed ×0.75), Relay Overload pickup ring + zone slow, Mag-Line |
+| 2026-12-21 | `worldgen` | PASS | 157 steps, 22 shots: ARC-9 seeds 424242/777123 (squall telegraph+strike, overpass data core collect 180, pause/results seeds), KEPLER seeds 313131/828282 (low tide −4.4 → surge → high −0.35), VESTA seeds 515151/626262 (roofed hall grip 1.0 vs ice 0.42, whiteout fog ×2.5, boss arena wave 3), Endless 5-wave sector shift transit → wave 6 on new planet/seed with score kept, title seed; draw calls 494/673/582/500/378/379, gen 32–145 ms |
+| 2026-12-21 | legacy suite (`combat arsenal waves systems ai features title_ui campaign showcase`) | PASS | all 9 scenarios green on generated worlds after walk-whitelist fix (`point_in_walk` full-floor), merged bot rigs and single-bucket kit MultiMesh; `systems` prop test now uses `debug_place_player_near_prop` / `debug_blast_at_prop`; `title_ui` Endless weather check uses `debug_weather_matches_world` (random planet) |
+| 2026-12-21 | v3.0 metrics snapshot (1280×720, RTX 5060 Ti) | PASS | `worldgen` avg 188 FPS, p95 5.0 ms, draw calls avg 368 / max 849 (≤900); in-combat samples ≤673; other scenarios 150–330 FPS |
+| 2026-12-21 | `tools/kit/check.sh --full --exports` | PASS | 67 unit tests, 17 GLBs (validator 0 errors), 12 playtests (combat 16 / arsenal 90 / waves 64 / features 110 / title_ui 83 / campaign 104 / systems 108 / hud 52 / mechanics 72 / worldgen 157 / ai 15 / showcase 28 steps, 0 failed), exports: Linux 201 MB, Windows 228 MB, Web 110 MB; gdformat + gdlint clean |
+| 2026-12-21 | exported Linux build (`build/linux/game.x86_64`) — `worldgen` ×2 | PASS | 157 steps, 22 shots, 8/8 checks, 0 failed, 0 script errors; avg 187.0 / 187.9 FPS, p95 5.0 ms, draw calls avg 368–373 / max 849 (≤900), generation events 32–145 ms |
+| 2026-12-21 | exported Linux build — `mechanics` ×2 | PASS | 72 steps, 9 shots, 4/4 checks, 0 failed, 0 script errors; avg 153.9 / 151.5 FPS, p95 5.56 ms (short 5 s sample; 150 ms boot spike included); after adding Mag-Line snag auto-detach (0.3 s no-progress release) so debris on the pull line cannot pin the player |
+
+### Deferred / notes
+- Stinger disarm consciously deferred (cut-order priority after mandatory scope); Stinger keeps parry-stagger.
+- `title_ui` once showed a transient auto-deploy flake (state 1 right after boot); rerun passed and probe reproduced clean title behavior three times — likely a synthetic focus/input hiccup in the harness, not a regression.

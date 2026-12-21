@@ -1,12 +1,13 @@
 # AGENTS.md — working agreement for AI agents in this repository
 
-**OVERPRESSURE** is a Godot 4.8 (Forward+, GDScript-only) open-world arena FPS: shockwave physics,
-4 weapons (VULCAN / HAVOC / REAVER / THUMPER), parry, wave jumps, dashes, a 6-chapter / 3-planet
-campaign (open districts, 4 zone archetypes, relays, weather, hazards, elites, OVERPRESSURE CORE
-boss), Training Range, Endless mode, NG+, 3 difficulties, keyboard+mouse+gamepad, saved bests.
-Pipeline: Blender scripts → glTF → Godot; procedural textures & audio; scripted playtests for
-visual verification. Read `README.md` (mechanics), `docs/ARCHITECTURE.md` (internals) and the
-relevant `docs/` files before changing things.
+**OVERPRESSURE** is a Godot 4.8 (Forward+, GDScript-only) open-world arena FPS (v3.0 "ПОТОК"):
+shockwave physics, 4 weapons (VULCAN / HAVOC / REAVER / THUMPER), parry + Wave Parry, wave jumps,
+dashes + Wave Dash, Pressure/Vent, Mag-Line tether, Disarm part HP, Relay Overload, data cores, a
+6-chapter / 3-planet campaign with **seeded procedural open worlds** (per-planet kit MultiMesh,
+nature events tide/squall/whiteout), kinetic HUD, Training Range, Endless with sector shifts,
+NG+, 3 difficulties, keyboard+mouse+gamepad, saved bests. Pipeline: Blender scripts → glTF →
+Godot; procedural textures & audio; scripted playtests for visual verification. Read `README.md`
+(mechanics), `docs/ARCHITECTURE.md` (internals) and the relevant `docs/` files before changing things.
 
 ## Golden rules
 
@@ -30,8 +31,10 @@ relevant `docs/` files before changing things.
 | One playtest | `python3 tools/playtest/playtest.py --scenario tests/playtest_arsenal.json --out dev/playtests/arsenal` |
 | Re-import assets | `godot --headless --path . --import` |
 | Export | `tools/export/export_all.sh [Linux] ["Windows Desktop"] [Web]` → `build/` |
-| Worlds (3 planets: layout + glb + gd) | edit `tools/blender/layout.py` → `python3 tools/blender/layout.py` (validate) → `blender --background --python tools/blender/build_arena.py` (writes `assets/models/worlds/world_*.glb` + `scripts/data/layout_data.gd`) |
-| Weapons / bots / ship / barrel | `blender --background --python tools/blender/build_weapons.py` (same for `build_bots.py`, `build_ship.py`, `build_props.py`) |
+| Worlds (procedural grammar) | edit `scripts/world/world_gen.gd` (`WorldGen.generate` / `validate`); runtime worlds are generated per seed — no GLB rebuild needed |
+| World kits (3 planets) | `blender --background --python tools/blender/build_world_kit.py` → `assets/models/worlds/kit_{arc9,kepler,vesta}.glb` (29–30 modules each) then `godot --headless --path . --import` |
+| Static/title fallback worlds | edit `tools/blender/layout.py` → `python3 tools/blender/layout.py` → `blender --background --python tools/blender/build_arena.py` (writes `world_*.glb` + `scripts/data/layout_data.gd`) |
+| Weapons / bots / ship / barrel | `blender --background --python tools/blender/build_weapons.py` (same for `build_bots.py` [merges rig parts + fixes GLB texCoord], `build_ship.py`, `build_props.py`) |
 | Preview render (Cycles CPU) | `blender --background --python tools/blender/preview.py -- assets/models/bots/trooper.glb dev/previews/trooper front,back` |
 | Rebuild SFX | `~/.local/share/game-dev/venv/bin/python tools/audio/synth_audio.py [--only vulcan_fire_1,...]` |
 | Textures | `~/.local/share/game-dev/venv/bin/python tools/textures/gen_textures.py` |
@@ -52,7 +55,11 @@ cutscene → plan skip → Kepler chapter 3 → clears → results with saved be
 transit → title CONTINUE → Kepler→Vesta transit → ending), `systems` (parry+blade strike on/off via setting:
 48 dmg leaves Trooper at 22 HP then kill; relay pylon destruction EMP/heal/counter; rigid-body prop + debris;
 WARDEN hover & kill; world-bounds regression), `ai` (troopers & stinger actually hurt the player),
-`showcase` (title + gallery of all bot types + fight screenshots).
+`showcase` (title + gallery of all bot types + fight screenshots), `hud` (kinetic HUD feed/merge,
+rank panel/up-down, HP/boss/nav/weapon panels, HUD motion off/scale 120), `mechanics` (pressure
+vent, wave parry, wave dash, Disarm Trooper/Bulwark, Relay Overload pickup+zone, Mag-Line),
+`worldgen` (3 planets × 2 seeds, seed UI title/pause/results, squall/tide/whiteout, data core,
+boss wave in generated core arena, Endless 5-wave sector-shift transit; draw-call + gen-time checks).
 `playtest.py` passes `--no-mouselook --skip-transit --fresh-save` automatically (Dev flags): input
 injection is deterministic, `start_game()` jumps straight into the chapter and the save slot is
 cleared; the `campaign` scenario drives the transit explicitly via `debug_begin_transit`.
@@ -73,6 +80,90 @@ Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
   `blast_enabled()`, `apply_blast(dict)`. Blasts are expanding fronts (`Shockwave`), never instant.
 - Freed-instance safety: never test `obj is X` on a possibly-freed object; capture RIDs / booleans
   at creation (e.g. Shockwave stores `_source_rid`, `_source_is_player`).
+
+## v3.0 subsystem notes (ПОТОК)
+
+- **HUD**: `scripts/ui/hud_feed.gd` (`HudFeed`: pool 8 / max 6 visible / 1.2 s merge / motion
+  full-subtle-off) + `hud.gd` kinetic panels. All style events go `GameFlow.add_style()` →
+  `hud.push_feed(text, sub, color, points, key)`; rank-up key `rank_up_<idx>`. Settings
+  `hud_motion`, `hud_scale` (0.8–1.3) applied by `Hud._apply_hud_scale()` via
+  `Game.settings_changed`. `hud.update_nav(targets, yaw, px, pz, boss)` sits top-centre (y 28,
+  y 208 under boss); feed column top-right (16,180,380,520, pivot (380,0)); subtitle plate 1080,
+  tips 840. Seed shown on title hint / pause / results via `hud.set_seed(seed)`.
+- **Player v3.0**: `pressure` 0–100 (`add_pressure`, decay 4/s after 5 s, `vent_pressure()` at 100
+  → blast power 30 r 9.5 dmg 70 team 0 zero self-dmg + 0.25 s i-frames + reset); `vent_pressure`
+  action (X, D-pad down), `tether` action (T, L3). Wave Dash inside `_wave_window > 0` with
+  `_wave_dash_cd <= 0`: free dash, +1 charge refund, 0.9 s cd, speed 34, +8 pressure, `wave_dashed`.
+  `wave_parry_check(origin)` face-cone check (needs `_parry_time > 0`). Tether: 30 m ray mask
+  1|4|8, 1.2 s cd; light bots get 18 impulse + stagger; heavy/boss/world pulls player 26 m/s
+  gravity-off until within 3 m / jump / 3 s / 0.3 s snag stall release. Fall below `ArenaLayout.rescue_y` teleports to
+  `ArenaLayout.nearest_safe_point` and emits `rescued`. Grip via `Arena.grip_for(pos)` (indoor
+  halls 1.0, else `floor_grip`).
+- **Shockwave**: cfg `can_be_wave_parried`, `parry_return`, `actors_only` (only Player/BotBase).
+  Enemy wave reaching Player calls `wave_parry_check`; success spawns `parry_return_cfg()` (power
+  ×1.4, radius ×1.25, dmg ×0.6, team 0, self_damage 0, self_impulse 1.0, kind `wave_parry`).
+  `GameFlow.on_wave_parried` (+250, +25 pressure, slow-mo/hitstop, `wave_parries`).
+- **Disarm**: `BotBase._setup_parts` — Trooper `weapon` 45 (sidearm 8 dmg single bolt, slower;
+  head hits/parry/thump route part damage), Bulwark `shield` 120 (frontal hitscan chips part,
+  blasts ×1.7, break → no block + speed ×0.75 + stagger 1.6), Warden `cannon` 40 (break → kamikaze
+  dive 14 dmg r 4.5). `apply_part_damage(part, dmg) -> bool`, `disarmed`, `part_alive`, `part_frac`;
+  `GameFlow.on_bot_disarmed` (+150, +15 pressure, `disarms`). **Stinger disarm deferred.**
+- **Relay Overload**: `Relay._destroy` spawns `RelayOverload` (`scripts/systems/relay_overload.gd`,
+  groups `overload_pickups`/`overload_zones`); pickup radius 4 m / 1.5 s `interact` or auto when
+  `auto_overload` (relay killed by `kind=="wave_parry"`); zone radius 7 m / 10 s, bot slow ×0.65
+  and damage ×1.25 (`damage_mult/slow_mult`, `BotBase._in_overload_zone`). `GameFlow.on_relay_overloaded`
+  (+200, +20 pressure, `overloads`).
+- **Data cores / POIs**: `DataCore` (`scripts/systems/data_core.gd`, groups `data_cores`/`shootable`)
+  at `ArenaLayout.pois`; touch 2.2 m or hitscan (`hitscan_radius 0.6`) → marks `poi.taken`, calls
+  `GameFlow.on_data_core_collected` (style `data_core` 180, +15 pressure, `data_cores`).
+- **WorldGen / Arena**: `scripts/world/world_gen.gd` (pure static; `generate(planet, seed,
+  chapter)`, `validate`, `mix_seed`, `chapter_seed`, `kit_path`). `ArenaLayout.use_layout(layout)`
+  (generated) vs `use_world(id)` (static fallback/title). `ArenaLayout.point_in_walk(x,z)` is TRUE
+  everywhere on full-floor arc9/static worlds and uses `walk_areas` on kepler/vesta
+  (`needs_walk_whitelist()`); `NavGrid._build` marks non-walk cells solid when whitelisted.
+  `Arena.load_world(id)` → `_build_generated_world()` (kit GLB modules → one MultiMesh per module;
+  water/abyss/landmarks single meshes) + `_build_generated_colliders()` (island/terrace cylinders,
+  plate/bridge/ramp/roof/obstacle boxes, platform decks, 48 m walls + ceiling); `_build_gate_glow`
+  tolerates missing `GateGlow_*` nodes; `_build_lights` falls back to layout lamp/accent colors;
+  `_build_holograms` uses `ArenaLayout.holo_spots`. Kit modules: Ground/Water/Abyss/Slab/Island/
+  Terrace/Roof/GlowStrip/Bld0-3/Container(B)/Barrier/Crate/Pillar/Lamp/Gate/Set_{dock,foundry,reef,
+  spire,cryo,core}/SkyTower0-1/Landmark/SkyRing.
+- **Nature**: `Arena._build_nature()/_update_nature()/nature_hud()`; kepler `tide` (water y
+  −4.4↔−0.35 over 12 s low / 14 s high; surge Blast team 1 r 60 dmg 15 speed 36 kind `tide`
+  `actors_only: true`; flood 15 dmg / 0.85 s below level−1.15), arc9 `squall` (40 s interval, 8 s
+  wind 2.0 + lightning every 1.3 s: telegraph ring r 3.2 1.15 s → 22 dmg, opens wave window inside
+  r+2.2), vesta `whiteout` (45 s / 6 s, fog ×2.5, wind 3.0). HUD nature indicator from
+  `arena.nature_hud()`; debug `debug_nature`, `debug_nature_force`, `debug_water_y`, `debug_fog_density`,
+  `debug_lightning_count`.
+- **Seeds / modes**: `GameFlow.run_seed`; `_prepare_world(n)` (generate + validate + log
+  `world_generated` ms/sig/valid) runs during `_begin_transit_to(n)`/`_begin_endless_transit()`;
+  `_ensure_prepared_world(n, planet)` is consumed by `_start_chapter_run(n, resume_endless=false)`.
+  `start_game(chapter=-1, plus_mode=false, seed_override=-1)` (CONTINUE reads slot seed, NEW RUN
+  random seed saved in slot 0 `{chapter, planet, seed}`, NG+ uses `Game.get_ng_seed()` from
+  `Game.unlock_ng_plus(run_seed + 1)`). Endless picks random planet/seed and shifts to another
+  planet + new seed via short transit every 5 cleared waves (score/rank kept, wave+1, +30 HP);
+  Training fixed seed 1337. Boss constants `HOVER_H 5.0`, orbit 7.6 (clear 9.8 m ring enforced by
+  `WorldGen.validate`).
+- **Bots GLBs**: `tools/blender/build_bots.py::merge_rig_parts()` joins decorative meshes per
+  animated pivot (Trooper/Bulwark 114→12 nodes, Stinger 96→12, Sapper 40→6, Warden 26→4) and
+  `fix_glb_texcoord()` patches a `texCoord: -1` exporter variant on Sapper. Pivots
+  (`PART_NAMES`) untouched; never look up merged mesh node names.
+- **Perf budget**: combat draw calls ≤900 (worldgen samples 378–673, metrics max 849, avg 368),
+  avg FPS ≥150 (worldgen 188), world gen ≤800 ms (32–145 ms incl. validate). Kit uses ONE
+  MultiMesh per module; tide surges `actors_only`; terrain/roof/skyline/relay/drone/holo meshes do
+  not cast shadows. `.gdlintrc max-public-methods: 190` (GameFlow debug hooks); `.gdlintrc`
+  `max-line-length` etc. unchanged — run `gdformat` then `gdlint`.
+- **Tests**: 67 unit tests (`test_hud_feed` 4, `test_mechanics` 5, `test_worldgen` 5 + 53 v2.2;
+  test runner awaits coroutines; `test_audio` recursively audits script-referenced SFX, 87 wavs).
+  12 playtests: base gate `combat arsenal waves features title_ui campaign systems hud mechanics
+  worldgen`; `--full` adds `ai showcase`. `tests/playtest_systems.json` prop steps use
+  `debug_place_player_near_prop` / `debug_prop_moved` / `debug_blast_at_prop`; `title_ui` uses
+  `debug_weather_matches_world`. `mechanics` wave-dash test sets `p.collision_mask = 0` because
+  vent debris lingers; `systems` vent/relay debris is deterministic via seed-independent hooks.
+- **Agent notes**: no `is` checks on possibly-freed nodes; Wave Parry check runs before enemy
+  parry reflection; `ArenaLayout.use_layout` stores the layout dictionary reference (playtest
+  scenarios read `layout.pois[i].taken`); title screen keeps the static arc9 fallback world.
+- **Deferred**: Stinger disarm; human difficulty/feel tuning.
 
 ## v2.2 subsystem notes
 
@@ -113,14 +204,14 @@ Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
   everywhere practical, signals past tense. No gameplay logic in autoloads.
 - Input only through named actions (`game.gd` ACTIONS / MOUSE_ACTIONS, rebindable via Game.rebind_action; settings in Game.DEFAULT_SETTINGS/PRESETS applied by Game.apply_graphics).
 - GPU: GpuSwarm (Vulkan compute embers: shaders/swarm_compute.glsl + swarm_draw.gdshader, RD compute list API takes the int handle returned by compute_list_begin); GpuFx debris use GPUParticles3D + GPUParticlesCollisionHeightField3D (resolution is an enum index: 3 = 512).
-- Worlds: `build_arena.py` merges all static meshes into 8 region chunks (`Chunk_Plaza`, `Chunk_ZoneSW`, `Chunk_ZoneNE`, `Chunk_City`, `Chunk_Ground`, `Chunk_Lamps`, `Chunk_Walls`, `Chunk_Skyline`) for low draw calls; `Arena._build_layout_colliders()` builds box/cylinder colliders from `ArenaLayout.obstacles/platforms` (+ 48 m invisible perimeter walls + ceiling) — no per-mesh trimeshes. `Arena.load_world(id)` frees all previously created lights (`_extra_lights`) before building new ones.
+- Worlds: generated worlds use `kit_<planet>.glb` modules → one MultiMesh per module + colliders built from layout data (islands/terraces cylinders, plates/bridges/ramps/roofs/obstacles boxes, 48 m walls + ceiling); the static fallback/title worlds use `build_arena.py` 8 merged chunks (`Chunk_*`) + `_build_layout_colliders()`. No per-mesh trimeshes. `Arena.load_world(id)` frees all previously created lights (`_extra_lights`) before building new ones.
 - Weapons: 4 slots — 0 VULCAN (auto pulse rifle + RMB Overcharge Burst), 1 HAVOC (rapid rockets + RMB remote detonate airburst), 2 REAVER (melee + parry blade), 3 THUMPER (blast + RMB self-launch). `WEAPON_DEFS` carries `base_pos/base_rot/scale` for the first-person viewmodel (`_vm_root`). Actions `weapon_1..4` only.
-- Worlds: `ArenaLayout.use_world(id)` switches static layout fields (`world`, `half`, `obstacles`, `zones`, `gates`, …) read from `LayoutData.WORLDS`; call it before `arena.load_world(id)` and `NavGrid.new()`. `Arena.set_render_enabled(false)` hides the district + releases its Environment while the transit cutscene is on screen. High-res models are built with `tools/blender/hires.py` (lofts, tubes, shells, plates, subsurf, textures).
+- Worlds: `ArenaLayout.use_layout(layout)` switches generated layout fields (world, half, obstacles, zones, gates, islands, plates, walk_areas, nature, pois, relays, …) and marks `generated = true`; `ArenaLayout.use_world(id)` restores the static fallback fields from `LayoutData.WORLDS`; call either before `arena.load_world(id)` and `NavGrid.new()`. `Arena.set_render_enabled(false)` hides the district + releases its Environment while the transit cutscene is on screen. High-res models are built with `tools/blender/hires.py` (lofts, tubes, shells, plates, subsurf, textures).
 - `BotBase.PART_NAMES` lists every animatable part node (Torso, Head, ArmL/R, Leg*, Shin*, FootL/R, Weapon, Cannon, Shield, Blade*, Wing*, Beacon, BackCore, Muzzle).
 - `_process` reads just-pressed actions and latches them for `_physics_process` (see `Player`), because playtests inject input during idle frames.
 - UI is built in code (`hud.gd`, `crosshair.gd`) with fonts from `assets/fonts/`.
-- Every gameplay rule needs a unit test (`tests/test_*.gd`, return `true`/`[ok, msg]`) or a check
-  step in a playtest scenario. Add checks for new mechanics.
+- Every gameplay rule needs a unit test (`tests/test_*.gd`, return `[true, ""]` / `[false, "msg"]`,
+  coroutines allowed) or a check step in a playtest scenario. Add checks for new mechanics.
 
 ## Art & audio conventions
 
