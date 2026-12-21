@@ -10,7 +10,7 @@ extends BotBase
 ##                constant elite add waves.
 
 const SHIELD_MAX := 300.0
-const HOVER_H := 4.15
+const HOVER_H := 5.0
 const BOLT_DMG := 12.0
 const BOLT_SPEED := 24.0
 
@@ -229,7 +229,7 @@ func _physics_process(delta: float) -> void:
 	# hover orbit around the arena centre
 	var ang := _t_fight * 0.24
 	var target := Vector3(
-		_home.x + sin(ang) * 5.4, HOVER_H + sin(_t_fight * 0.9) * 0.28, _home.y + cos(ang) * 5.4
+		_home.x + sin(ang) * 7.6, HOVER_H + sin(_t_fight * 0.9) * 0.34, _home.y + cos(ang) * 7.6
 	)
 	_hover_toward(target, delta, 2.4)
 	if player != null:

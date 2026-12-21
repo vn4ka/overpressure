@@ -18,6 +18,7 @@ var _wing_base: Array[Vector3] = []
 var _recoil := 0.0
 var _bank := 0.0
 var _dash_roll := 0.0
+var _kamikaze := false
 
 
 func _init() -> void:
@@ -54,7 +55,28 @@ func modify_incoming(info: Dictionary) -> Dictionary:
 	var local := to_local(point)
 	# eye core sits near the centre/front of the drone
 	var weak := local.length() < 0.42 and local.z < 0.28
-	return {"damage": 1.6 if weak else 1.0, "blocked": false, "weakpoint": weak}
+	return {
+		"damage": 1.6 if weak else 1.0,
+		"blocked": false,
+		"weakpoint": weak,
+		"part": "cannon" if weak else "",
+	}
+
+
+func can_fire_cannon() -> bool:
+	return not disarmed.has("cannon")
+
+
+func is_kamikaze() -> bool:
+	return _kamikaze
+
+
+func _on_disarmed(part: String) -> void:
+	super._on_disarmed(part)
+	if part == "cannon":
+		_kamikaze = true
+		burst_left = 0
+		_end_attack()
 
 
 func cancel_windup() -> void:
@@ -83,6 +105,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _hover_altitude() -> void:
+	if _kamikaze and player != null and player.alive:
+		velocity.y = clampf((player.global_position.y + 1.15 - global_position.y) * 4.0, -13.0, 8.0)
+		return
 	var ty := HOVER_HEIGHT + HOVER_BOB * sin(_anim_t * 0.9 + float(get_instance_id() % 7))
 	velocity.y = clampf((ty - global_position.y) * 3.6, -5.0, 6.0)
 
@@ -100,6 +125,13 @@ func _steer(delta: float, horiz: Vector3) -> Vector3:
 	var to_p := _dir_to_player()
 	var flat := Vector3(to_p.x, 0.0, to_p.z)
 	var dist := flat.length()
+	# disarmed cannon: turns into a kamikaze drone (no more bolts)
+	if _kamikaze:
+		if flat.length() < 1.7 and absf(to_p.y) < 2.4:
+			_explode_kamikaze()
+			return horiz
+		_face_dir(flat, delta, 1.0)
+		return _move_to(player.global_position, delta, horiz, 1.55, 0.4)
 	var chest := player_chest()
 	var los := has_los_to(chest)
 	_face_point(chest, delta, 1.0)
@@ -158,8 +190,33 @@ func _steer(delta: float, horiz: Vector3) -> Vector3:
 	return target
 
 
+func _explode_kamikaze() -> void:
+	if not alive:
+		return
+	(
+		Blast
+		. detonate(
+			get_tree(),
+			blast_center(),
+			{
+				"power": 14.0,
+				"radius": 4.5,
+				"damage": 28.0,
+				"team": 1,
+				"kind": "warden_kamikaze",
+				"self_damage_mult": 0.0,
+				"self_impulse_mult": 0.0,
+				"sound": "explosion_small",
+				"source": self,
+				"fx_scale": 0.9,
+			}
+		)
+	)
+	_die({"weapon_kind": "kamikaze", "kind": "kamikaze", "source": self})
+
+
 func _fire_bolt() -> void:
-	if player == null:
+	if player == null or not can_fire_cannon():
 		return
 	var muzzle: Vector3 = (
 		_muzzle.global_position if _muzzle != null else blast_center() + forward * 0.6

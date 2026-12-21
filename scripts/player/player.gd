@@ -14,6 +14,11 @@ signal parry_succeeded
 signal wave_jumped
 signal dash_changed(charges: int, max_charges: int)
 signal slammed(power: float, height: float)
+signal pressure_changed(value: float)
+signal pressure_vented
+signal wave_dashed
+signal line_rode
+signal rescued
 
 const LAYER_PLAYER := 2
 const WALK_SPEED := 8.6
@@ -53,6 +58,19 @@ const SLAM_SPEED := 42.0
 const SLAM_POWER := 14.0
 const SLAM_RADIUS := 5.6
 const SLAM_DAMAGE := 40.0
+# v3.0 pressure / wave dash / mag-line
+const PRESSURE_MAX := 100.0
+const PRESSURE_DECAY := 4.0
+const PRESSURE_DECAY_DELAY := 5.0
+const VENT_IFRAMES := 0.25
+const WAVE_DASH_SPEED := 34.0
+const WAVE_DASH_CD := 0.9
+const TETHER_RANGE := 30.0
+const TETHER_PULL_SPEED := 26.0
+const TETHER_BOT_IMPULSE := 18.0
+const TETHER_RELEASE_DIST := 3.0
+const TETHER_MAX_TIME := 3.0
+const TETHER_CD := 1.2
 const STEP_SOUNDS := [
 	"res://assets/audio/sfx/step_1.wav",
 	"res://assets/audio/sfx/step_2.wav",
@@ -104,6 +122,23 @@ var _slam_cd := 0.0
 var _slam_start_y := 0.0
 var bhop_count := 0
 var _just_teleported := false
+# M2 mechanics state
+var pressure := 0.0
+var _pressure_still_t := 0.0
+var _pressure_ready_sounded := false
+var _vent_latch := false
+var _wave_dash_cd := 0.0
+var _dash_spd := DASH_SPEED
+var _dash_flash_t := 0.0
+var tether_active := false
+var _tether_cd := 0.0
+var _tether_stall := 0.0
+var _tether_dir := Vector3.ZERO
+var _tether_anchor := Vector3.ZERO
+var _tether_t := 0.0
+var _tether_wave_used := false
+var _tether_line: MeshInstance3D
+var _tether_line_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -136,6 +171,24 @@ func _ready() -> void:
 	weapons.player = self
 	weapons.camera = camera
 	add_child(weapons)
+	_tether_line = MeshInstance3D.new()
+	_tether_line.name = "TetherLine"
+	var tbm := BoxMesh.new()
+	tbm.size = Vector3(0.055, 0.055, 1.0)
+	_tether_line.mesh = tbm
+	_tether_line_mat = StandardMaterial3D.new()
+	_tether_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tether_line_mat.albedo_color = Color(0.45, 0.92, 1.0, 0.9)
+	_tether_line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_tether_line_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_tether_line_mat.emission_enabled = true
+	_tether_line_mat.emission = Color(0.35, 0.88, 1.0)
+	_tether_line_mat.emission_energy_multiplier = 2.5
+	_tether_line.material_override = _tether_line_mat
+	_tether_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tether_line.top_level = true
+	_tether_line.visible = false
+	add_child(_tether_line)
 
 
 func set_active(on: bool) -> void:
@@ -161,6 +214,25 @@ func _process(delta: float) -> void:
 	_parry_time = maxf(0.0, _parry_time - delta)
 	_parry_cd = maxf(0.0, _parry_cd - delta)
 	_iframe_time = maxf(0.0, _iframe_time - delta)
+	_wave_dash_cd = maxf(0.0, _wave_dash_cd - delta)
+	_dash_flash_t = maxf(0.0, _dash_flash_t - delta)
+	_tether_cd = maxf(0.0, _tether_cd - delta)
+	# pressure decay after 5 s without a gain
+	_pressure_still_t += delta
+	if _pressure_still_t > PRESSURE_DECAY_DELAY and pressure > 0.0:
+		set_pressure(maxf(0.0, pressure - PRESSURE_DECAY * delta))
+	if pressure < 50.0:
+		_pressure_ready_sounded = false
+	if active and alive:
+		if Input.is_action_just_pressed("vent_pressure") or _vent_latch:
+			_vent_latch = false
+			vent_pressure()
+		if Input.is_action_just_pressed("tether") and _tether_cd <= 0.0 and not tether_active:
+			_try_tether()
+		if tether_active and Input.is_action_just_pressed("jump"):
+			_end_tether()
+	if tether_active:
+		_update_tether_line()
 	_wave_window = maxf(0.0, _wave_window - delta)
 	_wave_style_cd = maxf(0.0, _wave_style_cd - delta)
 	_slam_cd = maxf(0.0, _slam_cd - delta)
@@ -179,6 +251,8 @@ func _process(delta: float) -> void:
 			_slam_latch = true
 		if Input.is_action_just_pressed("parry"):
 			try_parry()
+		if Input.is_action_just_pressed("vent_pressure"):
+			_vent_latch = true
 	# body yaw + camera pitch
 	rotation.y = _yaw
 	head.rotation.x = _pitch
@@ -253,10 +327,14 @@ func _clamp_to_world() -> void:
 	if global_position.y > 44.0:
 		global_position.y = 44.0
 		velocity.y = minf(velocity.y, 0.0)
-	if global_position.y < -3.0:
-		# fell through / thrown out: put back at the current chapter spawn point
+	if global_position.y < ArenaLayout.rescue_y:
+		# fell off the walkable surface / thrown out: rescue on the nearest safe point
 		var sp := Vector3(ArenaLayout.player_spawn.x, 0.06, ArenaLayout.player_spawn.y)
-		if ArenaLayout.zones.size() > 0:
+		if ArenaLayout.generated:
+			var np := ArenaLayout.nearest_safe_point(global_position.x, global_position.z)
+			sp = Vector3(np.x, 0.06, np.y)
+			rescued.emit()
+		elif ArenaLayout.zones.size() > 0:
 			var z: Dictionary = ArenaLayout.zone(0)
 			sp = Vector3(float(z.spawn_x), 0.06, float(z.spawn_z))
 		teleport(sp, rad_to_deg(_yaw))
@@ -281,12 +359,36 @@ func _physics_process(delta: float) -> void:
 		dash_changed.emit(di, DASH_MAX_CHARGES)
 	_slide_puff_cd = maxf(0.0, _slide_puff_cd - delta)
 	if not active:
+		if tether_active:
+			_end_tether()
 		velocity.x = move_toward(velocity.x, 0.0, 40.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 40.0 * delta)
 		if not is_on_floor():
 			velocity.y -= GRAVITY * delta
 		move_and_slide()
 		return
+	# --- mag-line: reel the player toward the anchor, gravity disabled ---
+	if tether_active:
+		_tether_t += delta
+		var hand := global_position + Vector3(0.0, 1.0, 0.0)
+		var to_a := _tether_anchor - hand
+		var dist_a := to_a.length()
+		if dist_a <= TETHER_RELEASE_DIST or _tether_t >= TETHER_MAX_TIME:
+			_end_tether()
+		else:
+			var before := global_position
+			velocity = tether_pull_velocity(hand, _tether_anchor, TETHER_PULL_SPEED)
+			move_and_slide()
+			_clamp_to_world()
+			_update_tether_line()
+			# auto-detach when snagged on debris / geometry (no progress for 0.3 s)
+			if global_position.distance_to(before) < 0.02 and _tether_t > 0.08:
+				_tether_stall += delta
+				if _tether_stall >= 0.3:
+					_end_tether()
+			else:
+				_tether_stall = 0.0
+			return
 
 	var on_floor := is_on_floor() and not _just_teleported
 	_just_teleported = false
@@ -341,11 +443,51 @@ func _physics_process(delta: float) -> void:
 	# --- dash ---
 	var dash_pressed := Input.is_action_just_pressed("dash") or _dash_latch
 	_dash_latch = false
-	if dash_pressed and _dash_charges >= 1.0 and _dash_time <= 0.0:
+	if dash_pressed and _wave_window > 0.0 and _wave_dash_cd <= 0.0 and _dash_time <= 0.0:
+		# WAVE DASH: inside a wave window the dash is free, refunds a charge and is faster.
+		var wdir := wish_n if has_input else Vector3(-sin(_yaw), 0.0, -cos(_yaw))
+		_wave_dash_cd = WAVE_DASH_CD
+		_dash_charges = minf(float(DASH_MAX_CHARGES), _dash_charges + 1.0)
+		_dash_time = DASH_TIME
+		_dash_dir = wdir
+		_dash_spd = WAVE_DASH_SPEED
+		_iframe_time = DASH_IFRAMES
+		_sliding = false
+		slam_active = false
+		velocity.y = maxf(velocity.y * 0.25, 0.4)
+		_dash_flash_t = 0.28
+		wave_dashed.emit()
+		Audio.play_sfx("res://assets/audio/sfx/dash.wav", -1.0, 1.24)
+		(
+			Fx
+			. burst(
+				get_tree(),
+				global_position + Vector3(0.0, 1.0, 0.0),
+				{
+					"amount": 14,
+					"lifetime": 0.35,
+					"explosiveness": 0.95,
+					"direction": -wdir,
+					"spread": 22.0,
+					"vel_min": 1.5,
+					"vel_max": 5.0,
+					"gravity": Vector3.ZERO,
+					"scale_min": 0.12,
+					"scale_max": 0.32,
+					"tex": "glow.png",
+					"color": Color(0.6, 0.92, 1.0, 0.65),
+					"additive": true,
+				}
+			)
+		)
+		_last_dash_int = int(floor(_dash_charges))
+		dash_changed.emit(_last_dash_int, DASH_MAX_CHARGES)
+	elif dash_pressed and _dash_charges >= 1.0 and _dash_time <= 0.0:
 		var dash_dir := wish_n if has_input else Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 		_dash_charges -= 1.0
 		_dash_time = DASH_TIME
 		_dash_dir = dash_dir
+		_dash_spd = DASH_SPEED
 		_iframe_time = DASH_IFRAMES
 		_sliding = false
 		slam_active = false
@@ -378,7 +520,7 @@ func _physics_process(delta: float) -> void:
 
 	if _dash_time > 0.0:
 		_dash_time -= delta
-		horizontal = _dash_dir * DASH_SPEED
+		horizontal = _dash_dir * _dash_spd
 		velocity.y -= GRAVITY * 0.12 * delta
 		if _dash_time <= 0.0:
 			horizontal = _dash_dir * (WALK_SPEED * 1.05)
@@ -400,7 +542,7 @@ func _physics_process(delta: float) -> void:
 				_sliding = false
 			else:
 				horizontal = horizontal.move_toward(
-					Vector3.ZERO, SLIDE_FRICTION * Arena.floor_grip * delta
+					Vector3.ZERO, SLIDE_FRICTION * Arena.grip_for(global_position) * delta
 				)
 				if has_input:
 					horizontal += wish_n * 5.0 * delta
@@ -432,11 +574,12 @@ func _physics_process(delta: float) -> void:
 			if on_floor and not bhop_jump:
 				if has_input:
 					horizontal = horizontal.move_toward(
-						wish_n * WALK_SPEED * _speed_mult, GROUND_ACCEL * Arena.floor_grip * delta
+						wish_n * WALK_SPEED * _speed_mult,
+						GROUND_ACCEL * Arena.grip_for(global_position) * delta
 					)
 				else:
 					horizontal = horizontal.move_toward(
-						Vector3.ZERO, GROUND_FRICTION * Arena.floor_grip * delta
+						Vector3.ZERO, GROUND_FRICTION * Arena.grip_for(global_position) * delta
 					)
 			elif has_input:
 				var cur_along := horizontal.dot(wish_n)
@@ -608,6 +751,204 @@ func apply_blast(b: Dictionary) -> void:
 		)
 
 
+# ------------------------------------------------------------------ pressure / vent (M2)
+func set_pressure(v: float) -> void:
+	var nv := clampf(v, 0.0, PRESSURE_MAX)
+	if is_equal_approx(nv, pressure):
+		return
+	pressure = nv
+	pressure_changed.emit(pressure)
+
+
+func add_pressure(amount: float, _reason: String = "") -> void:
+	if amount <= 0.0:
+		return
+	_pressure_still_t = 0.0
+	set_pressure(pressure + amount)
+	if pressure >= PRESSURE_MAX and not _pressure_ready_sounded:
+		_pressure_ready_sounded = true
+		Audio.play_sfx("res://assets/audio/sfx/pressure_ready.wav", -3.0)
+		Dev.log_event("pressure_ready", {"pressure": pressure})
+
+
+func vent_ready() -> bool:
+	return pressure >= PRESSURE_MAX - 0.5
+
+
+## VENT PRESSURE (Overpressure): consumes the full bar for a huge radial shockwave that also
+## throws the player upward (wave-jump window) with brief i-frames.
+func vent_pressure() -> bool:
+	if not alive or pressure < PRESSURE_MAX - 0.5:
+		return false
+	_pressure_still_t = 0.0
+	_pressure_ready_sounded = false
+	set_pressure(0.0)
+	_iframe_time = maxf(_iframe_time, VENT_IFRAMES)
+	(
+		Blast
+		. detonate(
+			get_tree(),
+			global_position + Vector3(0.0, 0.7, 0.0),
+			{
+				"power": 30.0,
+				"radius": 9.5,
+				"damage": 70.0,
+				"kind": "pressure_vent",
+				"team": 0,
+				"self_damage_mult": 0.0,
+				"self_impulse_mult": 0.5,
+				"reflect_factor": 0.25,
+				"sound": "pressure_vent",
+				"sound_db": 2.0,
+				"fx_scale": 1.6,
+				"source": self,
+				"player_credit": true,
+			}
+		)
+	)
+	add_trauma(0.4)
+	pressure_vented.emit()
+	Dev.log_event("pressure_vent", {"pos": [global_position.x, global_position.z]})
+	return true
+
+
+# ------------------------------------------------------------------ wave parry (M2)
+## Checks a parry window against an incoming enemy shockwave origin (facing check only;
+## the wave front has reached the player). Healing + feedback happen here, reward in GameFlow.
+func wave_parry_check(wave_origin: Vector3) -> bool:
+	if not alive or _parry_time <= 0.0:
+		return false
+	var fwd := -camera.global_transform.basis.z
+	fwd.y = 0.0
+	var to_src := wave_origin - global_position
+	to_src.y = 0.0
+	if fwd.length_squared() > 0.001 and to_src.length() > 0.25:
+		if fwd.normalized().dot(to_src.normalized()) < PARRY_CONE:
+			return false
+	heal(PARRY_HEAL)
+	add_trauma(0.24)
+	if weapons != null:
+		weapons.play_parry_anim()
+	Audio.play_sfx("res://assets/audio/sfx/wave_parry.wav", -1.0, randf_range(0.97, 1.04))
+	return true
+
+
+# ------------------------------------------------------------------ mag-line / tether (M2)
+## Pure helper: pull velocity toward an anchor (used by physics + unit test).
+static func tether_pull_velocity(
+	from_pos: Vector3, anchor: Vector3, speed: float = TETHER_PULL_SPEED
+) -> Vector3:
+	var to := anchor - from_pos
+	if to.length_squared() < 0.0001:
+		return Vector3.ZERO
+	return to.normalized() * speed
+
+
+## Pure helper: decides how a tether hit behaves. "pull_bot" / "pull_self".
+static func tether_mode_for(collider: Object) -> String:
+	if collider is BotBase:
+		var bot := collider as BotBase
+		if bot.is_heavy or bot.kind == "overpressure_core" or bot.kind == "bulwark":
+			return "pull_self"
+		return "pull_bot"
+	return "pull_self"
+
+
+func _try_tether() -> void:
+	if _tether_cd > 0.0 or tether_active or not alive or not active:
+		return
+	_tether_cd = TETHER_CD
+	var origin := get_eye_pos()
+	var dir := get_aim_dir()
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var q := PhysicsRayQueryParameters3D.create(
+		origin, origin + dir * TETHER_RANGE, 1 | 4 | 8, [get_rid()]
+	)
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		_tether_cd = 0.35
+		return
+	var col: Object = hit.collider
+	var hit_pos: Vector3 = hit.position
+	var mode := tether_mode_for(col)
+	if mode == "pull_bot" and col is BotBase:
+		var bot := col as BotBase
+		var to_me := (global_position + Vector3(0.0, 1.1, 0.0)) - bot.blast_center()
+		if to_me.length_squared() > 0.001:
+			bot.velocity = to_me.normalized() * TETHER_BOT_IMPULSE + Vector3(0.0, 2.5, 0.0)
+		bot.stagger_timer = maxf(bot.stagger_timer, 0.4)
+		bot.cancel_windup()
+		Audio.play_sfx("res://assets/audio/sfx/tether.wav", -1.0)
+		Fx.sparks(get_tree(), hit_pos, -dir, 10, Color(0.45, 0.9, 1.0))
+		_check_line_rider()
+		_tether_cd = 0.35
+		return
+	# pull the player toward anchor geometry / relay / heavy bot
+	var hand := global_position + Vector3(0.0, 1.0, 0.0)
+	_tether_anchor = hit_pos
+	_tether_dir = tether_pull_velocity(hand, hit_pos, 1.0)
+	tether_active = true
+	_tether_t = 0.0
+	_tether_line.visible = true
+	_tether_line_mat.albedo_color = Color(0.4, 0.9, 1.0, 0.95)
+	Audio.play_sfx("res://assets/audio/sfx/tether.wav", -1.0, 1.08)
+	Fx.sparks(get_tree(), hit_pos, -dir, 10, Color(0.45, 0.9, 1.0))
+	_update_tether_line()
+	_check_line_rider()
+	Dev.log_event("tether_started", {"kind": "anchor", "anchor": [hit_pos.x, hit_pos.y, hit_pos.z]})
+
+
+## Deterministic hook used by tests/playtests: tether directly to a world point.
+func start_tether_to(point: Vector3) -> void:
+	_tether_anchor = point
+	_tether_dir = tether_pull_velocity(global_position + Vector3(0.0, 1.0, 0.0), point, 1.0)
+	tether_active = true
+	_tether_t = 0.0
+	_tether_stall = 0.0
+	_tether_cd = TETHER_CD
+	if _tether_line != null:
+		_tether_line.visible = true
+	_update_tether_line()
+	_check_line_rider()
+
+
+func _check_line_rider() -> void:
+	if _tether_wave_used:
+		return
+	if _wave_window > 0.0:
+		_tether_wave_used = true
+		line_rode.emit()
+
+
+func _update_tether_line() -> void:
+	if _tether_line == null:
+		return
+	var from := global_position + Vector3(0.0, 1.15, 0.0)
+	var to := _tether_anchor
+	var k := to - from
+	var length := k.length()
+	if length < 0.05:
+		_tether_line.visible = false
+		return
+	var mid := (from + to) * 0.5
+	_tether_line.global_position = mid
+	_tether_line.look_at(to, Vector3.UP if absf(k.normalized().y) < 0.98 else Vector3.RIGHT)
+	_tether_line.scale = Vector3(1.0, 1.0, length)
+
+
+func _end_tether() -> void:
+	if not tether_active:
+		return
+	tether_active = false
+	_tether_wave_used = false
+	_tether_stall = 0.0
+	if _tether_line != null:
+		_tether_line.visible = false
+	Dev.log_event("tether_end", {"pos": [global_position.x, global_position.y, global_position.z]})
+
+
 # ------------------------------------------------------------------ parry
 func try_parry() -> void:
 	if _parry_cd > 0.0 or not alive:
@@ -763,7 +1104,7 @@ func _do_slam() -> void:
 			"power": SLAM_POWER + bonus * 0.5,
 			"radius": SLAM_RADIUS + minf(1.5, fall_h * 0.15),
 			"damage": SLAM_DAMAGE + bonus * 2.2,
-			"kind": "slam",
+			"kind": "slam_aerial" if fall_h >= 3.0 else "slam",
 			"team": 0,
 			"self_damage_mult": 0.0,
 			"self_impulse_mult": 0.45,
@@ -847,4 +1188,9 @@ func get_state() -> Dictionary:
 		"pitch_deg": snappedf(rad_to_deg(_pitch), 0.1),
 		"wave_window": snappedf(_wave_window, 0.01),
 		"slam": slam_active,
+		"pressure": pressure,
+		"vent_ready": vent_ready(),
+		"tether": tether_active,
+		"wave_dash_cd": _wave_dash_cd,
+		"iframe": _iframe_time,
 	}

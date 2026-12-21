@@ -64,6 +64,20 @@ const REQUIRED_SFX := [
 	"victory_sting",
 	"defeat_sting",
 ]
+const REQUIRED_NEW_SFX := [
+	"explosion_large",
+	"pressure_ready",
+	"pressure_vent",
+	"wave_parry",
+	"disarm",
+	"tether",
+	"relay_overload",
+	"tide",
+	"squall_thunder",
+	"whiteout",
+	"bulwark_shield_break",
+	"spawn_warn",
+]
 const REQUIRED_MUSIC := [
 	"combat_loop", "amb_loop", "combat_arc9", "combat_kepler", "combat_vesta", "boss_loop"
 ]
@@ -116,6 +130,39 @@ func test_music_and_voice_exist() -> Array:
 ## Regression: chapter waves must map to 18 distinct vo_wave_01..18 lines (the old code
 ## clamped flat_wave to 10 so chapters 4-6 all played "Final wave..."), and every chapter /
 ## quip voice referenced by Campaign must exist on disk.
+## Audit: every `"name.wav"` literal and every `sound/death_sound` literal in scripts/ must exist.
+func test_script_sfx_audit() -> Array:
+	var missing: Array[String] = []
+	var seen := {}
+	var dirs: Array[String] = ["res://scripts"]
+	var rx_wav := RegEx.new()
+	rx_wav.compile("[\"\']([a-z0-9_]+\\.wav)[\"\']")
+	var rx_snd := RegEx.new()
+	rx_snd.compile('(?:\\"sound\\"|death_sound)[ \\t]*[:=][ \\t]*\\"([a-z0-9_]+)\\"')
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		var da := DirAccess.open(d)
+		if da == null:
+			continue
+		for sub in da.get_directories():
+			dirs.append(d.path_join(sub))
+		for f in da.get_files():
+			if not f.ends_with(".gd"):
+				continue
+			var txt := FileAccess.get_file_as_string(d.path_join(f))
+			for m in rx_wav.search_all(txt):
+				seen[m.get_string(1)] = true
+			for m2 in rx_snd.search_all(txt):
+				seen[m2.get_string(1) + ".wav"] = true
+	for n: String in seen:
+		if not ResourceLoader.exists("res://assets/audio/sfx/" + n):
+			missing.append(n)
+	for n2: String in REQUIRED_NEW_SFX:
+		if not ResourceLoader.exists("res://assets/audio/sfx/%s.wav" % n2):
+			missing.append(n2 + " (required)")
+	return [missing.is_empty(), "missing script/required sfx: %s" % str(missing)]
+
+
 func test_wave_and_quip_voice_mapping() -> Array:
 	var seen := {}
 	for ci in Campaign.CHAPTERS.size():

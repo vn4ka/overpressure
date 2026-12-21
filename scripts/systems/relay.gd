@@ -159,7 +159,8 @@ func blast_enabled() -> bool:
 func apply_blast(b: Dictionary) -> void:
 	var dmg := float(b.get("damage", 0.0))
 	if dmg > 4.0:
-		_take_hit(dmg, b.get("source"), bool(b.get("player_credit", false)))
+		var auto_ov := str(b.get("kind", "")) == "wave_parry"
+		_take_hit(dmg, b.get("source"), bool(b.get("player_credit", false)), auto_ov)
 
 
 func shootable_alive() -> bool:
@@ -185,19 +186,28 @@ func on_hitscan(info: Dictionary) -> Dictionary:
 	}
 
 
-func _take_hit(dmg: float, _source: Variant, credit: bool) -> void:
+func _take_hit(dmg: float, _source: Variant, credit: bool, auto_overload: bool = false) -> void:
 	if not alive or dmg <= 0.0:
 		return
 	hp -= dmg
 	Fx.sparks(get_tree(), blast_center(), Vector3.UP, 6, Color(1.0, 0.55, 0.25))
 	if hp <= 0.0:
-		_destroy(credit)
+		_destroy(credit, auto_overload)
 
 
-func _destroy(credit: bool) -> void:
+func _destroy(credit: bool, auto_overload: bool = false) -> void:
 	if not alive:
 		return
 	alive = false
+	# overload ring pickup: auto-activates if destroyed by a Wave-Parry counterblast
+	var ro := RelayOverload.new()
+	ro.name = "RelayOverload"
+	ro.setup(global_position, auto_overload, credit)
+	var parent := get_parent()
+	if parent != null:
+		parent.add_child(ro)
+	else:
+		get_tree().current_scene.add_child(ro)
 	var gf := get_tree().get_first_node_in_group("game_flow")
 	(
 		Blast

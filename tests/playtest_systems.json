@@ -270,21 +270,17 @@
     {
       "type": "call",
       "node": "/root/Main",
-      "method": "debug_place_player",
+      "method": "debug_place_player_near_prop",
       "args": [
-        0.0,
-        16.0,
-        0.0
+        2
       ]
     },
     {
       "type": "call",
       "node": "/root/Main",
-      "method": "debug_aim_at",
+      "method": "debug_place_player_near_prop",
       "args": [
-        5.2,
-        0.4,
-        2.2
+        2
       ]
     },
     {
@@ -294,11 +290,9 @@
     {
       "type": "call",
       "node": "/root/Main",
-      "method": "debug_prop_dist_from",
+      "method": "debug_prop_moved",
       "args": [
-        2,
-        5.2,
-        2.2
+        2
       ],
       "op": "<",
       "expect": 0.2
@@ -306,14 +300,11 @@
     {
       "type": "call",
       "node": "/root/Main",
-      "method": "debug_blast",
+      "method": "debug_blast_at_prop",
       "args": [
-        5.2,
-        0.45,
-        2.2,
+        2,
         24.0,
-        7.0,
-        0.0
+        7.0
       ]
     },
     {
@@ -331,11 +322,9 @@
     {
       "type": "call",
       "node": "/root/Main",
-      "method": "debug_prop_dist_from",
+      "method": "debug_prop_moved",
       "args": [
-        2,
-        5.2,
-        2.2
+        2
       ],
       "op": ">",
       "expect": 0.6

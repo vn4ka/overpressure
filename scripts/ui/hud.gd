@@ -58,6 +58,11 @@ var _title_root: Control
 var _deploy_label: Label
 var _title_hint: Label
 var _pause_root: Control
+var _pause_seed_label: Label
+var _nature_label: Label
+var _nature_bar_bg: ColorRect
+var _nature_fill: ColorRect
+var _seed_shown := 0
 var _results_root: Control
 var _results_title: Label
 var _results_sub: Label
@@ -90,6 +95,10 @@ var _transit_prompt: Label
 var _transit_fill: ColorRect
 var _transit_can_skip := false
 var _relay_label: Label
+var _relay_row: Control
+var _relay_icons: Array[Dictionary] = []
+var _relay_done_shown := 0
+var _relay_total_shown := 0
 var _hint_bg: ColorRect
 var _subtitle_bg: ColorRect
 var _tip_label: Label
@@ -99,6 +108,65 @@ var _boss_root: Control
 var _boss_name: Label
 var _boss_phase: Label
 var _boss_fill: ColorRect
+var _boss_ghost: ColorRect
+var _boss_shield_segs: Array[ColorRect] = []
+var _boss_ghost_frac := 1.0
+var _boss_ghost_t := 0.0
+var _boss_shield_frac := 1.0
+var _boss_shield_burst := 0.0
+var _boss_frac := 1.0
+var _boss_in := 1.0
+# kinetic HUD (v3.0)
+const FEED_ROWS := 8
+var _feed := HudFeed.new()
+var _feed_root: Control
+var _feed_rows: Array[Dictionary] = []
+var _hud_scale := 1.0
+var _scaled: Array = []
+var _rank_segs: Array[ColorRect] = []
+var _rank_ticks: Array[ColorRect] = []
+var _rank_streaks: Array[ColorRect] = []
+var _decay_label: Label
+var _rank_shown := 0
+var _rank_anim_scale := 1.0
+var _rank_flash := 0.0
+var _rank_shake := 0.0
+var _rank_streak_t := 0.0
+var _rank_bar_red := 0.0
+var _pressure_target := 0.0
+var _dash_flash_t := 0.0
+var _score_target := 0.0
+var _hp_frac_now := 1.0
+var _rank_prev_idx := 0
+var _rank_idx_shown := 0
+var _nav_boss := false
+var _rank_ticks_t := 0.0
+var _score_shown := 0.0
+var _score_shown_init := false
+var _hp_ghost: ColorRect
+var _hp_ghost_frac := 1.0
+var _hp_ghost_t := 0.0
+var _hp_segs: Array[ColorRect] = []
+var _low_edge: ColorRect
+var _pressure_bar: ColorRect
+var _pressure_fill: ColorRect
+var _pressure_label: Label
+var _pressure_hint: Label
+var _pressure_ticks: Array[ColorRect] = []
+var _pressure_shown := 0.0
+var _weapon_panel: Control
+var _weapon_slide: Control
+var _charge_run: ColorRect
+var _weapon_present_idx := -1
+var _weapon_swap_t := 0.0
+var _ammo_pop_t := 0.0
+var _ammo_prev := -1
+var _ammo_prev_idx := -1
+var _nav_root: Control
+var _nav_ticks: Array[Dictionary] = []
+var _nav_y := 28.0
+var _nav_followers: Array[Dictionary] = []
+var _banner_bg: ColorRect
 
 
 func _ready() -> void:
@@ -113,6 +181,8 @@ func _ready() -> void:
 	_build_transit()
 	_build_settings()
 	_apply_theme_fonts()
+	_apply_hud_scale(float(Game.settings.get("hud_scale", 1.0)))
+	Game.settings_changed.connect(_on_settings_changed)
 	show_title()
 
 
@@ -133,6 +203,33 @@ func _label(
 func _outline(l: Label, size: int = 6, color: Color = Color(0, 0, 0, 0.75)) -> void:
 	l.add_theme_constant_override("outline_size", size)
 	l.add_theme_color_override("font_outline_color", color)
+
+
+## Registers a label whose font size follows the HUD_SCALE setting.
+func _reg(l: Label, base_size: int) -> Label:
+	_scaled.append([l, base_size])
+	return l
+
+
+func _apply_hud_scale(s: float) -> void:
+	_hud_scale = clampf(s, 0.8, 1.3)
+	for pair: Array in _scaled:
+		var l := pair[0] as Label
+		if l != null and is_instance_valid(l):
+			l.add_theme_font_size_override("font_size", int(round(float(pair[1]) * _hud_scale)))
+	_feed.pitch = 62.0 * _hud_scale
+	if _feed_root != null:
+		_feed_root.scale = Vector2(_hud_scale, _hud_scale)
+
+
+func _on_settings_changed() -> void:
+	if _play_root != null:
+		_apply_hud_scale(float(Game.settings.get("hud_scale", 1.0)))
+
+
+func _hud_motion() -> String:
+	var m := str(Game.settings.get("hud_motion", "full"))
+	return m if m in ["full", "subtle", "off"] else "full"
 
 
 func _place(c: Control, preset: int, x: float, y: float, w: float, h: float) -> void:
@@ -286,136 +383,287 @@ func _build_play_hud() -> void:
 	_crosshair = Crosshair.new()
 	_play_root.add_child(_crosshair)
 
-	_wave_label = _label("WAVE 01 / 10", _f_bebas, 46, COL_TEXT)
+	# ---- top-left: wave / hostiles / score / relays
+	_wave_label = _reg(_label("WAVE 01 / 10", _f_bebas, 46, COL_TEXT), 46)
 	_outline(_wave_label, 8)
-	_place(_wave_label, 0, 40.0, 26.0, 420.0, 52.0)
+	_place(_wave_label, 0, 40.0, 26.0, 480.0, 52.0)
 	_play_root.add_child(_wave_label)
-	_enemy_label = _label("HOSTILES 0", _f_mono, 20, COL_ACCENT)
+	_enemy_label = _reg(_label("HOSTILES 0", _f_mono, 20, COL_ACCENT), 20)
 	_outline(_enemy_label, 5)
 	_place(_enemy_label, 0, 42.0, 78.0, 420.0, 28.0)
 	_play_root.add_child(_enemy_label)
-	_score_label = _label("SCORE 0", _f_mono, 20, COL_DIM)
+	_score_label = _reg(_label("SCORE 0", _f_mono, 20, COL_DIM), 20)
 	_outline(_score_label, 5)
 	_place(_score_label, 0, 42.0, 106.0, 420.0, 28.0)
 	_play_root.add_child(_score_label)
-	_relay_label = _label("RELAYS 0 / 3", _f_mono, 20, COL_ACCENT)
-	_outline(_relay_label, 5)
-	_place(_relay_label, 0, 42.0, 132.0, 320.0, 28.0)
-	_play_root.add_child(_relay_label)
+	_relay_row = Control.new()
+	_relay_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_relay_row, 0, 42.0, 134.0, 360.0, 26.0)
+	_play_root.add_child(_relay_row)
+	for i in 3:
+		var ic := Control.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.position = Vector2(float(i) * 24.0, 2.0)
+		ic.size = Vector2(20.0, 22.0)
+		_relay_row.add_child(ic)
+		var stem := _rect(COL_ACCENT)
+		stem.position = Vector2(8.0, 6.0)
+		stem.size = Vector2(4.0, 14.0)
+		ic.add_child(stem)
+		var orb := _rect(COL_ACCENT)
+		orb.position = Vector2(5.0, 0.0)
+		orb.size = Vector2(10.0, 10.0)
+		ic.add_child(orb)
+		var dead := _rect(Color(0.18, 0.2, 0.24, 0.85))
+		dead.position = Vector2(8.0, 6.0)
+		dead.size = Vector2(4.0, 14.0)
+		ic.add_child(dead)
+		dead.modulate.a = 0.0
+		_relay_icons.append(
+			{"root": ic, "stem": stem, "orb": orb, "dead": dead, "out_t": 0.0, "done": false}
+		)
+	_relay_label = _reg(_label("RELAYS 0 / 3", _f_mono, 17, COL_ACCENT), 17)
+	_outline(_relay_label, 4)
+	_place(_relay_label, 0, 86.0, 1.0, 240.0, 24.0)
+	_relay_row.add_child(_relay_label)
+
+	# ---- planet nature indicator (tide / squall / whiteout; hidden when no nature)
+	_nature_label = _reg(_label("", _f_mono, 15, COL_CYAN), 15)
+	_outline(_nature_label, 4)
+	_place(_nature_label, 0, 42.0, 168.0, 460.0, 22.0)
+	_nature_label.visible = false
+	_play_root.add_child(_nature_label)
+	_nature_bar_bg = _rect(COL_BAR_BG)
+	_place(_nature_bar_bg, 0, 42.0, 192.0, 240.0, 5.0)
+	_nature_bar_bg.visible = false
+	_play_root.add_child(_nature_bar_bg)
+	_nature_fill = _rect(COL_CYAN)
+	_place(_nature_fill, 0, 42.0, 192.0, 0.0, 5.0)
+	_nature_fill.visible = false
+	_play_root.add_child(_nature_fill)
+
 	_inter_label = _label("", _f_bebas, 34, COL_CYAN, HORIZONTAL_ALIGNMENT_CENTER)
 	_outline(_inter_label, 8)
 	_place(_inter_label, 0, 460.0, 34.0, 1000.0, 42.0)
 	_play_root.add_child(_inter_label)
 
-	_rank_label = _label("D", _f_bebas, 128, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	# ---- top-right: kinetic style rank panel
+	_rank_label = _reg(_label("D", _f_bebas, 128, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT), 128)
 	_outline(_rank_label, 12)
-	_place(_rank_label, 1, 40.0, 8.0, 320.0, 120.0)
+	_place(_rank_label, 1, 40.0, 6.0, 320.0, 116.0)
+	_rank_label.pivot_offset = Vector2(160.0, 58.0)
 	_play_root.add_child(_rank_label)
-	_style_score = _label("STYLE 0", _f_mono, 18, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	_style_score = _reg(_label("STYLE 0", _f_mono, 18, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT), 18)
 	_outline(_style_score, 5)
 	_place(_style_score, 1, 40.0, 126.0, 320.0, 26.0)
 	_play_root.add_child(_style_score)
-	var sbar_bg := _rect(COL_BAR_BG)
-	_place(sbar_bg, 1, 100.0, 158.0, 260.0, 8.0)
-	_play_root.add_child(sbar_bg)
-	_style_fill = _rect(COL_ACCENT)
-	_place(_style_fill, 1, 100.0, 158.0, 0.0, 8.0)
-	_play_root.add_child(_style_fill)
+	_decay_label = _reg(_label("DECAY", _f_mono, 14, COL_RED, HORIZONTAL_ALIGNMENT_RIGHT), 14)
+	_outline(_decay_label, 4)
+	_place(_decay_label, 1, 360.0, 128.0, 120.0, 22.0)
+	_decay_label.modulate.a = 0.0
+	_play_root.add_child(_decay_label)
+	# segmented rank bar (12 segments + 4 threshold ticks)
+	var rank_bar := Control.new()
+	rank_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(rank_bar, 1, 40.0, 156.0, 260.0, 16.0)
+	_play_root.add_child(rank_bar)
+	for i in 12:
+		var sg := _rect(Color(0.14, 0.17, 0.22, 0.9))
+		sg.position = Vector2(float(i) * 21.7, 3.0)
+		sg.size = Vector2(17.5, 10.0)
+		rank_bar.add_child(sg)
+		_rank_segs.append(sg)
+	for i in 4:
+		var tk := _rect(Color(0.9, 0.93, 0.97, 0.55))
+		tk.position = Vector2(float(i) * 86.0 - (1.0 if i > 0 else 0.0), 0.0)
+		tk.size = Vector2(2.0, 16.0)
+		rank_bar.add_child(tk)
+		_rank_ticks.append(tk)
+	for i in 3:
+		var st := _rect(COL_ACCENT)
+		_place(st, 1, 374.0, 24.0 + float(i) * 28.0, 56.0, 3.0)
+		st.modulate.a = 0.0
+		_play_root.add_child(st)
+		_rank_streaks.append(st)
 
-	_popups = VBoxContainer.new()
-	_popups.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_popups.add_theme_constant_override("separation", 2)
-	_place(_popups, 1, 40.0, 190.0, 380.0, 320.0)
-	_play_root.add_child(_popups)
+	# ---- kinetic event feed (right column, below rank panel). 8 pre-built rows, zero runtime allocs.
+	_feed_root = Control.new()
+	_feed_root.name = "Feed"
+	_feed_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_feed_root, 1, 16.0, 180.0, 380.0, 520.0)
+	_feed_root.pivot_offset = Vector2(380.0, 0.0)
+	_play_root.add_child(_feed_root)
+	for i in FEED_ROWS:
+		var row := Control.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.position = Vector2.ZERO
+		row.size = Vector2(380.0, 56.0)
+		row.visible = false
+		_feed_root.add_child(row)
+		var bg := _rect(Color(0.02, 0.03, 0.05, 0.68))
+		bg.position = Vector2(0.0, 2.0)
+		bg.size = Vector2(380.0, 52.0)
+		row.add_child(bg)
+		var bar := _rect(COL_ACCENT)
+		bar.position = Vector2(374.0, 2.0)
+		bar.size = Vector2(4.0, 52.0)
+		row.add_child(bar)
+		var big := _reg(_label("", _f_bebas, 34, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT), 34)
+		_outline(big, 6)
+		big.position = Vector2(4.0, 0.0)
+		big.size = Vector2(366.0, 34.0)
+		big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(big)
+		var sub := _reg(_label("", _f_mono, 15, COL_DIM, HORIZONTAL_ALIGNMENT_RIGHT), 15)
+		_outline(sub, 4)
+		sub.position = Vector2(4.0, 33.0)
+		sub.size = Vector2(366.0, 20.0)
+		sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(sub)
+		_feed_rows.append({"root": row, "bg": bg, "bar": bar, "big": big, "sub": sub})
 
-	# bottom-left: health / dash / parry
-	var hp_title := _label("INTEGRITY", _f_mono, 16, COL_DIM)
+	# ---- bottom-left: segmented health + ghost bar + dash + parry + pressure
+	var hp_title := _reg(_label("INTEGRITY", _f_mono, 16, COL_DIM), 16)
 	_outline(hp_title, 4)
 	_place(hp_title, 2, 40.0, 146.0, 300.0, 22.0)
 	_play_root.add_child(hp_title)
-	_hp_num = _label("100", _f_bebas, 72, COL_TEXT)
+	_hp_num = _reg(_label("100", _f_bebas, 72, COL_TEXT), 72)
 	_outline(_hp_num, 10)
 	_place(_hp_num, 2, 38.0, 76.0, 150.0, 72.0)
 	_play_root.add_child(_hp_num)
 	_hp_bar = _rect(COL_BAR_BG)
 	_place(_hp_bar, 2, 160.0, 118.0, 300.0, 16.0)
 	_play_root.add_child(_hp_bar)
+	_hp_ghost = _rect(Color(1.0, 0.84, 0.6, 0.85))
+	_place(_hp_ghost, 2, 160.0, 118.0, 300.0, 16.0)
+	_play_root.add_child(_hp_ghost)
 	_hp_fill = _rect(COL_HP)
 	_place(_hp_fill, 2, 160.0, 118.0, 300.0, 16.0)
 	_play_root.add_child(_hp_fill)
+	for i in 9:
+		var sep := _rect(Color(0.02, 0.025, 0.035, 0.92))
+		_place(sep, 2, 160.0 + 30.0 * float(i + 1) - 1.0, 118.0, 2.0, 16.0)
+		_play_root.add_child(sep)
 	for i in 2:
 		var pip := _rect(COL_CYAN)
 		_place(pip, 2, 160.0 + float(i) * 74.0, 142.0, 66.0, 8.0)
 		_play_root.add_child(pip)
 		_dash_pips.append(pip)
-	_parry_label = _label("PARRY READY", _f_mono, 16, COL_CYAN)
+	_parry_label = _reg(_label("PARRY READY", _f_mono, 16, COL_CYAN), 16)
 	_outline(_parry_label, 4)
 	_place(_parry_label, 2, 316.0, 134.0, 200.0, 22.0)
 	_play_root.add_child(_parry_label)
+	# pressure bar (M2 mechanic; hidden-ish at 0)
+	_pressure_bar = _rect(COL_BAR_BG)
+	_place(_pressure_bar, 2, 42.0, 62.0, 300.0, 10.0)
+	_play_root.add_child(_pressure_bar)
+	_pressure_fill = _rect(COL_ACCENT)
+	_place(_pressure_fill, 2, 42.0, 62.0, 0.0, 10.0)
+	_play_root.add_child(_pressure_fill)
+	for i in 4:
+		var pt := _rect(Color(0.02, 0.025, 0.035, 0.8))
+		_place(pt, 2, 42.0 + 75.0 * float(i + 1) - 1.0, 62.0, 2.0, 10.0)
+		_play_root.add_child(pt)
+		_pressure_ticks.append(pt)
+	_pressure_label = _reg(_label("PRESSURE 0", _f_mono, 15, COL_CYAN), 15)
+	_outline(_pressure_label, 4)
+	_place(_pressure_label, 2, 42.0, 32.0, 300.0, 24.0)
+	_play_root.add_child(_pressure_label)
+	_pressure_hint = _reg(_label("", _f_mono, 13, COL_ACCENT), 13)
+	_outline(_pressure_hint, 4)
+	_place(_pressure_hint, 2, 42.0, 78.0, 300.0, 18.0)
+	_play_root.add_child(_pressure_hint)
+	_low_edge = _rect(Color(1.0, 0.2, 0.12, 0.0))
+	_low_edge.anchor_left = 0.0
+	_low_edge.anchor_right = 1.0
+	_low_edge.anchor_top = 1.0
+	_low_edge.anchor_bottom = 1.0
+	_low_edge.offset_top = -5.0
+	_low_edge.offset_bottom = 0.0
+	_play_root.add_child(_low_edge)
 
-	# bottom-right: weapon
-	_weapon_list = _label(
-		"[1] VULCAN  [2] HAVOC  [3] REAVER  [4] THUMPER",
-		_f_mono,
-		15,
-		COL_DIM,
-		HORIZONTAL_ALIGNMENT_RIGHT
+	# ---- bottom-right: weapon panel (single slide container for swap animation)
+	_weapon_panel = Control.new()
+	_weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_weapon_panel, 3, 40.0, 46.0, 560.0, 250.0)
+	_play_root.add_child(_weapon_panel)
+	_weapon_slide = Control.new()
+	_weapon_slide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_full(_weapon_slide)
+	_weapon_panel.add_child(_weapon_slide)
+	_weapon_list = _reg(
+		_label(
+			"[1] VULCAN  [2] HAVOC  [3] REAVER  [4] THUMPER",
+			_f_mono,
+			15,
+			COL_DIM,
+			HORIZONTAL_ALIGNMENT_RIGHT
+		),
+		15
 	)
 	_outline(_weapon_list, 4)
-	_place(_weapon_list, 3, 40.0, 190.0, 540.0, 22.0)
-	_play_root.add_child(_weapon_list)
-	_weapon_name = _label("VULCAN", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_place(_weapon_list, 0, 20.0, 84.0, 540.0, 22.0)
+	_weapon_slide.add_child(_weapon_list)
+	_weapon_name = _reg(_label("VULCAN", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT), 46)
 	_outline(_weapon_name, 8)
-	_place(_weapon_name, 3, 40.0, 140.0, 420.0, 46.0)
-	_play_root.add_child(_weapon_name)
-	_ammo_label = _label("8 / 8", _f_bebas, 58, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_place(_weapon_name, 0, 0.0, 110.0, 560.0, 46.0)
+	_weapon_slide.add_child(_weapon_name)
+	_ammo_label = _reg(_label("8 / 8", _f_bebas, 58, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT), 58)
 	_outline(_ammo_label, 10)
-	_place(_ammo_label, 3, 40.0, 86.0, 420.0, 56.0)
-	_play_root.add_child(_ammo_label)
+	_place(_ammo_label, 0, 0.0, 154.0, 560.0, 56.0)
+	_ammo_label.pivot_offset = Vector2(540.0, 28.0)
+	_weapon_slide.add_child(_ammo_label)
 	_ammo_pips_box = HBoxContainer.new()
 	_ammo_pips_box.alignment = BoxContainer.ALIGNMENT_END
 	_ammo_pips_box.add_theme_constant_override("separation", 5)
 	_ammo_pips_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_ammo_pips_box, 3, 40.0, 72.0, 420.0, 12.0)
-	_play_root.add_child(_ammo_pips_box)
+	_place(_ammo_pips_box, 0, 0.0, 212.0, 560.0, 12.0)
+	_weapon_slide.add_child(_ammo_pips_box)
 	for i in 8:
 		var p := _rect(COL_ACCENT)
 		p.custom_minimum_size = Vector2(26.0, 9.0)
 		_ammo_pips_box.add_child(p)
 		_ammo_pips.append(p)
 	_charge_bar = _rect(COL_BAR_BG)
-	_place(_charge_bar, 3, 180.0, 72.0, 280.0, 10.0)
-	_play_root.add_child(_charge_bar)
+	_place(_charge_bar, 0, 100.0, 214.0, 280.0, 10.0)
+	_weapon_slide.add_child(_charge_bar)
 	_charge_fill = _rect(COL_CYAN)
-	_place(_charge_fill, 3, 180.0, 72.0, 0.0, 10.0)
-	_play_root.add_child(_charge_fill)
-	_charge_label = _label("", _f_mono, 15, COL_CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
+	_place(_charge_fill, 0, 100.0, 214.0, 0.0, 10.0)
+	_weapon_slide.add_child(_charge_fill)
+	_charge_run = _rect(Color(1.0, 1.0, 1.0, 0.55))
+	_place(_charge_run, 0, 100.0, 214.0, 44.0, 10.0)
+	_charge_run.visible = false
+	_weapon_slide.add_child(_charge_run)
+	_charge_label = _reg(_label("", _f_mono, 15, COL_CYAN, HORIZONTAL_ALIGNMENT_RIGHT), 15)
 	_outline(_charge_label, 4)
-	_place(_charge_label, 3, 40.0, 46.0, 560.0, 22.0)
-	_play_root.add_child(_charge_label)
+	_place(_charge_label, 0, 0.0, 228.0, 560.0, 22.0)
+	_weapon_slide.add_child(_charge_label)
 
+	# ---- bottom hints / tip / subtitle plates (kept clear of the right feed column)
 	var hint_bg := _plate(Color(0.01, 0.015, 0.03, 0.62))
-	_place(hint_bg, 4, -640.0, 452.0, 1280.0, 34.0)
+	_place(hint_bg, 4, -550.0, 452.0, 1100.0, 34.0)
 	_play_root.add_child(hint_bg)
 	_hint_bg = hint_bg
-	_hints_label = _label(
-		"WASD MOVE · SPACE JUMP (HOLD = BHOP) · SHIFT DASH · CTRL SLIDE / AIR = SLAM · F PARRY · R RELOAD · LMB FIRE · RMB ALT · 1-4 WEAPONS",
-		_f_mono,
-		17,
-		Color(0.9, 0.93, 0.97, 0.95),
-		HORIZONTAL_ALIGNMENT_CENTER
+	_hints_label = _reg(
+		_label(
+			"WASD MOVE · SPACE JUMP (HOLD = BHOP) · SHIFT DASH · CTRL SLIDE / AIR SLAM · F PARRY · X VENT · T TETHER · R RELOAD · LMB FIRE · RMB ALT · 1-4",
+			_f_mono,
+			15,
+			Color(0.9, 0.93, 0.97, 0.95),
+			HORIZONTAL_ALIGNMENT_CENTER
+		),
+		15
 	)
 	_outline(_hints_label, 5)
 	_hints_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_place(_hints_label, 4, -640.0, 452.0, 1280.0, 34.0)
+	_place(_hints_label, 4, -550.0, 452.0, 1100.0, 34.0)
 	_play_root.add_child(_hints_label)
 
 	var tip_bg := _plate(Color(0.03, 0.05, 0.08, 0.82))
 	_place(tip_bg, 4, -420.0, 404.0, 840.0, 40.0)
 	tip_bg.name = "TipBg"
 	_play_root.add_child(tip_bg)
-	_tip_label = _label("", _f_mono, 21, COL_CYAN, HORIZONTAL_ALIGNMENT_CENTER)
+	_tip_label = _reg(_label("", _f_mono, 21, COL_CYAN, HORIZONTAL_ALIGNMENT_CENTER), 21)
 	_outline(_tip_label, 6)
 	_tip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_place(_tip_label, 4, -420.0, 404.0, 840.0, 40.0)
@@ -425,48 +673,108 @@ func _build_play_hud() -> void:
 	_tip_bg = tip_bg
 
 	var sub_bg := _plate(Color(0.01, 0.015, 0.03, 0.7))
-	_place(sub_bg, 4, -640.0, 286.0, 1280.0, 92.0)
+	_place(sub_bg, 4, -540.0, 286.0, 1080.0, 92.0)
 	sub_bg.name = "SubtitleBg"
 	sub_bg.modulate.a = 0.0
 	_play_root.add_child(sub_bg)
 	_subtitle_bg = sub_bg
-	_subtitle_label = _label("", _f_mono, 24, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_subtitle_label = _reg(_label("", _f_mono, 24, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER), 24)
 	_outline(_subtitle_label, 8, Color(0.01, 0.015, 0.03, 0.92))
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_subtitle_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_place(_subtitle_label, 4, -620.0, 290.0, 1240.0, 84.0)
+	_place(_subtitle_label, 4, -520.0, 290.0, 1040.0, 84.0)
 	_subtitle_label.modulate.a = 0.0
 	_play_root.add_child(_subtitle_label)
 
-	# --- boss bar (top centre, shown during the OVERPRESSURE CORE fight)
+	# ---- boss bar (top centre, kinetic: ghost bar, phase marks, segmented shield bar)
 	_boss_root = Control.new()
 	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_boss_root, 0, 460.0, 96.0, 1000.0, 74.0)
+	_place(_boss_root, 0, 460.0, 92.0, 1000.0, 110.0)
 	_boss_root.visible = false
 	_play_root.add_child(_boss_root)
-	_boss_name = _label("OVERPRESSURE CORE", _f_bebas, 46, COL_RED, HORIZONTAL_ALIGNMENT_CENTER)
+	_boss_name = _reg(
+		_label("OVERPRESSURE CORE", _f_bebas, 46, COL_RED, HORIZONTAL_ALIGNMENT_CENTER), 46
+	)
 	_outline(_boss_name, 8)
-	_place(_boss_name, 0, 0.0, 0.0, 1000.0, 46.0)
+	_place(_boss_name, 0, 0.0, 0.0, 1000.0, 44.0)
 	_boss_root.add_child(_boss_name)
 	var boss_bg := _plate(Color(0.02, 0.03, 0.05, 0.85))
-	_place(boss_bg, 0, 60.0, 50.0, 880.0, 18.0)
+	_place(boss_bg, 0, 60.0, 46.0, 880.0, 20.0)
 	_boss_root.add_child(boss_bg)
+	_boss_ghost = _rect(Color(1.0, 0.88, 0.7, 0.8))
+	_place(_boss_ghost, 0, 60.0, 46.0, 880.0, 20.0)
+	_boss_root.add_child(_boss_ghost)
 	_boss_fill = _rect(COL_RED)
-	_place(_boss_fill, 0, 60.0, 50.0, 880.0, 18.0)
+	_place(_boss_fill, 0, 60.0, 46.0, 880.0, 20.0)
 	_boss_root.add_child(_boss_fill)
-	_boss_phase = _label("", _f_mono, 18, COL_ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	for frac: float in [0.33, 0.66]:
+		var ph := _rect(Color(0.95, 0.97, 1.0, 0.75))
+		_place(ph, 0, 60.0 + 880.0 * frac - 1.5, 41.0, 3.0, 30.0)
+		_boss_root.add_child(ph)
+	var sh_bg := _plate(Color(0.02, 0.03, 0.05, 0.8))
+	_place(sh_bg, 0, 60.0, 72.0, 880.0, 10.0)
+	_boss_root.add_child(sh_bg)
+	for i in 5:
+		var shs := _rect(COL_CYAN)
+		_place(shs, 0, 60.0 + float(i) * 177.0, 72.0, 172.0, 10.0)
+		_boss_root.add_child(shs)
+		_boss_shield_segs.append(shs)
+	_boss_phase = _reg(_label("", _f_mono, 17, COL_ACCENT, HORIZONTAL_ALIGNMENT_CENTER), 17)
 	_outline(_boss_phase, 5)
-	_place(_boss_phase, 0, 0.0, 72.0, 1000.0, 24.0)
+	_place(_boss_phase, 0, 0.0, 86.0, 1000.0, 22.0)
 	_boss_root.add_child(_boss_phase)
 
-	_banner_label = _label("", _f_bebas, 84, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	# ---- navigation strip (top-centre pointer ticks to relays / zones; slides below boss bar)
+	_nav_root = Control.new()
+	_nav_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nav_root.anchor_left = 0.5
+	_nav_root.anchor_right = 0.5
+	_nav_root.anchor_top = 0.0
+	_nav_root.anchor_bottom = 0.0
+	_nav_root.offset_left = -500.0
+	_nav_root.offset_right = 500.0
+	_nav_root.offset_top = 28.0
+	_nav_root.offset_bottom = 68.0
+	_play_root.add_child(_nav_root)
+	var nav_line := _rect(Color(0.8, 0.86, 0.95, 0.28))
+	nav_line.position = Vector2(80.0, 24.0)
+	nav_line.size = Vector2(840.0, 2.0)
+	_nav_root.add_child(nav_line)
+	var nav_c := _rect(Color(0.8, 0.86, 0.95, 0.45))
+	nav_c.position = Vector2(498.0, 20.0)
+	nav_c.size = Vector2(4.0, 10.0)
+	_nav_root.add_child(nav_c)
+	for i in 6:
+		var slot := Control.new()
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.visible = false
+		slot.position = Vector2(0.0, 0.0)
+		slot.size = Vector2(120.0, 40.0)
+		_nav_root.add_child(slot)
+		var tick := _rect(COL_ACCENT)
+		tick.position = Vector2(58.0, 12.0)
+		tick.size = Vector2(4.0, 18.0)
+		slot.add_child(tick)
+		var lbl := _label("", _f_mono, 11, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		_outline(lbl, 3)
+		lbl.position = Vector2(0.0, 24.0)
+		lbl.size = Vector2(120.0, 16.0)
+		slot.add_child(lbl)
+		_nav_ticks.append({"root": slot, "tick": tick, "label": lbl, "x": 500.0, "has": false})
+
+	# ---- banner (chapter / wave announcements on a dark plate)
+	_banner_bg = _plate(Color(0.01, 0.015, 0.03, 0.58))
+	_place(_banner_bg, 4, -560.0, -306.0, 1120.0, 150.0)
+	_banner_bg.modulate.a = 0.0
+	_play_root.add_child(_banner_bg)
+	_banner_label = _reg(_label("", _f_bebas, 84, COL_TEXT, HORIZONTAL_ALIGNMENT_CENTER), 84)
 	_outline(_banner_label, 12)
-	_place(_banner_label, 4, -600.0, -300.0, 1200.0, 90.0)
+	_place(_banner_label, 4, -540.0, -300.0, 1080.0, 90.0)
 	_banner_label.modulate.a = 0.0
 	_play_root.add_child(_banner_label)
-	_banner_sub = _label("", _f_bebas, 34, COL_ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	_banner_sub = _reg(_label("", _f_bebas, 34, COL_ACCENT, HORIZONTAL_ALIGNMENT_CENTER), 34)
 	_outline(_banner_sub, 8)
-	_place(_banner_sub, 4, -600.0, -212.0, 1200.0, 40.0)
+	_place(_banner_sub, 4, -540.0, -212.0, 1080.0, 40.0)
 	_banner_sub.modulate.a = 0.0
 	_play_root.add_child(_banner_sub)
 
@@ -553,7 +861,7 @@ func _build_overlays() -> void:
 	_place(ctrl, 4, -640.0, 202.0, 1280.0, 96.0)
 	_title_root.add_child(ctrl)
 	_title_hint = _label(
-		"v2.2 · Godot 4.8 Forward+ / Vulkan · open districts + interplanetary transit · GPU compute particles · original assets",
+		"v3.0 · Godot 4.8 Forward+ / Vulkan · seeded procedural worlds ×3 planets · kinetic HUD · original assets",
 		_f_mono,
 		16,
 		COL_DIM,
@@ -607,6 +915,10 @@ func _build_overlays() -> void:
 	)
 	_place(ptxt, 4, -600.0, 20.0, 1200.0, 34.0)
 	_pause_root.add_child(ptxt)
+	_pause_seed_label = _label("RUN SEED —", _f_mono, 20, COL_CYAN, HORIZONTAL_ALIGNMENT_CENTER)
+	_outline(_pause_seed_label, 4)
+	_place(_pause_seed_label, 4, -600.0, 66.0, 1200.0, 30.0)
+	_pause_root.add_child(_pause_seed_label)
 
 	# --- RESULTS (defeat / victory) ---
 	_results_root = Control.new()
@@ -767,7 +1079,7 @@ func debug_transit_title() -> String:
 
 
 func debug_results_text() -> String:
-	return _results_title.text + " | " + _results_sub.text
+	return _results_title.text + " | " + _results_sub.text + " | " + _results_stats.text
 
 
 func _build_settings() -> void:
@@ -803,11 +1115,11 @@ func _build_settings() -> void:
 	_settings_root.add_child(close_b)
 	_style_button(close_b, _f_mono, 20)
 	_settings_content = VBoxContainer.new()
-	_settings_content.add_theme_constant_override("separation", 4)
-	_place(_settings_content, 0, 120.0, 200.0, 1720.0, 810.0)
+	_settings_content.add_theme_constant_override("separation", 2)
+	_place(_settings_content, 0, 120.0, 196.0, 1720.0, 810.0)
 	_settings_root.add_child(_settings_content)
 	_gpu_info_label = _label("", _f_mono, 14, COL_DIM)
-	_place(_gpu_info_label, 0, 120.0, 1044.0, 1720.0, 22.0)
+	_place(_gpu_info_label, 0, 120.0, 1016.0, 1720.0, 22.0)
 	_settings_root.add_child(_gpu_info_label)
 
 
@@ -926,13 +1238,13 @@ func _swarm_count() -> int:
 func _row() -> HBoxContainer:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 24)
-	r.custom_minimum_size = Vector2(1720.0, 42.0)
+	r.custom_minimum_size = Vector2(1720.0, 38.0)
 	return r
 
 
 func _row_label(text: String) -> Label:
-	var l := _label(text, _f_mono, 21, COL_TEXT)
-	l.custom_minimum_size = Vector2(620.0, 40.0)
+	var l := _label(text, _f_mono, 20, COL_TEXT)
+	l.custom_minimum_size = Vector2(620.0, 36.0)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return l
 
@@ -941,7 +1253,7 @@ func _add_option(text: String, options: Array, selected: int, cb: Callable) -> v
 	var r := _row()
 	r.add_child(_row_label(text))
 	var ob := OptionButton.new()
-	ob.custom_minimum_size = Vector2(520.0, 40.0)
+	ob.custom_minimum_size = Vector2(520.0, 36.0)
 	ob.focus_mode = Control.FOCUS_NONE
 	_style_button(ob, _f_mono, 20)
 	for o: Variant in options:
@@ -958,7 +1270,7 @@ func _add_check(text: String, value: bool, cb: Callable) -> void:
 	var cb_btn := CheckButton.new()
 	cb_btn.button_pressed = value
 	cb_btn.focus_mode = Control.FOCUS_NONE
-	cb_btn.custom_minimum_size = Vector2(120.0, 40.0)
+	cb_btn.custom_minimum_size = Vector2(120.0, 36.0)
 	cb_btn.toggled.connect(cb)
 	r.add_child(cb_btn)
 	_settings_content.add_child(r)
@@ -980,11 +1292,11 @@ func _add_slider(
 	sl.max_value = max_v
 	sl.step = step
 	sl.value = value
-	sl.custom_minimum_size = Vector2(560.0, 30.0)
+	sl.custom_minimum_size = Vector2(560.0, 28.0)
 	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sl.focus_mode = Control.FOCUS_NONE
 	var val_l := _label(fmt % value, _f_mono, 20, COL_ACCENT)
-	val_l.custom_minimum_size = Vector2(110.0, 40.0)
+	val_l.custom_minimum_size = Vector2(110.0, 36.0)
 	val_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sl.value_changed.connect(
 		func(v: float) -> void:
@@ -997,6 +1309,26 @@ func _add_slider(
 
 
 func _build_graphics_tab() -> void:
+	var motion_names: Array = ["FULL", "SUBTLE", "OFF"]
+	var cur_motion := str(Game.settings.get("hud_motion", "full"))
+	_add_option(
+		"HUD KINETIC MOTION",
+		motion_names,
+		Game.HUD_MOTION_NAMES.find(cur_motion),
+		func(idx: int) -> void:
+			Game.set_setting("hud_motion", Game.HUD_MOTION_NAMES[clampi(idx, 0, 2)])
+	)
+	_add_slider(
+		"HUD SCALE",
+		0.8,
+		1.3,
+		0.05,
+		float(Game.settings.get("hud_scale", 1.0)),
+		func(v: float) -> void:
+			Game.set_setting("hud_scale", v, false)
+			_apply_hud_scale(v),
+		"%.2fx"
+	)
 	_add_slider(
 		"FIELD OF VIEW (vertical, FOV)",
 		80.0,
@@ -1336,10 +1668,34 @@ func _refresh_title_buttons() -> void:
 				"  ·  ENDLESS BEST: WAVE %d / SCORE %d"
 				% [int(eb.get("waves", 0)), int(eb.get("score", 0))]
 			)
+		var seed_extra := ("  ·  RUN SEED %d" % _seed_shown) if _seed_shown > 0 else ""
 		_title_hint.text = (
-			"v2.2 · Godot 4.8 Forward+ / Vulkan · open districts + interplanetary transit · GPU compute particles · original assets"
+			"v3.0 · Godot 4.8 Forward+ / Vulkan · seeded procedural worlds ×3 planets · kinetic HUD · GPU particles · original assets"
+			+ seed_extra
 			+ extra
 		)
+
+
+## Sets the run seed shown on the title hint, pause menu and results screens.
+func set_seed(seed_value: int) -> void:
+	_seed_shown = seed_value
+	_refresh_title_buttons()
+	if _pause_seed_label != null:
+		_pause_seed_label.text = (
+			("RUN SEED  %d" % _seed_shown) if _seed_shown > 0 else "RUN SEED  —"
+		)
+
+
+func debug_title_hint_text() -> String:
+	return _title_hint.text if _title_hint != null else ""
+
+
+func debug_pause_seed_text() -> String:
+	return _pause_seed_label.text if _pause_seed_label != null else ""
+
+
+func debug_nature_text() -> String:
+	return _nature_label.text if _nature_label != null and _nature_label.visible else ""
 
 
 func debug_title_deploy_text() -> String:
@@ -1379,6 +1735,10 @@ func show_play() -> void:
 
 func show_pause(on: bool) -> void:
 	_pause_root.visible = on
+	if on and _pause_seed_label != null:
+		_pause_seed_label.text = (
+			("RUN SEED  %d" % _seed_shown) if _seed_shown > 0 else "RUN SEED  —"
+		)
 	if not on:
 		_settings_root.visible = false
 
@@ -1423,6 +1783,8 @@ func show_results(
 	)
 	if int(stats.get("relays", 0)) > 0:
 		stats_txt += "          RELAYS   %d" % int(stats.get("relays", 0))
+	if int(stats.get("seed", 0)) > 0:
+		stats_txt += "          SEED   %d" % int(stats.get("seed", 0))
 	if str(stats.get("best", "")) != "":
 		stats_txt += "\n" + str(stats.get("best", ""))
 	if body != "":
@@ -1442,29 +1804,89 @@ func tip(text: String, duration: float = 4.5) -> void:
 		_tip_bg.modulate.a = 1.0
 
 
+## Unified kinetic HUD event bus: style events, kills, objectives and quips all flow here.
+func push_feed(
+	text: String, sub: String = "", color: Color = COL_ACCENT, points: int = 0, key: String = ""
+) -> void:
+	if _feed == null:
+		return
+	_feed.push(text, sub, color, points, key, _hud_motion())
+
+
+func push_ticker(text: String, color: Color = COL_ACCENT) -> void:
+	if _feed == null:
+		return
+	_feed.push(text, "OBJECTIVE", color, 0, "ticker:" + text, _hud_motion())
+
+
 func update_relays(done: int, total: int) -> void:
 	if _relay_label == null:
 		return
-	if total <= 0:
-		_relay_label.visible = false
+	if total <= 0 or _relay_row == null:
+		if _relay_row != null:
+			_relay_row.visible = false
 		return
-	_relay_label.visible = true
+	_relay_row.visible = true
 	_relay_label.text = "RELAYS %d / %d" % [done, total]
 	_relay_label.add_theme_color_override("font_color", COL_CYAN if done >= total else COL_ACCENT)
+	var n := mini(_relay_icons.size(), total)
+	for i in _relay_icons.size():
+		var ic: Dictionary = _relay_icons[i]
+		var root := ic.root as Control
+		root.visible = i < n
+		if i >= n:
+			continue
+		if done > _relay_done_shown and i >= _relay_done_shown and i < done and not bool(ic.done):
+			ic.done = true
+			ic.anim = 0.0
+			ic.base_x = float(i) * 24.0
+		elif i >= done:
+			ic.done = false
+			ic.anim = -1.0
+			root.position = Vector2(float(i) * 24.0, 2.0)
+			root.modulate.a = 1.0
+			(ic.stem as ColorRect).modulate.a = 1.0
+			(ic.orb as ColorRect).modulate.a = 1.0
+			(ic.dead as ColorRect).modulate.a = 0.0
+		elif bool(ic.done) and float(ic.get("anim", -1.0)) < 0.0:
+			root.position = Vector2(float(i) * 24.0, 2.0)
+			root.modulate.a = 1.0
+			(ic.stem as ColorRect).modulate.a = 0.0
+			(ic.orb as ColorRect).modulate.a = 0.0
+			(ic.dead as ColorRect).modulate.a = 1.0
+	_relay_done_shown = done
+	_relay_total_shown = total
 
 
-func update_boss(title: String, frac: float, phase_text: String = "") -> void:
+func update_boss(
+	title: String, frac: float, phase_text: String = "", shield_frac: float = 1.0
+) -> void:
 	if _boss_root == null:
 		return
-	_boss_root.visible = true
+	frac = clampf(frac, 0.0, 1.0)
+	shield_frac = clampf(shield_frac, 0.0, 1.0)
+	if not _boss_root.visible:
+		_boss_root.visible = true
+		_boss_in = 0.0
+		_boss_ghost_frac = frac
+		_boss_frac = frac
+		_boss_shield_frac = shield_frac
+		_boss_ghost_t = 0.0
 	_boss_name.text = title
 	_boss_phase.text = phase_text
-	_boss_fill.offset_right = _boss_fill.offset_left + 880.0 * clampf(frac, 0.0, 1.0)
+	if frac < _boss_frac - 0.0001:
+		_boss_ghost_t = 0.4
+	_boss_frac = frac
+	if shield_frac <= 0.001 and _boss_shield_frac > 0.001:
+		_boss_shield_burst = 0.42
+	_boss_shield_frac = shield_frac
 
 
 func hide_boss() -> void:
 	if _boss_root != null:
 		_boss_root.visible = false
+	_boss_shield_burst = 0.0
+	_boss_in = 1.0
 
 
 func clear_subtitle() -> void:
@@ -1488,6 +1910,7 @@ func show_subtitle(speaker: String, text: String, duration: float = 3.0) -> void
 	_subtitle_t = duration
 
 
+## Centre announcement on a dark plate; also pushes a ticker line into the feed.
 func banner(text: String, sub: String = "", hold: float = 1.8, color: Color = COL_TEXT) -> void:
 	_banner_label.text = text
 	_banner_sub.text = sub
@@ -1495,36 +1918,142 @@ func banner(text: String, sub: String = "", hold: float = 1.8, color: Color = CO
 	_banner_t = hold
 	_banner_label.modulate.a = 1.0
 	_banner_sub.modulate.a = 1.0
+	if _banner_bg != null:
+		_banner_bg.modulate.a = 0.58
 	_banner_label.scale = Vector2(1.12, 1.12)
 	_banner_label.pivot_offset = _banner_label.size * 0.5
+	if _feed != null and text != "":
+		_feed.push(text, sub, color, 0, "banner", _hud_motion())
 
 
-func popup(text: String, points: float, color: Color = COL_ACCENT) -> void:
-	var l := _label(
-		("%s  +%d" % [text, int(points)]) if points > 0.0 else text,
-		_f_bebas,
-		36,
-		color,
-		HORIZONTAL_ALIGNMENT_RIGHT
+## Navigation strip (M3): directional ticks to relays / zones / objectives near the top edge.
+func update_nav(targets: Array, yaw: float, px: float, pz: float, boss: bool) -> void:
+	if _nav_root == null:
+		return
+	var fy := -sin(yaw)
+	var fz := -cos(yaw)
+	var ry := cos(yaw)
+	var rz := -sin(yaw)
+	var items: Array = []
+	for t: Dictionary in targets:
+		if bool(t.get("done", false)):
+			continue
+		var dx := float(t.get("x", 0.0)) - px
+		var dz := float(t.get("z", 0.0)) - pz
+		var d2 := dx * dx + dz * dz
+		if d2 < 9.0:
+			continue
+		var rel := atan2(dx * ry + dz * rz, dx * fy + dz * fz)
+		if absf(rel) > 2.35:
+			continue
+		var nx := 500.0 + clampf(rel / (PI * 0.75), -1.0, 1.0) * 430.0
+		items.append({"x": nx, "kind": str(t.get("kind", "zone")), "dist": sqrt(d2)})
+	items.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool: return float(a.dist) < float(b.dist)
 	)
-	_outline(l, 7)
-	l.modulate.a = 0.0
-	_popups.add_child(l)
-	var kept: Array[Control] = []
-	for c: Variant in _popup_items:
-		if is_instance_valid(c) and c is Control:
-			kept.append(c as Control)
-	_popup_items = kept
-	_popup_items.append(l)
-	var tw := l.create_tween()
-	tw.tween_property(l, "modulate:a", 1.0, 0.08)
-	tw.tween_interval(1.1)
-	tw.tween_property(l, "modulate:a", 0.0, 0.45)
-	tw.tween_callback(l.queue_free)
-	while _popup_items.size() > 6:
-		var old: Variant = _popup_items.pop_front()
-		if is_instance_valid(old):
-			(old as Control).queue_free()
+	for i in _nav_ticks.size():
+		var slot: Dictionary = _nav_ticks[i]
+		if i < items.size():
+			var it: Dictionary = items[i]
+			var kind := str(it.kind)
+			var col := COL_ACCENT
+			var label := "ZONE"
+			if kind == "relay":
+				col = Color(1.0, 0.56, 0.16)
+				label = "RELAY %dm" % int(round(float(it.dist)))
+			elif kind == "core":
+				col = Color(1.0, 0.86, 0.35)
+				label = "CORE %dm" % int(round(float(it.dist)))
+			else:
+				col = COL_CYAN
+				label = "ZONE %dm" % int(round(float(it.dist)))
+			slot.has = true
+			slot.target_x = float(it.x)
+			if not bool(slot.get("shown", false)):
+				slot.x = float(it.x)
+				slot.shown = true
+			(slot.tick as ColorRect).color = col
+			(slot.label as Label).text = label
+			(slot.label as Label).add_theme_color_override("font_color", col)
+		else:
+			slot.has = false
+	_nav_boss = boss
+
+
+func debug_feed_count() -> int:
+	return _feed.active_count() if _feed != null else 0
+
+
+func debug_feed_text(slot: int) -> String:
+	if _feed == null or slot < 0 or slot >= _feed.slots.size():
+		return ""
+	return str(_feed.slots[slot].get("text", ""))
+
+
+func debug_feed_find(key: String) -> String:
+	if _feed == null:
+		return ""
+	var i := _feed.find_key(key)
+	return str(_feed.slots[i].get("text", "")) if i >= 0 else ""
+
+
+func debug_feed_key_text(key: String) -> String:
+	return debug_feed_find(key)
+
+
+func debug_feed_key_offset(key: String) -> float:
+	if _feed == null:
+		return 0.0
+	var i := _feed.find_key(key)
+	if i < 0:
+		return 999.0
+	return _feed.row_offset(i, _hud_motion()).x
+
+
+func debug_feed_key_count(key: String) -> int:
+	if _feed == null:
+		return 0
+	var i := _feed.find_key(key)
+	return int(_feed.slots[i].count) if i >= 0 else 0
+
+
+func debug_feed_offset(slot: int) -> float:
+	if _feed == null or slot < 0 or slot >= _feed.slots.size():
+		return 0.0
+	return _feed.row_offset(slot, _hud_motion()).x
+
+
+func debug_feed_y(slot: int) -> float:
+	if _feed == null or slot < 0 or slot >= _feed.slots.size():
+		return 0.0
+	return float(_feed.slots[slot].get("y", 0.0))
+
+
+func debug_feed_y_target(slot: int) -> float:
+	if _feed == null or slot < 0 or slot >= _feed.slots.size():
+		return 0.0
+	return float(_feed.slots[slot].get("y_target", 0.0))
+
+
+func debug_hud_scale() -> float:
+	return _hud_scale
+
+
+func debug_rank_idx() -> int:
+	return _rank_idx_shown
+
+
+func debug_nav_visible_count() -> int:
+	var n := 0
+	for slot: Dictionary in _nav_ticks:
+		if bool(slot.get("has", false)):
+			n += 1
+	return n
+
+
+## Legacy entry point kept for compatibility: all style popups now flow through the feed bus.
+func popup(text: String, points: float, color: Color = COL_ACCENT) -> void:
+	push_feed(text, "", color, int(points), "popup:" + text)
 
 
 func hitmarker(kill: bool, weak: bool, blocked: bool) -> void:
@@ -1541,6 +2070,9 @@ func update_play(info: Dictionary) -> void:
 	var max_hp := float(info.max_hp)
 	_hp_num.text = str(int(ceil(hp)))
 	var frac := clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
+	_hp_frac_now = frac
+	if _low_hp <= 0.0 and frac < _hp_ghost_frac:
+		_hp_ghost_t = 0.4
 	_hp_fill.offset_right = _hp_fill.offset_left + 300.0 * frac
 	_hp_fill.color = (
 		COL_HP.lerp(Color(1.0, 0.75, 0.2), clampf((frac - 0.3) / 0.4, 0.0, 1.0))
@@ -1549,15 +2081,57 @@ func update_play(info: Dictionary) -> void:
 	)
 	_hp_num.add_theme_color_override("font_color", COL_TEXT if frac > 0.3 else COL_RED)
 	_low_hp = clampf((0.35 - frac) / 0.35, 0.0, 1.0)
+	if frac > _hp_ghost_frac:
+		_hp_ghost_frac = frac
+		_hp_ghost_t = 0.0
 	var dash := float(info.dash)
+	if bool(info.get("dash_flash", false)):
+		_dash_flash_t = 0.28
 	for i in _dash_pips.size():
 		var fill := clampf(dash - float(i), 0.0, 1.0)
-		_dash_pips[i].color = COL_CYAN if fill >= 1.0 else Color(0.2, 0.32, 0.42, 0.7)
+		var pc := COL_CYAN if fill >= 1.0 else Color(0.2, 0.32, 0.42, 0.7)
+		if _dash_flash_t > 0.0:
+			pc = pc.lerp(Color(1.0, 0.95, 0.75), clampf(_dash_flash_t / 0.28, 0.0, 1.0))
+		_dash_pips[i].color = pc
 		_dash_pips[i].modulate.a = 1.0 if fill <= 0.0 else (0.55 + 0.45 * fill)
 	_parry_label.text = "PARRY READY" if bool(info.parry_ready) else "PARRY ..."
 	_parry_label.add_theme_color_override(
 		"font_color", COL_CYAN if bool(info.parry_ready) else COL_DIM
 	)
+	# ---- pressure bar (M2): fills, boils at 100, shows VENT hint
+	_pressure_target = clampf(float(info.get("pressure", 0.0)), 0.0, 100.0)
+	var vent_ready := bool(info.get("vent_ready", _pressure_target >= 99.5))
+	_pressure_bar.visible = true
+	_pressure_fill.visible = true
+	_pressure_label.visible = true
+	_pressure_hint.visible = vent_ready
+	_pressure_hint.text = "[X] VENT OVERPRESSURE"
+	_pressure_label.text = (
+		"PRESSURE %d  ·  VENT READY" % int(round(_pressure_target))
+		if vent_ready
+		else "PRESSURE %d" % int(round(_pressure_target))
+	)
+	_pressure_label.add_theme_color_override(
+		"font_color", COL_ACCENT if not vent_ready else Color(1.0, 0.85, 0.4)
+	)
+	# ---- planet nature indicator (tide / squall / whiteout)
+	var nature: Dictionary = info.get("nature", {})
+	var has_nature := not nature.is_empty()
+	_nature_label.visible = has_nature
+	_nature_bar_bg.visible = has_nature
+	_nature_fill.visible = has_nature
+	if has_nature:
+		var n_active := bool(nature.get("active", false))
+		_nature_label.text = (
+			"%s  ·  %s" % [str(nature.get("label", "")), str(nature.get("value", ""))]
+		)
+		_nature_label.add_theme_color_override("font_color", COL_ACCENT if n_active else COL_CYAN)
+		_nature_fill.color = COL_ACCENT if n_active else COL_CYAN
+		_nature_bar_bg.color = Color(0.16, 0.1, 0.05, 0.85) if n_active else COL_BAR_BG
+		_nature_fill.offset_right = (
+			_nature_fill.offset_left + 240.0 * clampf(float(nature.get("frac", 0.0)), 0.0, 1.0)
+		)
+	# ---- top-left labels
 	var pfx := ""
 	if str(info.get("planet_name", "")) != "":
 		pfx = str(info.planet_name) + "  ·  "
@@ -1586,23 +2160,60 @@ func update_play(info: Dictionary) -> void:
 	_enemy_label.text = "HOSTILES %d" % int(info.alive)
 	_score_label.text = "SCORE %d" % int(info.score)
 	_inter_label.text = str(info.intermission_text)
-	var ri := int(info.rank_idx)
-	_rank_label.text = Style.RANKS[clampi(ri, 0, Style.RANKS.size() - 1)]
-	_rank_label.add_theme_color_override(
-		"font_color", Style.COLORS[clampi(ri, 0, Style.COLORS.size() - 1)]
+	# ---- kinetic rank panel
+	var ri := clampi(int(info.rank_idx), 0, Style.RANKS.size() - 1)
+	if ri != _rank_prev_idx:
+		if ri > _rank_prev_idx:
+			_rank_anim_scale = 1.25
+			_rank_flash = 0.4
+			_rank_streak_t = 0.34
+		elif ri < _rank_prev_idx:
+			_rank_shake = 0.32
+			_rank_bar_red = 0.4
+		_rank_prev_idx = ri
+	_rank_idx_shown = ri
+	_rank_label.text = Style.RANKS[ri]
+	var rc: Color = Style.COLORS[ri]
+	_rank_label.add_theme_color_override("font_color", rc)
+	var tier := clampf(float(info.tier_frac), 0.0, 1.0)
+	var seg_val := tier * 12.0
+	for i in _rank_segs.size():
+		var fill_amt := clampf(seg_val - float(i), 0.0, 1.0)
+		var sc := Color(0.14, 0.17, 0.22, 0.9)
+		if fill_amt > 0.01:
+			sc = rc if _rank_bar_red <= 0.0 else COL_RED
+			sc.a = 0.35 + 0.65 * fill_amt
+		_rank_segs[i].color = sc
+	_rank_ticks[0].color = Color(rc.r, rc.g, rc.b, 0.85)
+	_pressure_target = clampf(float(info.get("pressure", 0.0)), 0.0, 100.0)
+	_score_target = float(info.style_points)
+	if not _score_shown_init:
+		_score_shown = _score_target
+		_score_shown_init = true
+	var decaying := bool(info.get("decaying", false))
+	_decay_label.modulate.a = (
+		(0.55 + 0.45 * sin(_t * 8.0)) if (decaying and _style_decay_alpha_ok()) else 0.0
 	)
-	_style_fill.offset_right = _style_fill.offset_left + 260.0 * float(info.tier_frac)
-	_style_fill.color = Style.COLORS[clampi(ri, 0, Style.COLORS.size() - 1)]
-	_style_score.text = "STYLE %d" % int(info.style_points)
 
-	# --- weapon panel ---
+	# ---- weapon panel
 	var ws: Dictionary = info.weapon
-	_weapon_name.text = str(ws.name)
 	var idx := int(ws.index)
 	var mag := int(ws.mag)
 	var ammo := int(ws.ammo)
+	if idx != _weapon_present_idx:
+		if _weapon_present_idx >= 0:
+			_weapon_swap_t = 0.14
+		_weapon_present_idx = idx
+		_ammo_prev = ammo
+		_ammo_prev_idx = idx
+		_ammo_pop_t = 0.0
+		_weapon_name.text = str(ws.name)
+	elif idx in [0, 1, 3] and ammo < _ammo_prev and _ammo_prev_idx == idx:
+		_ammo_pop_t = 0.12
+	if idx in [0, 1, 3]:
+		_ammo_prev = ammo
+		_ammo_prev_idx = idx
 	if idx == 0:
-		# VULCAN plasma rifle: ammo count + overcharge burst readiness
 		_ammo_label.text = (
 			"RELOADING" if float(ws.reload_frac) >= 0.0 else ("%d / %d" % [ammo, mag])
 		)
@@ -1618,6 +2229,7 @@ func update_play(info: Dictionary) -> void:
 		var alt_k := 1.0 if alt_ready else clampf(1.0 - float(ws.alt_frac), 0.0, 1.0)
 		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * alt_k
 		_charge_fill.color = COL_CYAN if alt_ready else Color(0.25, 0.3, 0.36, 0.85)
+		_charge_run.visible = alt_ready
 		_charge_label.add_theme_color_override("font_color", COL_CYAN if alt_ready else COL_DIM)
 		_charge_label.text = (
 			"RMB OVERCHARGE READY (8 RDS)  ·  HOLD LMB FIRE"
@@ -1625,7 +2237,6 @@ func update_play(info: Dictionary) -> void:
 			else "HOLD LMB FIRE  ·  RMB OVERCHARGE CHARGING / NEEDS 8 RDS"
 		)
 	elif idx == 1:
-		# HAVOC rapid rocket launcher
 		_ammo_label.text = (
 			"RELOADING" if float(ws.reload_frac) >= 0.0 else ("%d / %d" % [ammo, mag])
 		)
@@ -1639,23 +2250,23 @@ func update_play(info: Dictionary) -> void:
 			_ammo_pips[i].color = COL_ACCENT if i < ammo else Color(0.18, 0.2, 0.24, 0.75)
 		_charge_bar.visible = false
 		_charge_fill.visible = false
+		_charge_run.visible = false
 		_charge_label.visible = true
 		_charge_label.add_theme_color_override("font_color", COL_CYAN)
 		_charge_label.text = "HOLD LMB RAPID ROCKETS  ·  RMB REMOTE DETONATE (AIRBURST)"
 	elif idx == 2:
-		# REAVER plasma cleaver
 		_ammo_label.text = "MELEE"
 		_ammo_label.add_theme_color_override("font_color", COL_ACCENT)
 		_ammo_pips_box.visible = false
 		_charge_bar.visible = true
 		_charge_fill.visible = true
+		_charge_run.visible = false
 		_charge_label.visible = true
 		_charge_fill.color = COL_ACCENT
 		_charge_label.add_theme_color_override("font_color", COL_ACCENT)
 		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * float(ws.melee_cd)
 		_charge_label.text = "LMB 3-HIT SLASH COMBO · DEFLECTS BOLTS · FINISHER LAUNCHES"
 	elif idx == 3:
-		# THUMPER kinetic projector
 		_ammo_label.text = "%d / %d" % [ammo, mag]
 		_ammo_label.add_theme_color_override("font_color", COL_ACCENT if ammo == 0 else COL_TEXT)
 		_ammo_pips_box.visible = true
@@ -1665,6 +2276,7 @@ func update_play(info: Dictionary) -> void:
 		var regen := float(ws.regen_frac)
 		_charge_bar.visible = regen >= 0.0
 		_charge_fill.visible = regen >= 0.0
+		_charge_run.visible = false
 		_charge_label.visible = true
 		_charge_fill.color = COL_CYAN
 		_charge_label.add_theme_color_override("font_color", COL_CYAN)
@@ -1681,6 +2293,50 @@ func update_play(info: Dictionary) -> void:
 	)
 	if _hint_bg != null:
 		_hint_bg.modulate.a = _hints_label.modulate.a
+	# ---- subtitles / tips priority: fade feed rows that would overlap the centre column
+	if _feed_root != null:
+		_feed_root.modulate.a = lerpf(
+			_feed_root.modulate.a,
+			0.45 if (_subtitle_t > 0.0 and _feed_scale_conflict()) else 1.0,
+			0.12
+		)
+
+
+func _style_decay_alpha_ok() -> bool:
+	return _hud_motion() != "off"
+
+
+func _feed_scale_conflict() -> bool:
+	return _hud_scale > 1.12
+
+
+func _feed_draw(delta: float) -> void:
+	if _feed == null or _feed_root == null:
+		return
+	var motion := _hud_motion()
+	_feed.pitch = 62.0 * _hud_scale
+	_feed.step(delta, motion)
+	for i in FEED_ROWS:
+		var row: Dictionary = _feed_rows[i]
+		var slot: Dictionary = _feed.slots[i]
+		var root := row.root as Control
+		if slot.is_empty():
+			root.visible = false
+			continue
+		root.visible = true
+		var off := _feed.row_offset(i, motion)
+		root.position = Vector2(off.x, float(slot.y) + off.y)
+		root.modulate.a = _feed.row_alpha(i, motion)
+		root.scale = Vector2.ONE * _feed.row_scale(i, motion)
+		root.pivot_offset = Vector2(380.0, 26.0)
+		var col: Color = slot.color
+		(row.bar as ColorRect).color = col
+		var big := row.big as Label
+		big.text = str(slot.text)
+		big.add_theme_color_override("font_color", col)
+		var sub := row.sub as Label
+		sub.text = str(slot.sub)
+		sub.visible = str(slot.sub) != ""
 
 
 func _process(delta: float) -> void:
@@ -1703,6 +2359,8 @@ func _process(delta: float) -> void:
 			if _tip_bg != null:
 				ttw.tween_property(_tip_bg, "modulate:a", 0.0, 0.4)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 2.4)
+	if _dash_flash_t > 0.0:
+		_dash_flash_t = maxf(0.0, _dash_flash_t - delta)
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("damage", _damage_flash)
 		_vignette_mat.set_shader_parameter("low_hp", _low_hp)
@@ -1716,5 +2374,190 @@ func _process(delta: float) -> void:
 			var tw := create_tween().set_parallel(true)
 			tw.tween_property(_banner_label, "modulate:a", 0.0, 0.35)
 			tw.tween_property(_banner_sub, "modulate:a", 0.0, 0.35)
+			if _banner_bg != null:
+				tw.tween_property(_banner_bg, "modulate:a", 0.0, 0.35)
 	if _banner_label.modulate.a > 0.01:
 		_banner_label.scale = _banner_label.scale.lerp(Vector2.ONE, 1.0 - exp(-10.0 * delta))
+	# ---- kinetic feed (pre-allocated rows, no runtime node creation)
+	_feed_draw(delta)
+	# ---- rank panel animation
+	_rank_anim_scale = lerpf(_rank_anim_scale, 1.0, 1.0 - exp(-16.0 * delta))
+	if _rank_anim_scale > 1.001 and _rank_label != null:
+		_rank_label.scale = Vector2.ONE * _rank_anim_scale
+	elif _rank_label != null and _rank_label.scale != Vector2.ONE:
+		_rank_label.scale = Vector2.ONE
+	_rank_flash = maxf(0.0, _rank_flash - delta * 2.6)
+	if _rank_label != null:
+		var f := _rank_flash
+		_rank_label.modulate = Color(1.0 + f * 0.8, 1.0 + f * 0.55, 1.0 + f * 0.25)
+		_rank_shake = maxf(0.0, _rank_shake - delta * 1.8)
+		_rank_label.rotation = sin(_t * 76.0) * _rank_shake * 0.12
+		if _rank_prev_idx > 0:
+			var rc: Color = Style.COLORS[clampi(_rank_prev_idx, 0, Style.COLORS.size() - 1)]
+			_rank_label.add_theme_color_override("font_color", rc.lerp(Color(1, 1, 1), f))
+	_rank_bar_red = maxf(0.0, _rank_bar_red - delta * 1.6)
+	if _rank_streak_t > 0.0:
+		_rank_streak_t = maxf(0.0, _rank_streak_t - delta)
+		var k := 1.0 - _rank_streak_t / 0.34
+		for i in _rank_streaks.size():
+			var st := _rank_streaks[i]
+			st.modulate.a = 0.9 * (1.0 - k)
+			_place(st, 1, 336.0 + k * 180.0 + float(i) * 10.0, 24.0 + float(i) * 28.0, 56.0, 3.0)
+	elif _rank_streaks.size() > 0 and _rank_streaks[0].modulate.a > 0.0:
+		for st2 in _rank_streaks:
+			st2.modulate.a = 0.0
+	# ---- score counter dot (lerp 0.15 s feel)
+	if _score_shown_init:
+		_score_shown = lerpf(_score_shown, _score_target, 1.0 - exp(-12.0 * delta))
+		if absf(_score_shown - _score_target) < 0.6:
+			_score_shown = _score_target
+		if _style_score != null:
+			_style_score.text = "STYLE %d" % int(round(_score_shown))
+	# ---- pressure bar smoothing + boil
+	_pressure_shown = lerpf(_pressure_shown, _pressure_target, 1.0 - exp(-14.0 * delta))
+	if _pressure_fill != null:
+		_pressure_fill.offset_right = (
+			_pressure_fill.offset_left + 300.0 * clampf(_pressure_shown / 100.0, 0.0, 1.0)
+		)
+		var ready := _pressure_target >= 99.5
+		var pc := COL_ACCENT
+		if ready:
+			pc = Color(1.0, 0.62, 0.22).lerp(Color(1.0, 0.95, 0.7), 0.5 + 0.5 * sin(_t * 16.0))
+		elif _pressure_target > 70.0:
+			pc = Color(1.0, 0.48, 0.16)
+		_pressure_fill.color = pc
+		_pressure_bar.modulate.a = 0.9 + 0.1 * sin(_t * 5.0)
+	if _pressure_hint != null:
+		_pressure_hint.modulate.a = 0.6 + 0.4 * sin(_t * 10.0)
+	# ---- hp ghost + low glow
+	if _hp_ghost_frac > 0.0 and _hp_ghost != null:
+		if _hp_ghost_frac > 1.0:
+			_hp_ghost_frac = 1.0
+		_hp_ghost.offset_right = _hp_ghost.offset_left + 300.0 * _hp_ghost_frac
+		_hp_ghost_t = maxf(0.0, _hp_ghost_t - delta)
+		if _hp_ghost_t <= 0.0:
+			_hp_ghost_frac = move_toward(_hp_ghost_frac, _hp_ghost_target_frac(), delta * 0.55)
+	_low_edge.modulate.a = (
+		((0.35 + 0.3 * sin(_t * 6.0)) * clampf(_low_hp, 0.0, 1.0))
+		if bool(Game.settings.get("screen_shake", true))
+		else 0.0
+	)
+	if _hp_fill != null and _low_hp > 0.0:
+		_hp_fill.modulate.a = 0.75 + 0.25 * sin(_t * 6.5)
+	elif _hp_fill != null:
+		_hp_fill.modulate.a = 1.0
+	# ---- weapon slide-in + ammo pop + overcharge running stripe
+	if _weapon_slide != null:
+		if _weapon_swap_t > 0.0:
+			_weapon_swap_t = maxf(0.0, _weapon_swap_t - delta)
+			var k := 1.0 - _weapon_swap_t / 0.14
+			var e := 1.0 - pow(1.0 - k, 3.0)
+			_weapon_slide.position = Vector2((1.0 - e) * 86.0, (1.0 - e) * 22.0)
+			_weapon_slide.modulate.a = e
+		elif _weapon_slide.position != Vector2.ZERO or _weapon_slide.modulate.a != 1.0:
+			_weapon_slide.position = Vector2.ZERO
+			_weapon_slide.modulate.a = 1.0
+	if _ammo_label != null:
+		if _ammo_pop_t > 0.0:
+			_ammo_pop_t = maxf(0.0, _ammo_pop_t - delta)
+			var k2 := 1.0 - _ammo_pop_t / 0.14
+			_ammo_label.scale = Vector2.ONE * (1.0 + 0.18 * sin(clampf(k2, 0.0, 1.0) * PI))
+		elif _ammo_label.scale != Vector2.ONE:
+			_ammo_label.scale = Vector2.ONE
+	if _charge_run != null and _charge_run.visible:
+		var fill_w := maxf(_charge_fill.offset_right - _charge_fill.offset_left, 8.0)
+		var span := maxf(fill_w - 44.0, 1.0)
+		var rx := fmod(_t * 220.0, span)
+		_charge_run.offset_left = _charge_fill.offset_left + rx
+		_charge_run.offset_right = _charge_run.offset_left + 44.0
+	# ---- relay icon fly-out animation
+	for i in _relay_icons.size():
+		var ic: Dictionary = _relay_icons[i]
+		if not bool(ic.done):
+			continue
+		var anim := float(ic.get("anim", -1.0))
+		if anim >= 0.0:
+			anim += delta
+			var k3 := clampf(anim / 0.32, 0.0, 1.0)
+			var root := ic.root as Control
+			root.position = Vector2(float(i) * 24.0 - 26.0 * k3, 2.0 + 6.0 * k3)
+			root.modulate.a = 1.0 - k3
+			(ic.stem as ColorRect).modulate.a = 1.0 - k3
+			(ic.orb as ColorRect).modulate.a = 1.0 - k3
+			(ic.dead as ColorRect).modulate.a = k3
+			if k3 >= 1.0:
+				ic.anim = -1.0
+				root.position = Vector2(float(i) * 24.0, 2.0)
+				root.modulate.a = 1.0
+				(ic.stem as ColorRect).modulate.a = 0.0
+				(ic.orb as ColorRect).modulate.a = 0.0
+				(ic.dead as ColorRect).modulate.a = 1.0
+	# ---- boss bar animation (slide-in, ghost damage, shield segments burst)
+	if _boss_root != null and _boss_root.visible:
+		_boss_in = move_toward(_boss_in, 1.0, delta / 0.18)
+		var be := 1.0 - pow(1.0 - _boss_in, 3.0)
+		_boss_root.offset_top = 92.0 - (1.0 - be) * 34.0
+		_boss_root.offset_bottom = 92.0 + 110.0 - (1.0 - be) * 34.0
+		_boss_root.modulate.a = be
+		_boss_fill.offset_right = _boss_fill.offset_left + 880.0 * clampf(_boss_frac, 0.0, 1.0)
+		if _boss_ghost_frac > _boss_frac:
+			_boss_ghost_t = maxf(0.0, _boss_ghost_t - delta)
+			if _boss_ghost_t <= 0.0:
+				_boss_ghost_frac = maxf(_boss_frac, _boss_ghost_frac - delta * 0.45)
+		else:
+			_boss_ghost_frac = _boss_frac
+		_boss_ghost.offset_right = (
+			_boss_ghost.offset_left + 880.0 * clampf(_boss_ghost_frac, 0.0, 1.0)
+		)
+		if _boss_shield_burst > 0.0:
+			_boss_shield_burst = maxf(0.0, _boss_shield_burst - delta)
+			var bk := 1.0 - _boss_shield_burst / 0.42
+			for i in _boss_shield_segs.size():
+				var sg := _boss_shield_segs[i]
+				sg.visible = true
+				sg.modulate.a = 1.0 - bk
+				_place(
+					sg,
+					0,
+					60.0 + float(i) * 177.0 - 26.0 * bk * float(i + 1),
+					72.0 + 12.0 * bk,
+					172.0,
+					10.0
+				)
+			if _boss_shield_burst <= 0.0:
+				for i in _boss_shield_segs.size():
+					var sg2 := _boss_shield_segs[i]
+					sg2.modulate.a = 1.0
+					sg2.visible = false
+					_place(sg2, 0, 60.0 + float(i) * 177.0, 72.0, 172.0, 10.0)
+		else:
+			var smax := clampf(_boss_shield_frac, 0.0, 1.0) * 5.0
+			for i in _boss_shield_segs.size():
+				var sg3 := _boss_shield_segs[i]
+				var sf := clampf(smax - float(i), 0.0, 1.0)
+				sg3.visible = sf > 0.02
+				sg3.offset_right = sg3.offset_left + 172.0 * sf
+				sg3.modulate.a = 1.0
+				sg3.position.y = 72.0
+	# ---- nav strip (slides under boss bar; ticks lerp horizontally)
+	_nav_y = lerpf(_nav_y, 208.0 if _nav_boss else 28.0, 1.0 - exp(-10.0 * delta))
+	if _nav_root != null:
+		_nav_root.offset_top = _nav_y
+		_nav_root.offset_bottom = _nav_y + 40.0
+		for i in _nav_ticks.size():
+			var slot: Dictionary = _nav_ticks[i]
+			var root := slot.root as Control
+			if bool(slot.get("has", false)):
+				root.visible = true
+				slot.x = lerpf(
+					float(slot.x), float(slot.get("target_x", 500.0)), 1.0 - exp(-9.0 * delta)
+				)
+				root.position = Vector2(float(slot.x) - 60.0, 0.0)
+				var edge := clampf(1.0 - (absf(float(slot.x) - 500.0) / 470.0) * 0.5, 0.35, 1.0)
+				root.modulate.a = edge
+			else:
+				root.visible = false
+
+
+func _hp_ghost_target_frac() -> float:
+	return _hp_frac_now

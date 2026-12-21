@@ -9,6 +9,37 @@ enum St { TITLE, PLAYING, VICTORY, DEFEATED, TRANSIT }
 const MAX_ALIVE := 8
 const SPAWN_WARN_TIME := 0.85
 const INTERMISSION_TIME := 4.5
+## Flavour lines shown under each kinetic feed headline.
+const STYLE_SUBS := {
+	"kill": "target down",
+	"kill_elite": "elite neutralized",
+	"kill_heavy": "heavy neutralized",
+	"boss_kill": "reactor core purged",
+	"parry": "reflect · heal +12",
+	"parry_kill": "deflect kill",
+	"wave_parry": "deflect shockwave · counterblast",
+	"wave_rider": "shockwave launch",
+	"wave_dash": "wave window dash",
+	"airburst": "rocket airburst",
+	"core_snipe": "core shot",
+	"weakpoint": "critical hit",
+	"double_kill": "2 fast kills",
+	"triple_kill": "3 fast kills",
+	"multi_kill": "multi-kill chain",
+	"close_call": "close call",
+	"wave_clear": "wave cleared",
+	"barrel_kill": "barrel chain",
+	"slam": "ground slam",
+	"slam_aerial": "aerial slam",
+	"blade_kill": "cleaver finisher",
+	"thump_kill": "thumper kill",
+	"relay": "pylon down · EMP",
+	"relay_overload": "overload zone 10s",
+	"pressure_vent": "overpressure vent",
+	"disarm": "part removed",
+	"line_rider": "mag-line wave rider",
+	"data_core": "poi archive · +15 pressure",
+}
 const ANN := "res://assets/audio/voice/announcer/"
 const SFX := "res://assets/audio/sfx/"
 const MUS := "res://assets/audio/music/"
@@ -75,6 +106,21 @@ var _quip_cd: Dictionary = {}
 var _quip_global_t := -100.0
 var _tip_cd: Dictionary = {}
 var relays_destroyed := 0
+var disarms := 0
+var wave_parries := 0
+var overloads := 0
+var data_cores := 0
+
+# procedural world / seeds (M3)
+var run_seed := 0
+var _prepared_chapter := -1
+var _prepared_seed := 0
+var _prepared_planet := ""
+var _prepared_layout: Dictionary = {}
+var _endless_planet := "arc9"
+var _endless_transit := false
+var _endless_next_wave := 1
+var _prop_marker: Dictionary = {}
 
 
 func _ready() -> void:
@@ -106,6 +152,10 @@ func _ready() -> void:
 	player.parry_succeeded.connect(_on_player_parry_succeeded)
 	player.wave_jumped.connect(_on_player_wave_jumped)
 	player.slammed.connect(_on_player_slammed)
+	player.pressure_vented.connect(_on_player_vented)
+	player.wave_dashed.connect(_on_player_wave_dashed)
+	player.line_rode.connect(_on_player_line_roded)
+	player.rescued.connect(_on_player_rescued)
 	hud = Hud.new()
 	hud.name = "Hud"
 	add_child(hud)
@@ -193,6 +243,68 @@ func _start_story(lines: Array, voice_name: String, first_delay: float) -> void:
 	_voice(voice_name, -1.0)
 
 
+# ------------------------------------------------------------------ seeds / procedural worlds (M3)
+func _random_seed() -> int:
+	return _rng.randi_range(100000, 999999)
+
+
+func _title_seed() -> int:
+	var sv := Game.load_game(0)
+	if sv.has("seed") and int(sv.get("seed", 0)) > 0:
+		return int(sv.seed)
+	return _random_seed()
+
+
+func _planet_template_chapter(planet_id: String) -> int:
+	match planet_id:
+		"kepler":
+			return 3
+		"vesta":
+			return 5
+	return 1
+
+
+## Generates + validates the procedural district for campaign chapter `n` with the current run seed.
+func _prepare_world(n: int) -> Dictionary:
+	var ch := Campaign.chapter(n - 1)
+	var planet_id := str(ch.planet)
+	var t0 := Time.get_ticks_msec()
+	var layout: Dictionary = WorldGen.generate(planet_id, run_seed, n)
+	var probs := WorldGen.validate(layout)
+	var ms := Time.get_ticks_msec() - t0
+	_prepared_chapter = n
+	_prepared_seed = run_seed
+	_prepared_planet = planet_id
+	_prepared_layout = layout
+	(
+		Dev
+		. log_event(
+			"world_generated",
+			{
+				"planet": planet_id,
+				"seed": run_seed,
+				"chapter": n,
+				"ms": ms,
+				"sig": int(layout.get("signature", 0)),
+				"valid": probs.is_empty(),
+				"problems": probs.slice(0, 3),
+			}
+		)
+	)
+	return layout
+
+
+func _ensure_prepared_world(n: int, planet_id: String) -> Dictionary:
+	if (
+		not _prepared_layout.is_empty()
+		and _prepared_chapter == n
+		and _prepared_seed == run_seed
+		and _prepared_planet == planet_id
+	):
+		return _prepared_layout
+	return _prepare_world(n)
+
+
 # ------------------------------------------------------------------ state transitions
 func go_title() -> void:
 	state = St.TITLE
@@ -204,11 +316,17 @@ func go_title() -> void:
 	arena.set_render_enabled(true)
 	if gpu_swarm != null:
 		gpu_swarm.visible = true
-	if ArenaLayout.world != "arc9":
+	if ArenaLayout.generated or ArenaLayout.world != "arc9":
 		ArenaLayout.use_world("arc9")
 		arena.load_world("arc9")
 		squad.nav = NavGrid.new()
 	_clear_world()
+	_endless_transit = false
+	_prepared_layout = {}
+	_prepared_chapter = -1
+	run_seed = _title_seed()
+	if hud != null:
+		hud.set_seed(run_seed)
 	chapter_complete = false
 	campaign_finished = false
 	_mode = "campaign"
@@ -241,30 +359,47 @@ func go_title() -> void:
 
 ## Starts the campaign at chapter `chapter` (1..6); < 0 = continue from save (or chapter 1).
 ## Plays the interplanetary transit cutscene before the drop (unless Dev.skip_transit).
-func start_game(chapter: int = -1, plus_mode: bool = false) -> void:
+func start_game(chapter: int = -1, plus_mode: bool = false, seed_override: int = -1) -> void:
 	_mode = "campaign"
 	ng_plus = plus_mode
+	if seed_override > 0:
+		run_seed = seed_override
+	elif plus_mode:
+		var ns := Game.get_ng_seed()
+		run_seed = ns if ns > 0 else _random_seed()
 	if chapter < 0:
-		chapter = _unlocked_chapter()
+		var sv := Game.load_game(0)
+		chapter = clampi(int(sv.get("chapter", 1)), 1, Campaign.CHAPTER_COUNT)
+		if sv.has("seed") and int(sv.get("seed", 0)) > 0:
+			run_seed = int(sv.seed)
+	if run_seed <= 0:
+		run_seed = _random_seed()
 	chapter = clampi(chapter, 1, Campaign.CHAPTER_COUNT)
+	if hud != null:
+		hud.set_seed(run_seed)
 	if Dev.skip_transit:
 		_start_chapter_run(chapter)
 	else:
 		_begin_transit_to(chapter)
 
 
-## New Game+: replays the whole campaign with tougher enemies and higher aggression.
+## New Game+: replays the whole campaign with tougher enemies and higher aggression (new seed).
 func start_ng_plus() -> void:
-	Game.save_game({"chapter": 1, "planet": "arc9"}, 0)
-	start_game(1, true)
+	run_seed = Game.get_ng_seed()
+	if run_seed <= 0:
+		run_seed = _random_seed()
+	Game.save_game({"chapter": 1, "planet": "arc9", "seed": run_seed}, 0)
+	start_game(1, true, run_seed)
 
 
-## Endless mode over the open city: escalating procedural waves across both districts,
-## elites from wave 4 and a saved best wave / score.
+## Endless mode: random planet + seed, escalating waves; every 5 waves the sector shifts (transit).
 func start_endless() -> void:
 	_mode = "endless"
 	ng_plus = false
-	_start_chapter_run(1)
+	_endless_transit = false
+	_endless_planet = Campaign.PLANET_ORDER[_rng.randi_range(0, Campaign.PLANET_ORDER.size() - 1)]
+	run_seed = _random_seed()
+	_start_chapter_run(_planet_template_chapter(_endless_planet))
 	wave_active = false
 	wave_events = []
 	wave_event_idx = 0
@@ -275,17 +410,22 @@ func start_endless() -> void:
 		hud.clear_subtitle()
 	hud.banner(
 		"ENDLESS MODE",
-		"OPEN CITY SURVIVAL — BEST WAVE %d" % int(Game.get_best(0, "endless").get("waves", 0)),
+		(
+			"SHIFTING SECTORS — BEST WAVE %d · SEED %d"
+			% [int(Game.get_best(0, "endless").get("waves", 0)), run_seed]
+		),
 		2.6,
 		Hud.COL_ACCENT
 	)
 	_begin_intermission(1.8, 1)
 
 
-## Training range: free roam in a quiet district with respawning dummies of every archetype.
+## Training range: free roam in a quiet district (fixed seed 1337) with respawning dummies.
 func start_training() -> void:
 	_mode = "training"
 	ng_plus = false
+	_endless_transit = false
+	run_seed = 1337
 	_start_chapter_run(1)
 	wave = 0
 	wave_active = false
@@ -299,7 +439,7 @@ func start_training() -> void:
 		hud.hide_boss()
 		hud.banner(
 			"TRAINING RANGE",
-			"FREE ROAM · SHOOT · PARRY · PRACTICE MOVEMENT · Q = TITLE",
+			"FREE ROAM · SEED 1337 · SHOOT · PARRY · PRACTICE MOVEMENT · Q = TITLE",
 			3.4,
 			Hud.COL_CYAN
 		)
@@ -415,6 +555,7 @@ func _begin_transit_to(n: int) -> void:
 		if n > 1
 		else {"name": "ORBIT", "kind": "HIGH ANCHORAGE", "tag": "INSERTION VECTOR"}
 	)
+	_prepare_world(n)
 	transit.begin(from_id, to_id, inter)
 	(
 		hud
@@ -437,6 +578,19 @@ func _begin_transit_to(n: int) -> void:
 
 
 func _finish_transit() -> void:
+	if _endless_transit:
+		_endless_transit = false
+		if transit != null:
+			transit.end()
+		if hud != null:
+			hud.hide_transit()
+		var etarget := _planet_template_chapter(_endless_planet)
+		_start_chapter_run(etarget, true)
+		Dev.log_event(
+			"endless_arrived",
+			{"planet": _endless_planet, "wave": _endless_next_wave, "seed": run_seed}
+		)
+		return
 	var target := _transit_target_chapter
 	if transit != null:
 		transit.end()
@@ -446,7 +600,7 @@ func _finish_transit() -> void:
 	_start_chapter_run(target)
 
 
-func _start_chapter_run(n: int) -> void:
+func _start_chapter_run(n: int, resume_endless: bool = false) -> void:
 	n = clampi(n, 1, Campaign.CHAPTER_COUNT)
 	var ch := Campaign.chapter(n - 1)
 	var planet_id := str(ch.planet)
@@ -462,15 +616,17 @@ func _start_chapter_run(n: int) -> void:
 	if hud != null:
 		hud.hide_transit()
 	_clear_world()
-	_reset_stats()
+	if not resume_endless:
+		_reset_stats()
 	wave = 0
 	wave_active = false
 	wave_events = []
 	wave_event_idx = 0
 	pending_spawns.clear()
 	_subtitle_queue.clear()
-	# swap to the chapter's planet open world (fresh props/barrels) + rebuild navigation
-	ArenaLayout.use_world(planet_id)
+	# procedural district for (planet, run seed, chapter); prepared during transit when possible
+	var layout := _ensure_prepared_world(n, planet_id)
+	ArenaLayout.use_layout(layout)
 	arena.set_render_enabled(true)
 	arena.load_world(planet_id)
 	if gpu_swarm != null:
@@ -483,7 +639,11 @@ func _start_chapter_run(n: int) -> void:
 	arena.set_holo_text(str(ch.get("holo", "")))
 	arena.set_holograms_visible(true)
 	arena.apply_graphics(Game.settings)
-	player.hp = 100.0
+	if resume_endless:
+		player.hp = clampf(player.hp + 30.0, 0.0, player.max_hp)
+		relays_destroyed = 0
+	else:
+		player.hp = 100.0
 	player.alive = true
 	player.training_mode = _mode == "training"
 	player.velocity = Vector3.ZERO
@@ -492,33 +652,60 @@ func _start_chapter_run(n: int) -> void:
 	var z: Dictionary = ArenaLayout.zone(int(ch.zone))
 	player.teleport(Vector3(float(z.spawn_x), 0.06, float(z.spawn_z)), float(z.spawn_yaw))
 	player.aim_at(Vector3(float(z.cx), 1.3, float(z.cz)))
-	player.weapons.reset_loadout()
+	if not resume_endless:
+		player.weapons.reset_loadout()
 	player.set_active(true)
 	title_cam.current = false
 	player.camera.current = true
+	hud.set_seed(run_seed)
 	hud.show_play()
 	Audio.play_sfx(SFX + "ui_start.wav", -2.0)
 	var track := MUS + "combat_%s.ogg" % planet_id
 	Audio.play_music(track if ResourceLoader.exists(track) else MUS + "combat_loop.ogg", 1.4)
 	var planet_name := str(Campaign.planet(planet_id).name)
+	hud.update_relays(0, ArenaLayout.relays.size())
+	if resume_endless:
+		hud.banner(
+			"ENDLESS  ·  WAVE %02d" % _endless_next_wave,
+			"SECTOR %s  ·  SEED %d" % [planet_name, run_seed],
+			2.4,
+			Hud.COL_CYAN
+		)
+		_begin_intermission(2.0, _endless_next_wave, true)
+		Dev.log_event(
+			"endless_sector",
+			{
+				"planet": planet_id,
+				"seed": run_seed,
+				"wave": _endless_next_wave,
+				"sig": ArenaLayout.layout_sig
+			}
+		)
+		return
 	var mod_name := str(ch.get("modifier", ""))
+	var seed_note := ("  ·  SEED %d" % run_seed) if _mode == "campaign" else ""
 	hud.banner(
 		"CHAPTER %02d  ·  %s" % [n, planet_name],
-		str(ch.title) + (("  ·  " + mod_name) if mod_name != "" else ""),
+		str(ch.title) + (("  ·  " + mod_name) if mod_name != "" else "") + seed_note,
 		3.2,
 		Hud.COL_ACCENT
 	)
-	hud.update_relays(0, ArenaLayout.relays.size())
 	_start_story(ch.get("intro", []), str(ch.get("voice_in", "")), 2.8)
 	_begin_intermission(2.6, 1, true)
-	Dev.log_event(
-		"chapter_started",
-		{
-			"chapter": n,
-			"planet": planet_id,
-			"zone": int(ch.zone),
-			"spawn": [float(z.spawn_x), float(z.spawn_z)]
-		}
+	(
+		Dev
+		. log_event(
+			"chapter_started",
+			{
+				"chapter": n,
+				"planet": planet_id,
+				"zone": int(ch.zone),
+				"spawn": [float(z.spawn_x), float(z.spawn_z)],
+				"seed": run_seed,
+				"sig": ArenaLayout.layout_sig,
+				"mode": _mode,
+			}
+		)
 	)
 
 
@@ -543,6 +730,10 @@ func _reset_stats() -> void:
 	_tip_cd.clear()
 	_quip_global_t = -100.0
 	relays_destroyed = 0
+	disarms = 0
+	wave_parries = 0
+	overloads = 0
+	data_cores = 0
 	if hud != null:
 		hud.update_relays(0, ArenaLayout.relays.size())
 		hud.hide_boss()
@@ -579,8 +770,13 @@ func _stats() -> Dictionary:
 		"wave_jumps": wave_jumps,
 		"airbursts": airbursts,
 		"slams": slams,
+		"disarms": disarms,
+		"wave_parries": wave_parries,
+		"overloads": overloads,
+		"data_cores": data_cores,
 		"relays": relays_destroyed,
 		"time": "%d:%02d" % [int(run_time) / 60, int(run_time) % 60],
+		"seed": run_seed,
 	}
 
 
@@ -751,13 +947,83 @@ func _on_wave_cleared() -> void:
 	)
 	if _mode == "endless":
 		_voice("vo_clear", -2.0)
-		_begin_intermission(3.0, wave + 1)
+		if wave > 0 and wave % 5 == 0:
+			_begin_endless_transit()
+		else:
+			_begin_intermission(3.0, wave + 1)
 		return
 	if wave >= _chapter_waves().size():
 		_on_chapter_cleared()
 	else:
 		_voice("vo_clear", -2.0)
 		_begin_intermission(INTERMISSION_TIME, wave + 1)
+
+
+## Endless sector shift: new planet + seed, short transit, next wave continues with score intact.
+func _begin_endless_transit(planet_override: String = "", seed_override: int = -1) -> void:
+	var from_planet := _endless_planet
+	var next_planet := planet_override
+	if not Campaign.PLANET_ORDER.has(next_planet):
+		next_planet = from_planet
+		for _try in 8:
+			next_planet = Campaign.PLANET_ORDER[_rng.randi_range(
+				0, Campaign.PLANET_ORDER.size() - 1
+			)]
+			if next_planet != from_planet:
+				break
+	_endless_planet = next_planet
+	_endless_next_wave = wave + 1
+	_endless_transit = true
+	run_seed = seed_override if seed_override > 0 else _random_seed()
+	wave_active = false
+	pending_spawns.clear()
+	_clear_world()
+	state = St.TRANSIT
+	paused = false
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	squad.combat_active = false
+	_subtitle_queue.clear()
+	player.set_active(false)
+	player.camera.current = false
+	title_cam.current = false
+	arena.set_render_enabled(false)
+	if gpu_swarm != null:
+		gpu_swarm.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var to_ch := _planet_template_chapter(next_planet)
+	_prepare_world(to_ch)
+	var to_p: Dictionary = Campaign.planet(next_planet)
+	var from_p: Dictionary = Campaign.planet(from_planet)
+	transit.begin(from_planet, next_planet, false)
+	(
+		hud
+		. show_transit(
+			{
+				"kind": "ENDLESS  ·  SECTOR SHIFT",
+				"from": from_p,
+				"to": to_p,
+				"chapter": to_ch,
+				"title": "ENDLESS  ·  WAVE %02d" % _endless_next_wave,
+				"place": "RANDOMIZED SECTOR  ·  SEED %d" % run_seed,
+			}
+		)
+	)
+	Audio.stop_music(0.6)
+	Audio.play_sfx(SFX + "ui_start.wav", -4.0, 0.7)
+	hud.set_seed(run_seed)
+	(
+		Dev
+		. log_event(
+			"endless_transit",
+			{
+				"from": from_planet,
+				"to": next_planet,
+				"seed": run_seed,
+				"wave": _endless_next_wave,
+			}
+		)
+	)
 
 
 func _on_chapter_cleared() -> void:
@@ -800,7 +1066,7 @@ func _on_chapter_cleared() -> void:
 		chapter_complete = false
 		_voice("vo_ch%d_outro" % (chapter_idx + 1), 0.0)
 		Game.clear_save(0)
-		Game.unlock_ng_plus()
+		Game.unlock_ng_plus(run_seed + 1)
 		hud.show_results(
 			true,
 			res_stats,
@@ -813,7 +1079,9 @@ func _on_chapter_cleared() -> void:
 	else:
 		chapter_complete = true
 		var next_ch := Campaign.chapter(chapter_idx + 1)
-		Game.save_game({"chapter": chapter_idx + 2, "planet": str(next_ch.planet)}, 0)
+		Game.save_game(
+			{"chapter": chapter_idx + 2, "planet": str(next_ch.planet), "seed": run_seed}, 0
+		)
 		_voice("vo_ch%d_outro" % (chapter_idx + 1), 0.0)
 		var next_planet: Dictionary = Campaign.planet(str(next_ch.planet))
 		var travel := (
@@ -833,6 +1101,20 @@ func _on_chapter_cleared() -> void:
 			),
 			"CLICK / ENTER — NEXT CHAPTER          Q — TITLE"
 		)
+
+
+func _on_player_rescued() -> void:
+	if hud != null:
+		hud.push_feed("SIGNAL RESYNCED", "fell out of bounds · rescued", Hud.COL_CYAN, 0, "rescue")
+	Dev.log_event("player_rescued", {"x": player.global_position.x, "z": player.global_position.z})
+
+
+## Data core collected (procedural POI): style + pressure + nav target done.
+func on_data_core_collected(pos: Vector3, poi_index: int) -> void:
+	data_cores += 1
+	player.add_pressure(15.0, "data_core")
+	add_style("data_core", "DATA CORE")
+	Dev.log_event("data_core", {"pos": [pos.x, pos.z], "poi": poi_index, "total": data_cores})
 
 
 func _on_player_died() -> void:
@@ -927,7 +1209,7 @@ func _advance_chapter() -> void:
 	if _mode != "campaign":
 		return
 	if chapter_idx + 1 < Campaign.CHAPTER_COUNT:
-		start_game(chapter_idx + 2, ng_plus)
+		start_game(chapter_idx + 2, ng_plus, run_seed)
 
 
 # ------------------------------------------------------------------ style / score
@@ -951,10 +1233,20 @@ func add_style(key: String, text: String = "") -> void:
 	_update_rank()
 	if rank_idx > before:
 		Audio.play_sfx(SFX + "rank_up.wav", -4.0, 1.0 + 0.06 * float(rank_idx))
-	hud.popup(
-		text if text != "" else key.to_upper().replace("_", " "),
-		pts,
-		Style.COLORS[clampi(rank_idx, 0, Style.COLORS.size() - 1)]
+		hud.push_feed(
+			"RANK UP  %s" % Style.RANKS[rank_idx],
+			"style tier promoted",
+			Style.COLORS[clampi(rank_idx, 0, Style.COLORS.size() - 1)],
+			0,
+			"rank_up_%d" % rank_idx
+		)
+	var label_text := text if text != "" else key.to_upper().replace("_", " ")
+	hud.push_feed(
+		label_text,
+		str(STYLE_SUBS.get(key, "")),
+		Style.COLORS[clampi(rank_idx, 0, Style.COLORS.size() - 1)],
+		int(round(pts)),
+		key
 	)
 
 
@@ -969,9 +1261,62 @@ func on_player_parry(_attack_pos: Vector3, _source: Node = null) -> void:
 
 func _on_player_parry_succeeded() -> void:
 	parries += 1
+	player.add_pressure(15.0, "parry")
 	add_style("parry", "PARRY")
 	_quip("parry")
 	Dev.log_event("parry", {"total": parries})
+
+
+func _on_player_vented() -> void:
+	add_style("pressure_vent", "OVERPRESSURE")
+	Dev.log_event("pressure_vent", {"pos": [player.global_position.x, player.global_position.z]})
+
+
+func _on_player_wave_dashed() -> void:
+	player.add_pressure(8.0, "wave_dash")
+	add_style("wave_dash", "WAVE DASH")
+	Dev.log_event("wave_dash", {"dash": player._dash_charges})
+
+
+func _on_player_line_roded() -> void:
+	player.add_pressure(15.0, "line_rider")
+	add_style("line_rider", "LINE RIDER")
+	Dev.log_event("line_rider", {"pos": [player.global_position.x, player.global_position.z]})
+
+
+## Called by Shockwave when the player parries an incoming enemy shockwave (M2).
+func on_wave_parried(pos: Vector3, _wave: Node = null) -> void:
+	wave_parries += 1
+	player.add_pressure(25.0, "wave_parry")
+	add_style("wave_parry", "WAVE PARRY")
+	hitstop(0.055)
+	slowmo(0.35, 0.3)
+	Dev.log_event("wave_parry", {"pos": [pos.x, pos.z], "total": wave_parries})
+
+
+## Called by BotBase when a disarmable part breaks (M2).
+func on_bot_disarmed(bot: Node, part: String) -> void:
+	disarms += 1
+	player.add_pressure(15.0, "disarm")
+	add_style("disarm", "DISARMED")
+	Dev.log_event(
+		"disarm",
+		{
+			"kind": str(bot.get("kind")),
+			"part": part,
+			"total": disarms,
+			"pos": (bot as Node3D).global_position if bot is Node3D else Vector3.ZERO
+		}
+	)
+
+
+## Called by RelayOverload when the 10 s overload zone activates (M2).
+func on_relay_overloaded(pos: Vector3, credit: bool) -> void:
+	overloads += 1
+	if credit:
+		player.add_pressure(20.0, "relay_overload")
+		add_style("relay_overload", "RELAY OVERLOAD")
+	Dev.log_event("relay_overload", {"pos": [pos.x, pos.z], "credit": credit, "total": overloads})
 
 
 func _on_player_slammed(_power: float, height: float) -> void:
@@ -986,6 +1331,7 @@ func _on_player_slammed(_power: float, height: float) -> void:
 
 func _on_player_wave_jumped() -> void:
 	wave_jumps += 1
+	player.add_pressure(12.0, "wave_jump")
 	add_style("wave_rider", "WAVE RIDER")
 	_quip("waverider")
 	Dev.log_event("wave_jump", {"total": wave_jumps})
@@ -993,6 +1339,8 @@ func _on_player_wave_jumped() -> void:
 
 func _on_player_damaged(amount: float, _info: Dictionary) -> void:
 	hud.damage_flash(amount)
+	if not player.training_mode:
+		player.add_pressure(8.0, "damage")
 	if player.hp > 0.0 and player.hp <= 30.0:
 		_quip("lowhp", 20.0)
 
@@ -1030,8 +1378,9 @@ func _on_menu_action(action: String) -> void:
 					start_game()
 		"new_run":
 			if state == St.TITLE:
-				Game.save_game({"chapter": 1, "planet": "arc9"}, 0)
-				start_game(1)
+				run_seed = _random_seed()
+				Game.save_game({"chapter": 1, "planet": "arc9", "seed": run_seed}, 0)
+				start_game(1, false, run_seed)
 		"endless":
 			if state == St.TITLE:
 				start_endless()
@@ -1138,6 +1487,10 @@ func on_bot_killed(bot: Node, info: Dictionary) -> void:
 		add_style("blade_kill", "REAVER KILL")
 	elif wk == "slam":
 		add_style("thump_kill", "SLAM KILL")
+		player.add_pressure(12.0, "slam_kill")
+	elif wk == "slam_aerial":
+		add_style("thump_kill", "SLAM KILL")
+		player.add_pressure(15.0, "slam_kill")
 	elif wk == "thump" or wk == "launch":
 		add_style("thump_kill", "THUMP KILL")
 	if bool(info.get("weakpoint", false)):
@@ -1153,6 +1506,7 @@ func on_bot_killed(bot: Node, info: Dictionary) -> void:
 func on_rocket_detonated(_at: Vector3, airburst: bool, owner: Node) -> void:
 	if airburst and owner == player:
 		airbursts += 1
+		player.add_pressure(10.0, "airburst")
 		add_style("airburst", "AIRBURST")
 
 
@@ -1389,11 +1743,59 @@ func _hud_update() -> void:
 				"crosshair_spread": spread,
 				"mode": _mode,
 				"ng_plus": ng_plus,
+				"pressure": player.pressure,
+				"vent_ready": player.vent_ready(),
+				"dash_flash": player._dash_flash_t > 0.0,
+				"decaying": _style_idle > 2.6 and style_points > 0.0,
 				"endless_best":
 				int(Game.get_best(0, "endless").get("waves", 0)) if _mode == "endless" else 0,
+				"nature": arena.nature_hud(),
+				"seed": run_seed,
 			}
 		)
 	)
+	hud.update_nav(
+		_nav_targets(),
+		player._yaw,
+		player.global_position.x,
+		player.global_position.z,
+		boss != null
+	)
+
+
+func _nav_targets() -> Array:
+	var out: Array = []
+	for r: Node in get_tree().get_nodes_in_group("relays"):
+		if r is Node3D and bool(r.get("alive")):
+			(
+				out
+				. append(
+					{
+						"kind": "relay",
+						"x": (r as Node3D).global_position.x,
+						"z": (r as Node3D).global_position.z,
+						"done": false,
+					}
+				)
+			)
+	if ArenaLayout.zones.size() > 0:
+		for zi in ArenaLayout.zones.size():
+			var z: Dictionary = ArenaLayout.zone(zi)
+			out.append({"kind": "zone", "x": float(z.cx), "z": float(z.cz), "done": false})
+	for p: Variant in ArenaLayout.pois:
+		if p is Dictionary:
+			(
+				out
+				. append(
+					{
+						"kind": str(p.get("kind", "core")),
+						"x": float(p.x),
+						"z": float(p.z),
+						"done": bool(p.get("taken", false)),
+					}
+				)
+			)
+	return out
 
 
 # ------------------------------------------------------------------ debug / playtest hooks
@@ -1438,11 +1840,23 @@ func get_state() -> Dictionary:
 		"transit_progress": transit.progress() if transit != null else 0.0,
 		"relays_destroyed": relays_destroyed,
 		"relays_total": ArenaLayout.relays.size(),
+		"disarms": disarms,
+		"wave_parries": wave_parries,
+		"overloads": overloads,
+		"data_cores": data_cores,
+		"pressure": player.pressure,
+		"vent_ready": player.vent_ready(),
+		"tether": player.tether_active,
 		"difficulty": Game.difficulty(),
 		"mode": _mode,
 		"ng_plus": ng_plus,
 		"best_chapter": Game.get_best(chapter_idx + 1, "campaign"),
 		"best_endless": Game.get_best(0, "endless"),
+		"seed": run_seed,
+		"signature": ArenaLayout.layout_sig,
+		"generated": ArenaLayout.generated,
+		"endless_planet": _endless_planet,
+		"nature": arena.debug_nature(),
 	}
 
 
@@ -1947,3 +2361,369 @@ func debug_probe_ray(x: float, y: float, z: float) -> String:
 		if not hit.is_empty()
 		else "no hit"
 	)
+
+
+func debug_pressure() -> float:
+	return player.pressure
+
+
+func debug_add_pressure(v: float) -> void:
+	player.add_pressure(v, "debug")
+
+
+func debug_vent() -> bool:
+	return player.vent_pressure()
+
+
+func debug_tether_to(x: float, y: float, z: float) -> void:
+	player.start_tether_to(Vector3(x, y, z))
+
+
+func debug_tether_active() -> bool:
+	return player.tether_active
+
+
+func debug_disarm_bot(index: int, part: String = "") -> bool:
+	var bots := squad.alive_bots()
+	if index < 0 or index >= bots.size():
+		return false
+	var b := bots[index]
+	var p := part if part != "" else b.default_part()
+	return b.apply_part_damage(p, 99999.0)
+
+
+func debug_bot_part_alive(index: int, part: String) -> bool:
+	var bots := squad.alive_bots()
+	if index < 0 or index >= bots.size():
+		return false
+	return bots[index].part_alive(part)
+
+
+func debug_bot_speed(index: int = 0) -> float:
+	var bots := squad.alive_bots()
+	return bots[index].move_speed if index >= 0 and index < bots.size() else -1.0
+
+
+func debug_spawn_overload(x: float, z: float, auto: bool = true) -> void:
+	var ro := RelayOverload.new()
+	ro.setup(Vector3(x, 0.0, z), auto, true)
+	entities.add_child(ro)
+
+
+func debug_move_to_relay(index: int) -> bool:
+	var relays := get_tree().get_nodes_in_group("relays")
+	if index < 0 or index >= relays.size():
+		return false
+	var r := relays[index] as Node3D
+	player.teleport(Vector3(r.global_position.x + 1.2, 0.06, r.global_position.z), 0.0)
+	player._pitch = 0.0
+	player.head.rotation.x = 0.0
+	return true
+
+
+func debug_wave_dash_cd() -> float:
+	return player._wave_dash_cd
+
+
+func debug_open_wave_window() -> void:
+	player._wave_window = Player.WAVE_JUMP_WINDOW
+
+
+func debug_enemy_wave(
+	x: float, z: float, power: float = 20.0, radius: float = 7.0, damage: float = 30.0
+) -> void:
+	(
+		Blast
+		. detonate(
+			get_tree(),
+			Vector3(x, 0.5, z),
+			{
+				"power": power,
+				"radius": radius,
+				"damage": damage,
+				"team": 1,
+				"kind": "sapper",
+				"source": null,
+				"reflect_factor": 0.25,
+				"self_damage_mult": 0.0,
+				"self_impulse_mult": 0.0,
+				"sound": "",
+				"fx_scale": 0.7,
+			}
+		)
+	)
+
+
+func debug_relay_overload(index: int = 0) -> void:
+	var relays := get_tree().get_nodes_in_group("relays")
+	if index >= 0 and index < relays.size():
+		var r := relays[index] as Relay
+		if r != null and r.alive:
+			r._destroy(true, true)
+
+
+# ------------------------------------------------------------------ v3.0 M3 debug hooks
+func debug_seed() -> int:
+	return run_seed
+
+
+func debug_signature() -> int:
+	return ArenaLayout.layout_sig
+
+
+func debug_generated() -> bool:
+	return ArenaLayout.generated
+
+
+func debug_world_summary() -> Dictionary:
+	var lay := ArenaLayout.layout_data
+	return {
+		"planet": ArenaLayout.world,
+		"seed": run_seed,
+		"chapter": int(lay.get("chapter", 0)),
+		"sig": ArenaLayout.layout_sig,
+		"gen": ArenaLayout.generated,
+		"ground_mode": ArenaLayout.ground_mode,
+		"islands": ArenaLayout.islands.size(),
+		"terraces": ArenaLayout.terraces.size(),
+		"plates": ArenaLayout.plates.size(),
+		"bridges": ArenaLayout.bridges.size(),
+		"ramps": ArenaLayout.ramps.size(),
+		"roofs": ArenaLayout.roofs.size(),
+		"canals": ArenaLayout.canals.size(),
+		"obstacles": ArenaLayout.obstacles.size(),
+		"platforms": ArenaLayout.platforms.size(),
+		"relays": ArenaLayout.relays.size(),
+		"pois": ArenaLayout.pois.size(),
+		"chunks": arena.debug_generated_chunks(),
+		"nature": ArenaLayout.nature,
+	}
+
+
+func debug_nature() -> Dictionary:
+	return arena.debug_nature()
+
+
+func debug_nature_force() -> void:
+	arena.debug_nature_force()
+
+
+func debug_nature_text() -> String:
+	return hud.debug_nature_text()
+
+
+func debug_title_hint() -> String:
+	return hud.debug_title_hint_text()
+
+
+func debug_pause_seed_text() -> String:
+	return hud.debug_pause_seed_text()
+
+
+func debug_endless_planet() -> String:
+	return _endless_planet
+
+
+func debug_endless_switch(planet: String = "", seed_value: int = -1) -> void:
+	if _mode == "endless" and state == St.PLAYING:
+		_begin_endless_transit(planet, seed_value)
+
+
+func debug_data_cores() -> int:
+	return get_tree().get_nodes_in_group("data_cores").size()
+
+
+func debug_collect_core(index: int = 0) -> bool:
+	var cores := get_tree().get_nodes_in_group("data_cores")
+	if index < 0 or index >= cores.size():
+		return false
+	var c := cores[index] as DataCore
+	if c == null or c.taken:
+		return false
+	return c.collect()
+
+
+func debug_water_y() -> float:
+	return arena._water_level
+
+
+func debug_lightning_count() -> int:
+	return int(arena.debug_nature().get("lightning", 0))
+
+
+func debug_poi_taken(index: int = 0) -> bool:
+	if index >= 0 and index < ArenaLayout.pois.size():
+		return bool(ArenaLayout.pois[index].get("taken", false))
+	return false
+
+
+func debug_place_player_near_prop(index: int) -> Vector3:
+	var props := get_tree().get_nodes_in_group("physics_props")
+	if index < 0 or index >= props.size():
+		return Vector3.ZERO
+	var p := (props[index] as Node3D).global_position
+	_prop_marker[index] = p
+	for off: Vector2 in [
+		Vector2(0.0, 4.2),
+		Vector2(4.2, 0.0),
+		Vector2(-4.2, 0.0),
+		Vector2(0.0, -4.2),
+		Vector2(3.0, 3.0),
+		Vector2(-3.0, 3.0),
+		Vector2(3.0, -3.0),
+		Vector2(-3.0, -3.0)
+	]:
+		var tx := p.x + off.x
+		var tz := p.z + off.y
+		if absf(tx) > ArenaLayout.half - 2.0 or absf(tz) > ArenaLayout.half - 2.0:
+			continue
+		if ArenaLayout.point_in_walk(tx, tz) == false:
+			continue
+		debug_place_player(tx, tz, rad_to_deg(atan2(-(p.x - tx), -(p.z - tz))))
+		player._pitch = 0.0
+		player.aim_at(p + Vector3(0.0, 0.3, 0.0))
+		return p
+	return p
+
+
+func debug_prop_moved(index: int) -> float:
+	var props := get_tree().get_nodes_in_group("physics_props")
+	if index < 0 or index >= props.size() or not _prop_marker.has(index):
+		return -1.0
+	return ((props[index] as Node3D).global_position - (_prop_marker[index] as Vector3)).length()
+
+
+func debug_blast_at_prop(index: int, power: float = 24.0, radius: float = 7.0) -> void:
+	var props := get_tree().get_nodes_in_group("physics_props")
+	if index < 0 or index >= props.size():
+		return
+	var p := (props[index] as Node3D).global_position
+	var lim := ArenaLayout.half - 1.5
+	var side := -1.0 if p.x > 0.0 else 1.0
+	var ox := clampf(p.x + side * 1.45, -lim, lim)
+	var oz := clampf(p.z + 0.2, -lim, lim)
+	debug_blast(ox, p.y + 0.5, oz, power, radius, 0.0)
+
+
+func debug_place_player_near_core(index: int = 0) -> Vector3:
+	var cores := get_tree().get_nodes_in_group("data_cores")
+	if index < 0 or index >= cores.size():
+		return Vector3.ZERO
+	var c := cores[index] as DataCore
+	if c == null:
+		return Vector3.ZERO
+	var cp := c.global_position
+	# POI y is 1.0 m above the deck on arc9 overpasses (5.2) and 1.2 m on atolls/plates
+	var floor_y := (cp.y - 1.0) if cp.y > 2.5 else 0.0
+	var stand_y := floor_y + 0.08
+	for off: Vector2 in [
+		Vector2(3.6, 0.0),
+		Vector2(-3.6, 0.0),
+		Vector2(2.6, 1.2),
+		Vector2(-2.6, -1.2),
+		Vector2(0.0, 3.6),
+		Vector2(0.0, -3.6)
+	]:
+		var tx := cp.x + off.x
+		var tz := cp.z + off.y
+		if absf(tx) > ArenaLayout.half - 1.0 or absf(tz) > ArenaLayout.half - 1.0:
+			continue
+		if not ArenaLayout.point_in_walk(tx, tz):
+			continue
+		# on elevated decks keep to the deck footprint (x-offsets); don't pick the ramp below
+		if floor_y > 0.5 and absf(off.y) > 0.5:
+			continue
+		debug_place_player_3d(tx, stand_y, tz, 0.0)
+		player.aim_at(cp)
+		return cp
+	return cp
+
+
+func debug_title_has_seed() -> bool:
+	return hud.debug_title_hint_text().find("RUN SEED") >= 0
+
+
+func debug_pause_has_seed() -> bool:
+	return hud.debug_pause_seed_text().find(str(run_seed)) >= 0
+
+
+func debug_results_has_seed() -> bool:
+	return hud.debug_results_text().find("SEED") >= 0
+
+
+func debug_nature_active() -> bool:
+	return arena._nature_active
+
+
+func debug_nature_kind() -> String:
+	return arena._nature_kind
+
+
+func debug_nature_wind() -> float:
+	return arena._nature_wind
+
+
+func debug_fog_density() -> float:
+	return arena._env.fog_density if arena._env != null else 0.0
+
+
+func debug_sky_horizon() -> Color:
+	return arena._env.fog_light_color if arena._env != null else Color.BLACK
+
+
+func debug_grip_at(x: float, z: float) -> float:
+	return Arena.grip_for(Vector3(x, 0.1, z))
+
+
+func debug_place_near_relay(index: int = 0) -> Vector3:
+	var relays := get_tree().get_nodes_in_group("relays")
+	if index < 0 or index >= relays.size():
+		return Vector3.ZERO
+	var rp := (relays[index] as Node3D).global_position
+	for off: Vector2 in [
+		Vector2(4.0, 0.0), Vector2(-4.0, 0.0), Vector2(0.0, 4.0), Vector2(0.0, -4.0)
+	]:
+		var tx := rp.x + off.x
+		var tz := rp.z + off.y
+		if absf(tx) > ArenaLayout.half - 1.0 or absf(tz) > ArenaLayout.half - 1.0:
+			continue
+		if not ArenaLayout.point_in_walk(tx, tz):
+			continue
+		debug_place_player(tx, tz, 0.0)
+		player.aim_at(rp + Vector3(0.0, 1.6, 0.0))
+		return rp
+	return rp
+
+
+func debug_endless_consistent() -> bool:
+	return (
+		_mode == "endless"
+		and ArenaLayout.generated
+		and ArenaLayout.world == _endless_planet
+		and _prepared_planet == _endless_planet
+		and run_seed > 0
+	)
+
+
+func debug_grip_here() -> float:
+	return Arena.grip_for(player.global_position)
+
+
+func debug_floor_zone() -> int:
+	return int(_chapter().zone)
+
+
+func debug_draw_stats() -> Dictionary:
+	return arena.debug_draw_stats()
+
+
+func debug_weather_matches_world() -> bool:
+	var w := arena.debug_weather()
+	match ArenaLayout.world:
+		"arc9":
+			return w == "rain"
+		"kepler":
+			return w == "spores"
+		"vesta":
+			return w == "snow"
+	return false

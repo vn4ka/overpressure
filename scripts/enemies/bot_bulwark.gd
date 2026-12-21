@@ -72,9 +72,28 @@ func modify_incoming(info: Dictionary) -> Dictionary:
 	if local.z > 0.15 and absf(local.x) < 0.55 and local.y > 1.45 and local.y < 2.6:
 		weak = true
 		mult = 2.2
-	if to_src.length() > 0.2 and forward.dot(to_src.normalized()) > 0.15:
-		return {"damage": 1.0, "blocked": true, "weakpoint": false}
-	return {"damage": mult, "blocked": false, "weakpoint": weak}
+	if to_src.length() > 0.2 and forward.dot(to_src.normalized()) > 0.15 and part_alive("shield"):
+		return {"damage": 1.0, "blocked": true, "weakpoint": false, "part": "shield"}
+	return {"damage": mult, "blocked": false, "weakpoint": weak, "part": ""}
+
+
+func shield_up() -> bool:
+	return part_alive("shield")
+
+
+func _on_disarmed(part: String) -> void:
+	super._on_disarmed(part)
+	if part == "shield":
+		stagger_timer = maxf(stagger_timer, 1.6)
+		stomp_windup = -1.0
+		volley_left = 0
+		_end_attack()
+		_update_part_modifiers()
+
+
+func _on_blast_part_damage(dmg: float, _kind_name: String) -> void:
+	if part_alive("shield") and dmg > 0.5:
+		apply_part_damage("shield", dmg * 1.7)
 
 
 func cancel_windup() -> void:

@@ -65,6 +65,29 @@ var _dyn_root: Node3D
 var _we: WorldEnvironment
 var _accent_mats: Array = []
 var _extra_lights: Array[Node3D] = []
+# ---- generated world (v3.0 kit + MultiMesh + nature) ----
+var _gen_root: Node3D
+var _kit_lib: Dictionary = {}
+var _mm_buckets: Dictionary = {}
+var _water_mesh: MeshInstance3D
+var _nature_cfg: Dictionary = {}
+var _nature_kind := ""
+var _nature_t := 0.0
+var _nature_active := false
+var _nature_next_t := 0.0
+var _nature_end_t := 0.0
+var _nature_flood_cd := 0.0
+var _nature_strike_cd := 0.0
+var _nature_wind := 0.0
+var _nature_surge_armed := true
+var _wind_dir := Vector3(1.0, 0.0, 0.0)
+var _wind_ang := 0.0
+var _water_level := 0.0
+var _whiteout_blend := 0.0
+var _fog_base_density := 0.0
+var _fog_base_color := Color(0.1, 0.14, 0.2)
+var _nature_lightning: Array = []
+var _nature_rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -96,25 +119,34 @@ func load_world(id: String) -> void:
 	_wall_lights_arr.clear()
 	_shadow_lamps.clear()
 	_gate_alert_t.clear()
-	_model = (load(ArenaLayout.model_path) as PackedScene).instantiate()
-	_model.name = "Model"
-	add_child(_model)
-	for c in _model.get_children():
-		if c is MeshInstance3D:
-			var mi := c as MeshInstance3D
-			if mi.name == "Chunk_Ground" or mi.name == "Chunk_Skyline":
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_collect_accent_materials()
+	_gen_root = null
+	_water_mesh = null
+	_kit_lib.clear()
+	_mm_buckets.clear()
+	if ArenaLayout.generated:
+		_build_generated_world()
+	else:
+		_model = (load(ArenaLayout.model_path) as PackedScene).instantiate()
+		_model.name = "Model"
+		add_child(_model)
+		for c in _model.get_children():
+			if c is MeshInstance3D:
+				var mi := c as MeshInstance3D
+				if mi.name == "Chunk_Ground" or mi.name == "Chunk_Skyline":
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_collect_accent_materials()
 	_build_layout_colliders()
 	_build_lights()
 	_build_gate_glow()
 	_build_barrels()
 	_build_physics_props()
 	_build_relays()
+	_build_pois()
 	_build_holograms()
 	_build_street_life()
 	_clear_hazard()
 	_clear_weather()
+	_build_nature()
 	_hazard_root = Node3D.new()
 	_hazard_root.name = "Hazards"
 	_dyn_root.add_child(_hazard_root)
@@ -203,20 +235,14 @@ func _add_box(body_pos: Vector3, size: Vector3, yaw: float = 0.0) -> StaticBody3
 ## Perimeter walls are raised to 48 m (invisible) plus a ceiling so shockwave chains / ground
 ## slams can never launch the player out of the district.
 func _build_layout_colliders() -> void:
-	var half := ArenaLayout.half
-	_add_box(Vector3(0.0, -0.3, 0.0), Vector3(2.0 * half + 8.0, 0.6, 2.0 * half + 8.0))
-	var top := 48.0
-	var wall_h := top + 2.0
+	if ArenaLayout.generated:
+		_build_generated_colliders()
+		return
+	_build_world_bounds()
 	_add_box(
-		Vector3(0.0, wall_h * 0.5 - 0.5, -(half + 0.7)), Vector3(2.0 * half + 4.0, wall_h, 1.4)
+		Vector3(0.0, -0.3, 0.0),
+		Vector3(2.0 * ArenaLayout.half + 8.0, 0.6, 2.0 * ArenaLayout.half + 8.0)
 	)
-	_add_box(Vector3(0.0, wall_h * 0.5 - 0.5, half + 0.7), Vector3(2.0 * half + 4.0, wall_h, 1.4))
-	_add_box(Vector3(half + 0.7, wall_h * 0.5 - 0.5, 0.0), Vector3(1.4, wall_h, 2.0 * half + 4.0))
-	_add_box(
-		Vector3(-(half + 0.7), wall_h * 0.5 - 0.5, 0.0), Vector3(1.4, wall_h, 2.0 * half + 4.0)
-	)
-	# invisible ceiling
-	_add_box(Vector3(0.0, top + 1.0, 0.0), Vector3(2.0 * half + 4.0, 2.0, 2.0 * half + 4.0))
 	# central round platform
 	var cp := StaticBody3D.new()
 	cp.collision_layer = 1
@@ -247,6 +273,408 @@ func _build_layout_colliders() -> void:
 		)
 
 
+func _build_world_bounds() -> void:
+	var half := ArenaLayout.half
+	var top := 48.0
+	var wall_h := top + 2.0
+	_add_box(
+		Vector3(0.0, wall_h * 0.5 - 0.5, -(half + 0.7)), Vector3(2.0 * half + 4.0, wall_h, 1.4)
+	)
+	_add_box(Vector3(0.0, wall_h * 0.5 - 0.5, half + 0.7), Vector3(2.0 * half + 4.0, wall_h, 1.4))
+	_add_box(Vector3(half + 0.7, wall_h * 0.5 - 0.5, 0.0), Vector3(1.4, wall_h, 2.0 * half + 4.0))
+	_add_box(
+		Vector3(-(half + 0.7), wall_h * 0.5 - 0.5, 0.0), Vector3(1.4, wall_h, 2.0 * half + 4.0)
+	)
+	_add_box(Vector3(0.0, top + 1.0, 0.0), Vector3(2.0 * half + 4.0, 2.0, 2.0 * half + 4.0))
+
+
+func _add_box_basis(body_pos: Vector3, size: Vector3, basis: Basis) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.transform = Transform3D(basis, body_pos)
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	return body
+
+
+func _add_cyl_collider(
+	cx: float, cz: float, radius: float, top_y: float, height: float
+) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = Vector3(cx, top_y - height * 0.5, cz)
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	return body
+
+
+func _add_ramp_collider(r: Dictionary) -> void:
+	var run := maxf(float(r.len), 0.5)
+	var rise := float(r.h)
+	var low_y := float(r.get("low_y", 0.0))
+	var slope := sqrt(run * run + rise * rise)
+	var pitch := atan2(rise, run)
+	var b := Basis(Vector3.UP, deg_to_rad(float(r.yaw))) * Basis(Vector3.RIGHT, pitch)
+	_add_box_basis(
+		Vector3(float(r.x), low_y + rise * 0.5 - 0.15, float(r.z)),
+		Vector3(float(r.sx), 0.3, slope),
+		b
+	)
+
+
+## Collision for procedural districts: walkable surface colliders (ground / island cylinders /
+## plates / bridge decks / ramps / roofs), obstacles (OBB + cylinder set pieces), decks, bounds.
+func _build_generated_colliders() -> void:
+	_build_world_bounds()
+	var half := ArenaLayout.half
+	match ArenaLayout.ground_mode:
+		"full":
+			_add_box(Vector3(0.0, -0.3, 0.0), Vector3(2.0 * half + 8.0, 0.6, 2.0 * half + 8.0))
+		"islands":
+			for i: Dictionary in ArenaLayout.islands:
+				_add_cyl_collider(float(i.x), float(i.z), float(i.r), 0.0, 7.0)
+			for t: Dictionary in ArenaLayout.terraces:
+				_add_cyl_collider(float(t.x), float(t.z), float(t.r), float(t.top), 6.0)
+			for b: Dictionary in ArenaLayout.bridges:
+				_add_box_basis(
+					Vector3(float(b.x), float(b.top) - 0.2, float(b.z)),
+					Vector3(float(b.sx), 0.4, float(b.sz)),
+					Basis(Vector3.UP, deg_to_rad(float(b.get("yaw", 0.0))))
+				)
+			for r: Dictionary in ArenaLayout.ramps:
+				_add_ramp_collider(r)
+		"plates":
+			for p: Dictionary in ArenaLayout.plates:
+				var top_p := float(p.get("top", 0.0))
+				_add_box(
+					Vector3(float(p.x), top_p - 1.5, float(p.z)),
+					Vector3(float(p.sx), 3.0, float(p.sz))
+				)
+			for rf: Dictionary in ArenaLayout.roofs:
+				_add_box(
+					Vector3(float(rf.x), float(rf.y) + 0.3, float(rf.z)),
+					Vector3(float(rf.sx), 0.6, float(rf.sz))
+				)
+			for r: Dictionary in ArenaLayout.ramps:
+				_add_ramp_collider(r)
+	# obstacles
+	for o: Dictionary in ArenaLayout.obstacles:
+		var h := float(o.h)
+		if h <= 0.01:
+			continue
+		if str(o.kind) == "setpiece" and o.has("r"):
+			_add_cyl_collider(float(o.x), float(o.z), float(o.r), h, h)
+		else:
+			_add_box(
+				Vector3(float(o.x), h * 0.5, float(o.z)),
+				Vector3(float(o.sx), h, float(o.sz)),
+				deg_to_rad(float(o.yaw))
+			)
+	for p2: Dictionary in ArenaLayout.platforms:
+		_add_box(
+			Vector3(float(p2.x), float(p2.top) - 0.11, float(p2.z)),
+			Vector3(float(p2.sx), 0.22, float(p2.sz)),
+			deg_to_rad(float(p2.get("yaw", 0.0)))
+		)
+
+
+# ------------------------------------------------------------------ procedural kit assembly
+func _collect_kit(node: Node, lib: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			lib[str(mi.name)] = {"mesh": mi.mesh, "xform": mi.transform}
+	for c in node.get_children():
+		_collect_kit(c, lib)
+
+
+func _kit_add(
+	module: String,
+	x: float,
+	z: float,
+	y: float,
+	sx: float,
+	sy: float,
+	sz: float,
+	yaw: float = 0.0,
+	pitch: float = 0.0
+) -> void:
+	if not _kit_lib.has(module):
+		return
+	var b := Basis(Vector3.UP, deg_to_rad(yaw))
+	if absf(pitch) > 0.0001:
+		b = b * Basis(Vector3.RIGHT, pitch)
+	b = b.scaled(Vector3(sx, sy, sz))
+	var t := Transform3D(b, Vector3(x, y, z))
+	# one MultiMesh per module (global): minimises draw calls in open views (4 regions x surfaces
+	# was ~1000 draws on atoll panoramas); region slot kept for future spatial splits.
+	var reg := 0
+	if not _mm_buckets.has(module):
+		_mm_buckets[module] = {}
+	var by_reg: Dictionary = _mm_buckets[module]
+	if not by_reg.has(reg):
+		by_reg[reg] = []
+	(by_reg[reg] as Array).append(t)
+
+
+func _kit_add_ramp(r: Dictionary) -> void:
+	var run := maxf(float(r.len), 0.5)
+	var rise := float(r.h)
+	var low_y := float(r.get("low_y", 0.0))
+	var slope := sqrt(run * run + rise * rise)
+	_kit_add(
+		"Slab",
+		float(r.x),
+		float(r.z),
+		low_y + rise * 0.5 - 0.15,
+		float(r.sx),
+		1.5,
+		slope,
+		float(r.yaw),
+		atan2(rise, run)
+	)
+
+
+func _add_kit_single(
+	module: String, pos: Vector3, scale: Vector3, yaw: float = 0.0
+) -> MeshInstance3D:
+	if not _kit_lib.has(module) or _gen_root == null:
+		return null
+	var info: Dictionary = _kit_lib[module]
+	var mi := MeshInstance3D.new()
+	mi.mesh = info.mesh
+	mi.transform = (
+		Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)).scaled(scale), pos)
+		* (info.xform as Transform3D)
+	)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gen_root.add_child(mi)
+	return mi
+
+
+func _build_generated_world() -> void:
+	_gen_root = Node3D.new()
+	_gen_root.name = "Generated"
+	add_child(_gen_root)
+	_model = _gen_root
+	var path := ArenaLayout.model_path
+	if not ResourceLoader.exists(path):
+		return
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return
+	var tpl := ps.instantiate()
+	_collect_kit(tpl, _kit_lib)
+	tpl.free()
+	_mm_buckets.clear()
+	_populate_generated_kit()
+	_flush_generated_kit()
+
+
+func _populate_generated_kit() -> void:
+	var lay := ArenaLayout.layout_data
+	var mode := ArenaLayout.ground_mode
+	if mode == "full":
+		_kit_add("Ground", 0.0, 0.0, -0.4, 120.0, 0.4, 120.0)
+		for c: Dictionary in lay.get("canals", []):
+			_kit_add("Water", float(c.x), float(c.z), 0.0, float(c.sx), 1.0, float(c.sz))
+		for cb: Dictionary in lay.get("canal_bridges", []):
+			_kit_add(
+				"Slab",
+				float(cb.x),
+				float(cb.z),
+				float(cb.get("top", 0.05)) - 0.08,
+				float(cb.sx),
+				0.4,
+				float(cb.sz),
+				float(cb.get("yaw", 0.0))
+			)
+	elif mode == "islands":
+		for i: Dictionary in lay.get("islands", []):
+			_kit_add(
+				"Island", float(i.x), float(i.z), -7.0, float(i.r) * 2.0, 7.0, float(i.r) * 2.0
+			)
+		for t: Dictionary in lay.get("terraces", []):
+			_kit_add(
+				"Terrace",
+				float(t.x),
+				float(t.z),
+				float(t.top) - 5.0,
+				float(t.r) * 2.0,
+				5.0,
+				float(t.r) * 2.0
+			)
+		for b: Dictionary in lay.get("bridges", []):
+			_kit_add(
+				"Slab",
+				float(b.x),
+				float(b.z),
+				float(b.top) - 0.1,
+				float(b.sx),
+				1.0,
+				float(b.sz),
+				float(b.get("yaw", 0.0))
+			)
+		for r: Dictionary in lay.get("ramps", []):
+			_kit_add_ramp(r)
+		_water_mesh = _add_kit_single("Water", Vector3(0.0, 0.0, 0.0), Vector3(300.0, 1.0, 300.0))
+		_add_kit_single("Abyss", Vector3(0.0, -9.0, 0.0), Vector3(320.0, 1.0, 320.0))
+	elif mode == "plates":
+		_add_kit_single("Abyss", Vector3(0.0, -9.0, 0.0), Vector3(320.0, 1.0, 320.0))
+		for p: Dictionary in lay.get("plates", []):
+			_kit_add(
+				"Ground",
+				float(p.x),
+				float(p.z),
+				float(p.get("top", 0.0)) - 3.0,
+				float(p.sx),
+				3.0,
+				float(p.sz)
+			)
+		for rs: Dictionary in lay.get("rift_strips", []):
+			_kit_add(
+				"GlowStrip",
+				float(rs.x),
+				float(rs.z),
+				-3.7,
+				maxf(float(rs.sx) - 0.6, 0.4),
+				1.0,
+				maxf(float(rs.sz) - 0.6, 0.4)
+			)
+		for bc: Dictionary in lay.get("bridge_cells", []):
+			var bx := -ArenaLayout.half + (float(int(bc.i)) + 0.5) * 10.0
+			var bz := -ArenaLayout.half + (float(int(bc.j)) + 0.5) * 10.0
+			_kit_add("Slab", bx, bz, -0.1, 9.5, 1.5, 9.5)
+		for rf: Dictionary in lay.get("roofs", []):
+			_kit_add(
+				"Roof", float(rf.x), float(rf.z), float(rf.y) + 0.3, float(rf.sx), 2.0, float(rf.sz)
+			)
+	# obstacles (buildings, containers, barriers, crates, pillars, set pieces)
+	for o: Dictionary in ArenaLayout.obstacles:
+		var kind := str(o.kind)
+		var ox := float(o.x)
+		var oz := float(o.z)
+		var sx := float(o.sx)
+		var sz := float(o.sz)
+		var h := float(o.h)
+		var yaw := float(o.get("yaw", 0.0))
+		match kind:
+			"building":
+				_kit_add("Bld%d" % (int(o.get("facade", 0)) % 4), ox, oz, 0.0, sx, h, sz, yaw)
+			"container":
+				var mod := "Container" if int(o.get("color", 0)) == 0 else "ContainerB"
+				_kit_add(mod, ox, oz, 0.0, sx / 6.2, 1.0, sz / 2.5, yaw)
+			"barrier":
+				_kit_add("Barrier", ox, oz, 0.0, sx / 3.2, 1.0, sz / 0.55, yaw)
+			"crate":
+				_kit_add("Crate", ox, oz, 0.0, sx / 1.5, h / 1.35, sz / 1.5, yaw)
+			"pillar":
+				_kit_add("Pillar", ox, oz, 0.0, sx, h, sz, yaw)
+			"setpiece":
+				var th := str(o.get("theme", "dock"))
+				var r := float(o.get("r", sx * 0.5))
+				var sc := r / 2.35
+				_kit_add("Set_" + th, ox, oz, 0.0, sc, h / 3.0, sc, yaw)
+	# platforms (overpass decks, catwalks, catwalk stacks)
+	for p2: Dictionary in ArenaLayout.platforms:
+		_kit_add(
+			"Slab",
+			float(p2.x),
+			float(p2.z),
+			float(p2.top) - 0.1,
+			float(p2.sx),
+			1.0,
+			float(p2.sz),
+			float(p2.get("yaw", 0.0))
+		)
+	# gates, lamps, skyline
+	for g: Dictionary in ArenaLayout.gates:
+		_kit_add("Gate", float(g.x), float(g.z), 0.0, 1.0, 1.0, 1.0, float(g.get("yaw", 0.0)))
+	for l: Dictionary in ArenaLayout.lamps:
+		var lx := float(l.x)
+		var lz := float(l.z)
+		_kit_add("Lamp", lx, lz, 0.0, 1.0, 1.0, 1.0, rad_to_deg(atan2(-lx, -lz)))
+	for s: Dictionary in ArenaLayout.skyline:
+		var smod := "SkyTower%d" % (int(s.get("facade", 0)) % 2)
+		var syaw := float(int(absf(float(s.x)) + absf(float(s.z))) % 4) * 90.0
+		_kit_add(
+			smod, float(s.x), float(s.z), -6.0, float(s.sx), float(s.h) + 6.0, float(s.sz), syaw
+		)
+	# landmarks (single meshes: orbital spire / crystal cluster + sky ring / reactor towers)
+	for lm: Dictionary in ArenaLayout.landmark:
+		var lsc := float(lm.get("scale", 1.0))
+		_add_kit_single(
+			str(lm.get("module", "Landmark")),
+			Vector3(float(lm.x), float(lm.get("y", 0.0)), float(lm.z)),
+			Vector3(lsc, lsc, lsc),
+			float(lm.get("yaw", 0.0))
+		)
+
+
+func _flush_generated_kit() -> void:
+	var no_shadow := {
+		"Ground": true,
+		"Water": true,
+		"Abyss": true,
+		"Slab": true,
+		"Island": true,
+		"Terrace": true,
+		"Roof": true,
+		"GlowStrip": true,
+		"RailAccent": true,
+		"SkyTower0": true,
+		"SkyTower1": true,
+	}
+	for module: String in _mm_buckets:
+		if not _kit_lib.has(module):
+			continue
+		var info: Dictionary = _kit_lib[module]
+		var by_reg: Dictionary = _mm_buckets[module]
+		var base: Transform3D = info.xform
+		for reg: int in by_reg:
+			var arr: Array = by_reg[reg]
+			if arr.is_empty():
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = info.mesh
+			mm.instance_count = arr.size()
+			for i in arr.size():
+				mm.set_instance_transform(i, (arr[i] as Transform3D) * base)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "%s_%d" % [module, reg]
+			mmi.multimesh = mm
+			mmi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if no_shadow.has(module)
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			)
+			_gen_root.add_child(mmi)
+
+
+func _build_pois() -> void:
+	for i in ArenaLayout.pois.size():
+		var p: Dictionary = ArenaLayout.pois[i]
+		if bool(p.get("taken", false)):
+			continue
+		var core := DataCore.new()
+		core.name = "DataCore%d" % i
+		core.poi_index = i
+		_dyn_root.add_child(core)
+		core.position = Vector3(float(p.x), float(p.get("y", 1.2)), float(p.z))
+
+
 func _build_lights() -> void:
 	for l: Dictionary in ArenaLayout.lamps:
 		var lx := float(l.x)
@@ -254,7 +682,7 @@ func _build_lights() -> void:
 		var dir := Vector3(-lx, 0.0, -lz).normalized()
 		var light := OmniLight3D.new()
 		light.position = Vector3(lx + dir.x, float(l.y) - 0.6, lz + dir.z)
-		light.light_color = l.color
+		light.light_color = l.get("color", ArenaLayout.lamp_color)
 		light.light_energy = float(l.energy) * 2.6
 		light.omni_range = float(l.range) * 1.3
 		light.omni_attenuation = 0.95
@@ -269,7 +697,7 @@ func _build_lights() -> void:
 	for wl: Dictionary in ArenaLayout.wall_lights:
 		var w := OmniLight3D.new()
 		w.position = Vector3(float(wl.x), float(wl.y), float(wl.z))
-		w.light_color = wl.color
+		w.light_color = wl.get("color", ArenaLayout.accent_color)
 		w.light_energy = float(wl.energy) * 1.3
 		w.omni_range = float(wl.range) * 1.2
 		w.omni_attenuation = 1.2
@@ -348,10 +776,12 @@ func _build_relays() -> void:
 
 func _build_holograms() -> void:
 	_holograms.clear()
-	var spots := [
-		[Vector3(0.0, 6.4, 0.0), 0.0],
-		[Vector3(-9.0, 5.0, 21.0), 0.32],
-	]
+	var spots: Array = ArenaLayout.holo_spots.duplicate()
+	if spots.is_empty():
+		spots = [
+			[Vector3(0.0, 6.4, 0.0), 0.0],
+			[Vector3(-9.0, 5.0, 21.0), 0.32],
+		]
 	for sp: Array in spots:
 		var h := Hologram.new()
 		h.name = "Hologram%d" % _holograms.size()
@@ -854,6 +1284,10 @@ func set_meltdown_off(on: bool) -> void:
 		w.visible = not on
 	for gl in gate_lights:
 		gl.visible = not on
+	if on:
+		_nature_active = false
+		_nature_wind = 0.0
+		_whiteout_blend = 0.0
 
 
 func _collect_accent_materials() -> void:
@@ -877,6 +1311,486 @@ func _collect_accent_rec(node: Node, seen: Dictionary) -> void:
 						)
 	for c in node.get_children():
 		_collect_accent_rec(c, seen)
+
+
+# ------------------------------------------------------------------ nature events (M3)
+func _build_nature() -> void:
+	_nature_cfg = ArenaLayout.nature.duplicate(true)
+	_nature_kind = str(_nature_cfg.get("type", ""))
+	_nature_t = 0.0
+	_nature_active = false
+	_nature_end_t = 0.0
+	_nature_next_t = 0.0
+	_nature_flood_cd = 0.0
+	_nature_strike_cd = 0.0
+	_nature_wind = 0.0
+	_nature_surge_armed = true
+	_whiteout_blend = 0.0
+	_water_level = 0.0
+	_wind_ang = float(ArenaLayout.layout_sig % 360) * 0.01745
+	_wind_dir = Vector3(cos(_wind_ang), 0.0, sin(_wind_ang))
+	_nature_rng.seed = (ArenaLayout.layout_sig ^ 0x5EED5) & 0x7FFFFFFF
+	if _nature_kind == "squall":
+		_nature_next_t = float(_nature_cfg.get("interval", 40.0)) * 0.5
+	elif _nature_kind == "whiteout":
+		_nature_next_t = float(_nature_cfg.get("interval", 45.0)) * 0.5
+	elif _nature_kind == "tide":
+		_water_level = float(_nature_cfg.get("water_low", -4.4))
+		if _water_mesh != null:
+			_water_mesh.position.y = _water_level
+	if not _nature_lightning.is_empty():
+		for l: Dictionary in _nature_lightning:
+			var h := l.get("holder") as Node3D
+			if h != null and is_instance_valid(h):
+				h.queue_free()
+		_nature_lightning.clear()
+
+
+func _update_nature(delta: float) -> void:
+	if _nature_kind == "" or _blackout:
+		if _blackout:
+			_nature_active = false
+			_nature_wind = 0.0
+		return
+	_nature_t += delta
+	match _nature_kind:
+		"tide":
+			_update_tide(delta)
+		"squall":
+			_update_squall(delta)
+		"whiteout":
+			_update_whiteout(delta)
+
+
+func _tide_level_at(t: float) -> float:
+	var low_t := maxf(float(_nature_cfg.get("low", 12.0)), 2.0)
+	var high_t := maxf(float(_nature_cfg.get("high", 14.0)), 2.0)
+	var wl := float(_nature_cfg.get("water_low", -4.4))
+	var wh := float(_nature_cfg.get("water_high", -0.35))
+	var cyc := low_t + high_t
+	var tm := fposmod(t, cyc)
+	var ramp := 2.4
+	if tm < low_t - ramp:
+		return wl
+	if tm < low_t:
+		var k := (tm - (low_t - ramp)) / ramp
+		return lerpf(wl, wh, smoothstep(0.0, 1.0, k))
+	if tm < cyc - ramp:
+		return wh
+	var k2 := (tm - (cyc - ramp)) / ramp
+	return lerpf(wh, wl, smoothstep(0.0, 1.0, k2))
+
+
+func _update_tide(delta: float) -> void:
+	var level := _tide_level_at(_nature_t)
+	_water_level = level
+	if _water_mesh != null:
+		_water_mesh.position.y = level
+	var wl := float(_nature_cfg.get("water_low", -4.4))
+	var wh := float(_nature_cfg.get("water_high", -0.35))
+	var frac := clampf((level - wl) / maxf(wh - wl, 0.01), 0.0, 1.0)
+	if frac < 0.25:
+		_nature_surge_armed = true
+	if _nature_surge_armed and frac >= 0.4:
+		_nature_surge_armed = false
+		var wave_r := float(_nature_cfg.get("radius", 60.0))
+		var dmg := float(_nature_cfg.get("damage", 15.0))
+		(
+			Blast
+			. detonate(
+				get_tree(),
+				Vector3(0.0, level + 0.5, 0.0),
+				{
+					"power": 17.0,
+					"radius": wave_r,
+					"damage": dmg,
+					"speed": 36.0,
+					"team": 1,
+					"kind": "tide",
+					"self_damage_mult": 0.25,
+					"self_impulse_mult": 0.7,
+					"reflect_factor": 0.2,
+					"fx_scale": 0.65,
+					"sound": "tide",
+					"sound_db": 0.0,
+					"player_credit": false,
+					"can_be_wave_parried": true,
+					"actors_only": true,
+				}
+			)
+		)
+		Dev.log_event("nature_event", {"type": "tide_surge", "level": level})
+	_nature_wind = 0.0
+	_nature_flood_cd = maxf(0.0, _nature_flood_cd - delta)
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player != null and player.alive and frac > 0.45:
+		if player.global_position.y < level - 1.15 and _nature_flood_cd <= 0.0:
+			_nature_flood_cd = 0.85
+			player.take_damage(
+				float(_nature_cfg.get("damage", 15.0)), {"kind": "tide", "source": self}
+			)
+			player.velocity.y = maxf(player.velocity.y, 3.2)
+			player.add_trauma(0.25)
+
+
+func _apply_wind(delta: float, strength: float) -> void:
+	if strength <= 0.01:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null or not player.alive:
+		return
+	var wob := sin(_t * 0.31) * 0.35
+	var dir := Vector3(cos(_wind_ang + wob), 0.0, sin(_wind_ang + wob))
+	var gust := 0.78 + 0.22 * sin(_t * 2.3)
+	player.velocity.x += dir.x * strength * 2.4 * gust * delta
+	player.velocity.z += dir.z * strength * 2.4 * gust * delta
+
+
+func _update_squall(delta: float) -> void:
+	var interval := maxf(float(_nature_cfg.get("interval", 40.0)), 2.0)
+	var duration := maxf(float(_nature_cfg.get("duration", 8.0)), 1.0)
+	if not _nature_active:
+		_nature_wind = move_toward(_nature_wind, 0.0, 6.0 * delta)
+		if _nature_t >= _nature_next_t:
+			_nature_active = true
+			_nature_end_t = _nature_t + duration
+			_nature_next_t = _nature_end_t + interval
+			_nature_strike_cd = 0.45
+			Audio.play_sfx("res://assets/audio/sfx/squall_thunder.wav", -3.0, 0.72)
+			Dev.log_event("nature_event", {"type": "squall"})
+	else:
+		if _nature_t >= _nature_end_t:
+			_nature_active = false
+		_nature_wind = move_toward(_nature_wind, float(_nature_cfg.get("wind", 2.0)), 4.5 * delta)
+		_nature_strike_cd -= delta
+		if _nature_strike_cd <= 0.0:
+			_nature_strike_cd = 1.3
+			_spawn_lightning_telegraph()
+	_apply_wind(delta, _nature_wind)
+	_update_lightning(delta)
+
+
+func _pick_lightning_point(px: float, pz: float) -> Vector3:
+	var best := Vector3(px, 0.0, pz)
+	for _try in 18:
+		var ang := _nature_rng.randf() * TAU
+		var dist := _nature_rng.randf_range(4.2, 10.5)
+		var cx := clampf(px + cos(ang) * dist, -ArenaLayout.half + 2.5, ArenaLayout.half - 2.5)
+		var cz := clampf(pz + sin(ang) * dist, -ArenaLayout.half + 2.5, ArenaLayout.half - 2.5)
+		if not ArenaLayout.point_in_walk(cx, cz):
+			continue
+		if _point_in_obstacle(cx, cz, 0.9):
+			continue
+		best = Vector3(cx, 0.0, cz)
+		break
+	return best
+
+
+func _point_in_obstacle(x: float, z: float, pad: float) -> bool:
+	for o: Dictionary in ArenaLayout.obstacles:
+		var yaw := deg_to_rad(float(o.get("yaw", 0.0)))
+		var cs := cos(yaw)
+		var sn := sin(yaw)
+		var dx := x - float(o.x)
+		var dz := z - float(o.z)
+		if o.has("r"):
+			var rr := float(o.r) + pad
+			if dx * dx + dz * dz <= rr * rr:
+				return true
+			continue
+		var lx := dx * cs - dz * sn
+		var lz := dx * sn + dz * cs
+		if absf(lx) <= float(o.sx) * 0.5 + pad and absf(lz) <= float(o.sz) * 0.5 + pad:
+			return true
+	return false
+
+
+func _spawn_lightning_telegraph() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null or not player.alive:
+		return
+	var tgt := _pick_lightning_point(player.global_position.x, player.global_position.z)
+	var radius := 3.2
+	var holder := Node3D.new()
+	holder.position = tgt + Vector3(0.0, 0.05, 0.0)
+	_dyn_root.add_child(holder)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = radius - 0.16
+	tm.outer_radius = radius
+	tm.rings = 32
+	tm.ring_segments = 6
+	ring.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.72, 0.3, 0.85)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.7, 0.3)
+	mat.emission_energy_multiplier = 2.0
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ring)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = 0.02
+	cm.radial_segments = 28
+	disc.mesh = cm
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.albedo_color = Color(1.0, 0.55, 0.2, 0.14)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	disc.material_override = dmat
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(disc)
+	(
+		_nature_lightning
+		. append(
+			{
+				"pos": tgt,
+				"t": 1.15,
+				"t_max": 1.15,
+				"ring": ring,
+				"disc": disc,
+				"holder": holder,
+				"mat": mat,
+				"dmat": dmat,
+				"struck": false,
+				"radius": radius,
+				"flash": null,
+			}
+		)
+	)
+
+
+func _update_lightning(delta: float) -> void:
+	var i := 0
+	while i < _nature_lightning.size():
+		var l: Dictionary = _nature_lightning[i]
+		var t_rem := float(l.t) - delta
+		l["t"] = t_rem
+		var mat := l.mat as StandardMaterial3D
+		var ring := l.ring as MeshInstance3D
+		var disc := l.disc as MeshInstance3D
+		var flash := l.get("flash") as OmniLight3D
+		if not bool(l.struck):
+			var k := clampf(1.0 - t_rem / float(l.t_max), 0.0, 1.0)
+			if mat != null:
+				mat.emission_energy_multiplier = 1.4 + 3.2 * k + 0.95 * sin(_t * 32.0)
+			if disc != null:
+				(disc.material_override as StandardMaterial3D).albedo_color.a = 0.08 + 0.28 * k
+			if ring != null:
+				var s := 1.0 - 0.12 * k * (0.5 + 0.5 * sin(_t * 22.0))
+				ring.scale = Vector3(s, 1.0, s)
+			if t_rem <= 0.0:
+				l["struck"] = true
+				_strike_lightning(l)
+				flash = l.get("flash") as OmniLight3D
+		elif flash != null and is_instance_valid(flash):
+			flash.light_energy = maxf(0.0, flash.light_energy - 70.0 * delta)
+		if t_rem <= -0.35:
+			var holder := l.holder as Node3D
+			if holder != null and is_instance_valid(holder):
+				holder.queue_free()
+			_nature_lightning.remove_at(i)
+		else:
+			i += 1
+
+
+func _strike_lightning(l: Dictionary) -> void:
+	var pos: Vector3 = l.pos
+	var radius := float(l.radius)
+	var holder := l.holder as Node3D
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player != null and player.alive:
+		var dx := player.global_position.x - pos.x
+		var dz := player.global_position.z - pos.z
+		var d := sqrt(dx * dx + dz * dz)
+		if d <= radius and player.global_position.y < 3.4:
+			player.take_damage(22.0, {"kind": "lightning", "source": self})
+			player.velocity.y = maxf(player.velocity.y, 5.2)
+			player.add_trauma(0.5)
+		if d <= radius + 2.2:
+			# the discharge flash opens a wave-jump / wave-dash window
+			player._wave_window = maxf(player._wave_window, Player.WAVE_JUMP_WINDOW)
+	if holder != null and is_instance_valid(holder):
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(0.72, 0.86, 1.0)
+		fl.light_energy = 14.0
+		fl.omni_range = 18.0
+		fl.position = Vector3(0.0, 2.4, 0.0)
+		fl.shadow_enabled = false
+		holder.add_child(fl)
+		l["flash"] = fl
+		(l.dmat as StandardMaterial3D).albedo_color = Color(1.0, 0.92, 0.78, 0.7)
+		(l.mat as StandardMaterial3D).albedo_color = Color(1.0, 0.96, 0.88, 1.0)
+	(
+		Fx
+		. burst(
+			get_tree(),
+			pos + Vector3(0.0, 0.4, 0.0),
+			{
+				"amount": 30,
+				"lifetime": 0.55,
+				"explosiveness": 0.96,
+				"direction": Vector3.UP,
+				"spread": 55.0,
+				"vel_min": 4.0,
+				"vel_max": 13.0,
+				"gravity": Vector3(0.0, -12.0, 0.0),
+				"scale_min": 0.6,
+				"scale_max": 1.7,
+				"tex": "flash.png",
+				"color": Color(0.75, 0.88, 1.0, 0.95),
+				"additive": true,
+			}
+		)
+	)
+	Audio.play_sfx_3d("res://assets/audio/sfx/squall_thunder.wav", pos, 0.0, 1.12, 95.0)
+	Dev.log_event("lightning_strike", {"pos": [pos.x, pos.z], "radius": radius})
+
+
+func _update_whiteout(delta: float) -> void:
+	var interval := maxf(float(_nature_cfg.get("interval", 45.0)), 2.0)
+	var duration := maxf(float(_nature_cfg.get("duration", 6.0)), 1.0)
+	if not _nature_active:
+		if _nature_t >= _nature_next_t:
+			_nature_active = true
+			_nature_end_t = _nature_t + duration
+			_nature_next_t = _nature_end_t + interval
+			Audio.play_sfx("res://assets/audio/sfx/whiteout.wav", -2.0, 0.82)
+			Dev.log_event("nature_event", {"type": "whiteout"})
+	else:
+		if _nature_t >= _nature_end_t:
+			_nature_active = false
+	var target := 1.0 if _nature_active else 0.0
+	_whiteout_blend = move_toward(_whiteout_blend, target, delta / 1.1)
+	var wind_max := float(_nature_cfg.get("wind", 3.0)) * _whiteout_blend
+	_nature_wind = move_toward(_nature_wind, wind_max, 6.0 * delta)
+	if _env != null:
+		var base_d := (
+			_fog_base_density
+			if _fog_base_density > 0.0
+			else float(_theme.get("fog_density", 0.003))
+		)
+		var base_c := _fog_base_color
+		var mult := float(_nature_cfg.get("fog_mult", 2.5))
+		_env.fog_density = base_d * lerpf(1.0, mult, _whiteout_blend)
+		_env.volumetric_fog_density = (base_d * 1.7) * lerpf(1.0, mult, _whiteout_blend)
+		_env.fog_light_color = base_c.lerp(Color(0.78, 0.86, 0.95), _whiteout_blend * 0.72)
+		if _sky_mat != null and _theme.has("sky_horizon"):
+			var hz: Color = _theme.sky_horizon
+			_sky_mat.set_shader_parameter(
+				"horizon_color", hz.lerp(Color(0.75, 0.84, 0.94), _whiteout_blend * 0.6)
+			)
+	_apply_wind(delta, _nature_wind)
+
+
+func nature_hud() -> Dictionary:
+	if _nature_kind == "":
+		return {}
+	match _nature_kind:
+		"tide":
+			var wl := float(_nature_cfg.get("water_low", -4.4))
+			var wh := float(_nature_cfg.get("water_high", -0.35))
+			var frac := clampf((_water_level - wl) / maxf(wh - wl, 0.01), 0.0, 1.0)
+			var high := frac > 0.35
+			return {
+				"label": "TIDE",
+				"value": "HIGH TIDE · FLOOD" if high else "LOW TIDE",
+				"frac": frac,
+				"active": high,
+			}
+		"squall":
+			var dur := maxf(float(_nature_cfg.get("duration", 8.0)), 0.1)
+			if _nature_active:
+				return {
+					"label": "SQUALL",
+					"value": "LIGHTNING · WIND %.0fs" % maxf(0.0, _nature_end_t - _nature_t),
+					"frac": clampf((_nature_end_t - _nature_t) / dur, 0.0, 1.0),
+					"active": true,
+				}
+			var wait := maxf(0.0, _nature_next_t - _nature_t)
+			return {
+				"label": "SQUALL",
+				"value": "CALM · NEXT %ds" % int(ceil(wait)),
+				"frac":
+				clampf(1.0 - wait / maxf(float(_nature_cfg.get("interval", 40.0)), 0.1), 0.0, 1.0),
+				"active": false,
+			}
+		"whiteout":
+			var dur2 := maxf(float(_nature_cfg.get("duration", 6.0)), 0.1)
+			if _nature_active:
+				return {
+					"label": "WHITEOUT",
+					"value":
+					(
+						"FOG x%.1f · WIND %.0fs"
+						% [
+							float(_nature_cfg.get("fog_mult", 2.5)),
+							maxf(0.0, _nature_end_t - _nature_t)
+						]
+					),
+					"frac": clampf((_nature_end_t - _nature_t) / dur2, 0.0, 1.0),
+					"active": true,
+				}
+			var wait2 := maxf(0.0, _nature_next_t - _nature_t)
+			return {
+				"label": "WHITEOUT",
+				"value": "CLEAR · NEXT %ds" % int(ceil(wait2)),
+				"frac":
+				clampf(1.0 - wait2 / maxf(float(_nature_cfg.get("interval", 45.0)), 0.1), 0.0, 1.0),
+				"active": false,
+			}
+	return {}
+
+
+func debug_nature() -> Dictionary:
+	return {
+		"type": _nature_kind,
+		"t": _nature_t,
+		"active": _nature_active,
+		"next": _nature_next_t,
+		"end": _nature_end_t,
+		"wind": _nature_wind,
+		"water_y": _water_level,
+		"lightning": _nature_lightning.size(),
+		"blend": _whiteout_blend,
+		"fog": _env.fog_density if _env != null else 0.0,
+	}
+
+
+## Forces the next nature event to start immediately (playtest / debug hook).
+func debug_nature_force() -> void:
+	if _nature_kind == "":
+		return
+	if _nature_kind == "tide":
+		var low_t := maxf(float(_nature_cfg.get("low", 12.0)), 2.0)
+		var cyc := low_t + maxf(float(_nature_cfg.get("high", 14.0)), 2.0)
+		_nature_t = floorf(_nature_t / cyc) * cyc + low_t - 2.35
+		_nature_surge_armed = true
+	else:
+		_nature_next_t = _nature_t
+
+
+func debug_generated_chunks() -> int:
+	var n := 0
+	if _gen_root != null:
+		for c in _gen_root.get_children():
+			if c is MultiMeshInstance3D:
+				n += 1
+	return n
+
+
+## Floor grip at a world position: 1.0 inside covered halls (Vesta street roof), else theme grip.
+static func grip_for(pos: Vector3) -> float:
+	if not ArenaLayout.indoor_rects.is_empty() and ArenaLayout.is_indoor(pos.x, pos.z):
+		return 1.0
+	return floor_grip
 
 
 func debug_draw_calls() -> int:
@@ -955,6 +1869,8 @@ func apply_theme(theme: Dictionary) -> void:
 		var fc: Color = theme.get("fog_color", _env.fog_light_color)
 		_env.fog_light_color = fc
 		_env.fog_density = float(theme.get("fog_density", _env.fog_density))
+		_fog_base_density = float(theme.get("fog_density", 0.003))
+		_fog_base_color = fc
 		_env.volumetric_fog_albedo = fc.darkened(0.2)
 		_env.ambient_light_energy = float(theme.get("ambient_energy", 1.5))
 		_env.adjustment_saturation = float(theme.get("saturation", 1.04))
@@ -1031,6 +1947,7 @@ func _process(delta: float) -> void:
 			gl.light_color = Color(1.0, 0.45, 0.12).lerp(Color(1.0, 0.2, 0.08), k)
 	_update_weather()
 	_update_hazards(delta)
+	_update_nature(delta)
 	_update_street_life(delta)
 
 
@@ -1166,3 +2083,53 @@ func _update_hazards(delta: float) -> void:
 				mat.albedo_color = Color(1.0, 0.28, 0.42, 0.18)
 				mesh.scale = Vector3(1.0, 0.2, 0.35)
 				strip.scale = Vector3(1.0, 1.0, 0.7)
+
+
+func debug_draw_stats() -> Dictionary:
+	var kit_draws := 0
+	var mm_count := 0
+	var single := 0
+	if _gen_root != null:
+		for c in _gen_root.get_children():
+			if c is MultiMeshInstance3D:
+				mm_count += 1
+				var mmi := c as MultiMeshInstance3D
+				var mres: Mesh = mmi.multimesh.mesh if mmi.multimesh != null else null
+				if mres != null:
+					kit_draws += mres.get_surface_count()
+			elif c is MeshInstance3D:
+				single += 1
+				var mi := c as MeshInstance3D
+				if mi.mesh != null:
+					kit_draws += mi.mesh.get_surface_count()
+	var counts := {"mesh": 0, "mmesh": 0, "gpu_p": 0, "cpu_p": 0, "label3d": 0, "decal": 0}
+	_count_vis(_dyn_root, counts)
+	var tree := get_tree()
+	return {
+		"kit_mm": mm_count,
+		"kit_single": single,
+		"kit_draws": kit_draws,
+		"dyn": counts,
+		"shockwaves": tree.get_nodes_in_group("shockwaves").size(),
+		"debris": tree.get_nodes_in_group("physics_debris").size(),
+		"props": tree.get_nodes_in_group("physics_props").size(),
+		"barrels": tree.get_nodes_in_group("barrels").size(),
+		"bots": tree.get_nodes_in_group("bots").size(),
+	}
+
+
+func _count_vis(n: Node, counts: Dictionary) -> void:
+	if n is GPUParticles3D:
+		counts.gpu_p += 1
+	elif n is CPUParticles3D:
+		counts.cpu_p += 1
+	elif n is MultiMeshInstance3D:
+		counts.mmesh += 1
+	elif n is MeshInstance3D:
+		counts.mesh += 1
+	elif n is Label3D:
+		counts.label3d += 1
+	elif n is Decal:
+		counts.decal += 1
+	for c in n.get_children():
+		_count_vis(c, counts)

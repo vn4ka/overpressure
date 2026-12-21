@@ -19,7 +19,7 @@ func _ready() -> void:
 	# Let every autoload finish _ready() before tests run.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_run_all()
+	await _run_all()
 	print("\n=== %d passed, %d failed ===" % [_passed, _failed])
 	for f in _failures:
 		print("  FAILED: ", f)
@@ -38,7 +38,7 @@ func _run_all() -> void:
 			files.append(f)
 	files.sort()
 	for f in files:
-		_run_file(TEST_DIR.path_join(f))
+		await _run_file(TEST_DIR.path_join(f))
 
 
 func _run_file(path: String) -> void:

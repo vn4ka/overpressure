@@ -1,0 +1,351 @@
+{
+  "name": "hud",
+  "steps": [
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        1
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        12.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "parry",
+        "PARRY"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.06
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "parry",
+        "PARRY"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.06
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "wave_rider",
+        "WAVE RIDER"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "airburst",
+        "AIRBURST"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.04
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "slam_aerial",
+        "AERIAL SLAM"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.12
+    },
+    {
+      "type": "wait",
+      "seconds": 0.03
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_feed_key_text",
+      "args": [
+        "parry"
+      ],
+      "expect": "×2  PARRY"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_feed_key_count",
+      "args": [
+        "parry"
+      ],
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_feed_count",
+      "op": "<=",
+      "expect": 6
+    },
+    {
+      "type": "shot",
+      "name": "01_feed_events"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "show_subtitle",
+      "args": [
+        "OVERPRESSURE",
+        "Feed rows must stay clear of subtitles and tips, runner."
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "kill",
+        "TROOPER DOWN"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.12
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        1
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.06
+    },
+    {
+      "type": "shot",
+      "name": "02_feed_subtitle_switch"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "wave_parry",
+        "WAVE PARRY"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "pressure_vent",
+        "OVERPRESSURE"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "kill_heavy",
+        "BULWARK DESTROYED"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.09
+    },
+    {
+      "type": "shot",
+      "name": "03_rank_up_feed"
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "hud_motion",
+        "off"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "add_style",
+      "args": [
+        "disarm",
+        "DISARMED"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_feed_key_offset",
+      "args": [
+        "disarm"
+      ],
+      "expect": 0.0
+    },
+    {
+      "type": "shot",
+      "name": "04_hud_motion_off"
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "hud_motion",
+        "full"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "hud_scale",
+        1.2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_hud_scale",
+      "expect": 1.2
+    },
+    {
+      "type": "shot",
+      "name": "05_hud_scale_120"
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "hud_scale",
+        1.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_wave",
+      "args": [
+        18
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.35
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_boss_visible",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "06_boss_bar"
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "hud_motion",
+        "full"
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "hud_scale",
+        1.0
+      ]
+    },
+    {
+      "type": "log",
+      "message": "hud kinetic feed playtest done"
+    }
+  ]
+}

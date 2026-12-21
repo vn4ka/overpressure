@@ -37,6 +37,13 @@ const POINTS := {
 	"relay": 150.0,
 	"kill_elite": 180.0,
 	"boss_kill": 800.0,
+	"wave_parry": 250.0,
+	"pressure_vent": 300.0,
+	"wave_dash": 90.0,
+	"disarm": 150.0,
+	"relay_overload": 200.0,
+	"line_rider": 120.0,
+	"data_core": 180.0,
 }
 
 

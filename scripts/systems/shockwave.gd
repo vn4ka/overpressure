@@ -22,6 +22,9 @@ var reflect_range := 1.25
 var fx_scale := 1.0
 var self_impulse_mult := 1.0
 var player_credit := false
+var can_be_wave_parried := true
+var parry_return := false
+var actors_only := false
 var source: Node = null
 
 var front := 0.0
@@ -59,6 +62,9 @@ const CFG_KEYS: Array[String] = [
 	"reflect_range",
 	"fx_scale",
 	"player_credit",
+	"can_be_wave_parried",
+	"parry_return",
+	"actors_only",
 ]
 
 
@@ -315,6 +321,9 @@ func _process_targets() -> void:
 			continue
 		if t.has_method("blast_enabled") and not bool(t.call("blast_enabled")):
 			continue
+		if actors_only and not (t is Player or t is BotBase):
+			_hit[id] = true
+			continue
 		var pos: Vector3 = t.call("blast_center")
 		var dist := _origin.distance_to(pos)
 		if dist > radius:
@@ -323,6 +332,17 @@ func _process_targets() -> void:
 		if dist > front:
 			continue
 		_hit[id] = true
+		# --- WAVE PARRY: an enemy shockwave reaching the player can be parried as a wave ---
+		if (
+			t is Player
+			and team == 1
+			and can_be_wave_parried
+			and not _player_parried
+			and (t as Player).wave_parry_check(_origin)
+		):
+			_player_parried = true
+			_on_player_wave_parried(t as Player)
+			continue
 		var exclude: Array[RID] = []
 		if t.has_method("blast_exclude_rids"):
 			for r: Variant in t.call("blast_exclude_rids"):
@@ -370,6 +390,43 @@ func _process_targets() -> void:
 				}
 			)
 		)
+
+
+var _player_parried := false
+
+
+## Pure maths for a Wave-Parry counterblast: power x1.4, radius x1.25, damage x0.6, friendly
+## team 0, no self damage, full self impulse (wave-jump enabled), never parried again.
+static func parry_return_cfg(src: Dictionary) -> Dictionary:
+	var p := float(src.get("power", 20.0))
+	var r := float(src.get("radius", 8.0))
+	var d := float(src.get("damage", 0.0)) if src.has("damage") else 0.0
+	return {
+		"power": p * 1.4,
+		"radius": r * 1.25,
+		"damage": d * 0.6,
+		"team": 0,
+		"kind": "wave_parry",
+		"self_damage_mult": 0.0,
+		"self_impulse_mult": 1.0,
+		"reflect_factor": 0.25,
+		"fx_scale": 1.3,
+		"speed": 92.0,
+		"player_credit": true,
+		"sound": "wave_parry",
+		"sound_db": -1.0,
+		"can_be_wave_parried": false,
+		"parry_return": true,
+	}
+
+
+func _on_player_wave_parried(p: Player) -> void:
+	var cfg := parry_return_cfg({"power": power, "radius": radius, "damage": damage})
+	cfg["source"] = p
+	Blast.detonate(get_tree(), p.global_position + Vector3(0.0, 0.7, 0.0), cfg)
+	var gf := get_tree().get_first_node_in_group("game_flow")
+	if gf != null and gf.has_method("on_wave_parried"):
+		gf.call("on_wave_parried", p.global_position, self)
 
 
 func _update_visuals() -> void:

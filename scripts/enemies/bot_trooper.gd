@@ -98,12 +98,15 @@ func _steer(delta: float, horiz: Vector3) -> Vector3:
 	):
 		if squad.try_begin_attack(self):
 			attack_active = true
-			burst_left = 5 if elite else 3
+			burst_left = burst_size()
 			burst_t = 0.0
-			fire_cd = (
-				(_rng.randf_range(1.5, 2.2) if elite else _rng.randf_range(2.0, 2.8))
-				/ maxf(squad.difficulty, 0.5)
-			)
+			if disarmed.has("weapon"):
+				fire_cd = _rng.randf_range(2.6, 3.6) / maxf(squad.difficulty, 0.5)
+			else:
+				fire_cd = (
+					(_rng.randf_range(1.5, 2.2) if elite else _rng.randf_range(2.0, 2.8))
+					/ maxf(squad.difficulty, 0.5)
+				)
 		else:
 			fire_cd = 0.25
 	_try_aimed_dodge(delta)
@@ -134,6 +137,24 @@ func _steer(delta: float, horiz: Vector3) -> Vector3:
 	return _move_to(goal, delta, horiz, 1.0, 0.9)
 
 
+## Disarm (M2): once the weapon arm is gone the Trooper switches to a weak sidearm.
+func burst_size() -> int:
+	if disarmed.has("weapon"):
+		return 1
+	return 5 if elite else 3
+
+
+func bolt_damage() -> float:
+	return 8.0 if disarmed.has("weapon") else 11.0
+
+
+func _on_disarmed(part: String) -> void:
+	super._on_disarmed(part)
+	if part == "weapon":
+		burst_left = 0
+		_end_attack()
+
+
 func _fire_bolt() -> void:
 	if player == null:
 		return
@@ -141,7 +162,7 @@ func _fire_bolt() -> void:
 		_muzzle.global_position if _muzzle != null else blast_center() + forward * 0.6
 	)
 	var target := player_chest()
-	var speed := 30.0
+	var speed := 24.0 if disarmed.has("weapon") else 30.0
 	var dist := muzzle.distance_to(target)
 	var lead := player.velocity * (dist / speed) * 0.55
 	var aim := (target + lead - muzzle).normalized()
@@ -152,7 +173,8 @@ func _fire_bolt() -> void:
 	_recoil = 1.0
 	var proj := EnemyProjectile.new()
 	proj.shooter = self
-	proj.damage = 11.0
+	proj.damage = bolt_damage()
+	proj.size = 0.8 if disarmed.has("weapon") else 1.0
 	proj.team = 1
 	proj.velocity = dir * speed
 	var ent := get_tree().get_first_node_in_group("entities")

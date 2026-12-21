@@ -1121,6 +1121,168 @@ def boss_loop():
     return _combat_track("boss_loop", 164.0, 8, bass_pat, arp, 431, lead_from=0, double_kick=True, bright=3800, arp_gain=0.44, lead_wave="saw")
 
 
+# ---------- v3.0 mechanics / event SFX ----------
+def pressure_ready():
+    dur = 0.55
+    n = n_of(dur)
+    t = tt(dur)
+    rise = np.sin(2 * np.pi * (420 + 900 * (t / dur) ** 1.6) * t) * (0.4 + 0.6 * t / dur)
+    shimmer = np.sin(2 * np.pi * 1680 * t) * np.exp(-((t - 0.40) / 0.05) ** 2) * 0.5
+    tick = hp(noise(dur, 511), 4200) * dec(n, 0.03) * 0.35
+    x = rise * 0.5 + shimmer + tick
+    x = reverb(x, wet=0.25, dur=0.5, bright=4200, tau=0.2, seed=512)[:n]
+    return fade(norm(x, -2.0), 0.004)
+
+
+def pressure_vent():
+    dur = 1.5
+    n = n_of(dur)
+    t = tt(dur)
+    boom = explosion("big")[:n]
+    if len(boom) < n:
+        boom = np.pad(boom, (0, n - len(boom)))
+    rush = bp(noise(dur, 513), 280, 5200) * (0.2 + 0.8 * np.exp(-t * 2.6))
+    sub = np.sin(ph(sweep(95, 28, dur, 0.7))) * dec(n, 0.24) * 1.2
+    x = boom * 0.8 + rush * 0.85 + sub
+    x = reverb(x, wet=0.24, dur=1.2, bright=3000, tau=0.35, seed=514)[:n]
+    return fade(norm(x, -1.5), 0.004)
+
+
+def wave_parry():
+    dur = 0.9
+    n = n_of(dur)
+    t = tt(dur)
+    ring = sum(
+        np.sin(2 * np.pi * f * t) * dec(n, tau) * a
+        for f, a, tau in ((720, 0.5, 0.09), (1130, 0.34, 0.06), (1890, 0.26, 0.035), (2640, 0.15, 0.02))
+    )
+    whump = np.sin(ph(sweep(240, 52, 0.3, 0.6))) * dec(n_of(0.3), 0.07) * 0.9
+    air = bp(noise(dur, 515), 900, 6000) * np.exp(-((t - 0.09) / 0.06) ** 2) * 0.7
+    x = np.zeros(n)
+    x += ring + air
+    x[: n_of(0.3)] += whump
+    x = reverb(x, wet=0.3, dur=1.0, bright=5200, tau=0.22, seed=516)[:n]
+    return fade(norm(sat(x, 1.6), -1.5), 0.003)
+
+
+def disarm():
+    dur = 0.75
+    n = n_of(dur)
+    t = tt(dur)
+    clank = sum(
+        np.sin(2 * np.pi * f * t) * dec(n, tau) * a
+        for f, a, tau in ((510, 0.6, 0.05), (870, 0.4, 0.035), (1420, 0.25, 0.02))
+    )
+    tear = bp(noise(dur, 517), 1200, 6500) * dec(n, 0.045) * 0.9
+    fizz = hp(noise(dur, 518), 3600) * np.exp(-t * 6.0) * 0.5
+    clunk = np.sin(ph(sweep(180, 45, 0.25, 0.6))) * dec(n_of(0.25), 0.05) * 0.8
+    x = clank + tear + fizz
+    x[: n_of(0.25)] += clunk
+    x = reverb(x, wet=0.16, dur=0.6, bright=4200, tau=0.18, seed=519)[:n]
+    return fade(norm(sat(x, 1.5), -1.5), 0.003)
+
+
+def tether():
+    dur = 0.6
+    n = n_of(dur)
+    t = tt(dur)
+    zip_ = np.sin(ph(sweep(560, 2400, dur, 0.55))) * (0.35 + 0.65 * np.exp(-t * 5.0)) * 0.5
+    twang = sum(
+        np.sin(2 * np.pi * f * t + 0.4 * np.sin(2 * np.pi * 26 * t)) * dec(n, tau) * a
+        for f, a, tau in ((196, 0.5, 0.14), (392, 0.28, 0.09), (784, 0.14, 0.05))
+    )
+    hiss = hp(noise(dur, 520), 5200) * dec(n, 0.05) * 0.45
+    x = zip_ + twang + hiss
+    x = reverb(x, wet=0.18, dur=0.6, bright=4600, tau=0.2, seed=521)[:n]
+    return fade(norm(x, -2.0), 0.003)
+
+
+def relay_overload():
+    dur = 1.3
+    n = n_of(dur)
+    t = tt(dur)
+    hum_f = 90 + 380 * (t / dur) ** 1.8
+    hum = np.sin(ph(hum_f)) * (0.25 + 0.75 * (t / dur)) * 0.55 + np.sin(ph(hum_f * 2.01)) * 0.22
+    arc = bp(noise(dur, 522), 1400, 7500) * (0.25 + 0.75 * (t / dur) ** 2) * 0.55
+    zap = np.sin(2 * np.pi * 46 * t + 4 * np.sin(2 * np.pi * 2100 * t)) * 0.25 * (t / dur)
+    x = hum + arc + zap
+    x = reverb(x, wet=0.24, dur=1.0, bright=4200, tau=0.3, seed=523)[:n]
+    return fade(norm(sat(x, 1.7), -1.5), 0.003)
+
+
+def tide():
+    dur = 2.4
+    n = n_of(dur)
+    t = tt(dur)
+    swell = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 1.4
+    wash = bp(noise(dur, 524), 160, 2600) * swell * 0.8
+    foam = bp(noise(dur, 525), 2200, 6800) * (swell ** 2.4) * 0.45
+    low = np.sin(2 * np.pi * (54 + 14 * swell) * t) * swell * 0.4
+    x = wash + foam + low
+    x = reverb(x, wet=0.22, dur=1.6, bright=3000, tau=0.45, seed=526)[:n]
+    return fade(norm(x, -2.5), 0.01)
+
+
+def squall_thunder():
+    dur = 2.2
+    n = n_of(dur)
+    t = tt(dur)
+    crack = hp(noise(dur, 527), 900) * dec(n, 0.012) * 1.0 + bp(noise(dur, 528), 400, 5200) * dec(n, 0.05) * 0.9
+    rumble = lp(noise(dur, 529), 140) * dec(n, 0.65) * 1.6 + np.sin(ph(sweep(70, 32, dur, 0.7))) * dec(n, 0.4) * 0.9
+    roll = lp(noise(dur, 530), 220) * np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 2 * 0.5
+    x = crack * 0.8 + rumble + roll
+    x = reverb(x, wet=0.34, dur=2.0, bright=2200, tau=0.6, seed=531)[:n]
+    return fade(norm(sat(x, 1.8), -1.5), 0.004)
+
+
+def whiteout():
+    dur = 2.2
+    n = n_of(dur)
+    t = tt(dur)
+    env = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 0.8
+    howl = bp(noise(dur, 532), 220, 1700) * env * (0.65 + 0.35 * np.sin(2 * np.pi * 0.9 * t + 1.0))
+    whistle = np.sin(ph(sweep(430, 780, dur, 0.8) + 16 * np.sin(2 * np.pi * 3.2 * t))) * env * 0.12
+    hiss = bp(noise(dur, 533), 1800, 5600) * env * 0.35
+    x = howl * 0.8 + whistle + hiss
+    x = reverb(x, wet=0.26, dur=1.4, bright=3200, tau=0.4, seed=534)[:n]
+    return fade(norm(x, -2.5), 0.015)
+
+
+def bulwark_shield_break():
+    dur = 1.1
+    n = n_of(dur)
+    t = tt(dur)
+    shat = sum(
+        np.sin(2 * np.pi * f * t) * dec(n, tau) * a
+        for f, a, tau in ((920, 0.45, 0.07), (1480, 0.35, 0.05), (2330, 0.25, 0.03), (3400, 0.16, 0.018))
+    )
+    arc = bp(noise(dur, 535), 1200, 7800) * dec(n, 0.12) * 0.8
+    drop = np.sin(ph(sweep(300, 55, 0.5, 0.6))) * dec(n_of(0.5), 0.09) * 0.8
+    x = shat + arc
+    x[: n_of(0.5)] += drop
+    x = reverb(x, wet=0.22, dur=0.9, bright=5000, tau=0.25, seed=536)[:n]
+    return fade(norm(sat(x, 1.6), -1.5), 0.003)
+
+
+def spawn_warn():
+    dur = 0.5
+    n = n_of(dur)
+    out = np.zeros(n)
+    for k, off in enumerate((0.0, 0.24)):
+        d = 0.12
+        m = n_of(d)
+        tt_ = np.arange(m) / SR
+        ping = (
+            np.sin(2 * np.pi * (880 if k == 0 else 1180) * tt_) * dec(m, 0.03) * 0.7
+            + np.sin(2 * np.pi * (1760 if k == 0 else 2360) * tt_) * dec(m, 0.018) * 0.25
+        )
+        i = n_of(off)
+        take = min(m, n - i)
+        out[i : i + take] += ping[:take]
+    out = reverb(out, wet=0.2, dur=0.4, bright=4200, tau=0.12, seed=537)[:n]
+    return fade(norm(out, -3.0), 0.003)
+
+
 # ============================== registry & main ==============================
 SINGLE = {
     "shotgun_fire_1": lambda: shotgun_fire(1), "shotgun_fire_2": lambda: shotgun_fire(2), "shotgun_fire_3": lambda: shotgun_fire(3),
@@ -1144,6 +1306,11 @@ SINGLE = {
     "thumper_fire": thumper_fire, "thumper_launch": thumper_launch, "ui_click": ui_click,
     "vulcan_fire_1": lambda: vulcan_fire(1), "vulcan_fire_2": lambda: vulcan_fire(2), "vulcan_fire_3": lambda: vulcan_fire(3),
     "vulcan_alt": vulcan_alt, "havoc_fire": havoc_fire,
+    "explosion_large": lambda: explosion("big"),
+    "pressure_ready": pressure_ready, "pressure_vent": pressure_vent, "wave_parry": wave_parry,
+    "disarm": disarm, "tether": tether, "relay_overload": relay_overload, "tide": tide,
+    "squall_thunder": squall_thunder, "whiteout": whiteout,
+    "bulwark_shield_break": bulwark_shield_break, "spawn_warn": spawn_warn,
 }
 LOOPS = {
     "combat_loop": combat_loop,

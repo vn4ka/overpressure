@@ -295,8 +295,8 @@
     {
       "type": "call",
       "node": "/root/Main",
-      "method": "debug_weather",
-      "expect": "rain"
+      "method": "debug_weather_matches_world",
+      "expect": true
     },
     {
       "type": "shot",

@@ -83,6 +83,137 @@ var _aimed_t := 0.0
 var _parts: Dictionary = {}
 var _part_base_rot: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+# M2: disarmable part HP + overload/slow modifiers
+var base_move_speed := 0.0
+var part_hps: Dictionary = {}
+var part_max: Dictionary = {}
+var disarmed: Dictionary = {}
+
+
+func _setup_parts() -> void:
+	match kind:
+		"trooper":
+			part_hps["weapon"] = 45.0
+			part_max["weapon"] = 45.0
+		"bulwark":
+			part_hps["shield"] = 120.0
+			part_max["shield"] = 120.0
+		"warden":
+			part_hps["cannon"] = 40.0
+			part_max["cannon"] = 40.0
+
+
+func default_part() -> String:
+	match kind:
+		"trooper":
+			return "weapon"
+		"warden":
+			return "cannon"
+	return ""
+
+
+func part_alive(part: String) -> bool:
+	return part_hps.has(part) and float(part_hps[part]) > 0.0 and not disarmed.has(part)
+
+
+func part_frac(part: String) -> float:
+	if not part_max.has(part):
+		return 0.0
+	return clampf(float(part_hps.get(part, 0.0)) / maxf(float(part_max[part]), 1.0), 0.0, 1.0)
+
+
+## Damages a specific part; returns true when that damage breaks the part (disarm).
+func apply_part_damage(part: String, dmg: float) -> bool:
+	if dmg <= 0.0 or not part_alive(part):
+		return false
+	part_hps[part] = maxf(0.0, float(part_hps[part]) - dmg)
+	if float(part_hps[part]) <= 0.0:
+		_disarm_part(part)
+		return true
+	return false
+
+
+func _disarm_part(part: String) -> void:
+	if disarmed.has(part):
+		return
+	disarmed[part] = true
+	_on_disarmed(part)
+	# detached scrap chunk + sparks + SFX
+	PhysicsProp.spawn_debris(
+		get_tree(),
+		blast_center() + Vector3(0.0, 0.55, 0.0),
+		Vector3(
+			_rng.randf_range(-4.0, 4.0), _rng.randf_range(3.0, 6.0), _rng.randf_range(-4.0, 4.0)
+		),
+		0.62,
+		Color(0.72, 0.56, 0.26)
+	)
+	Fx.sparks(
+		get_tree(), blast_center() + Vector3(0.0, 0.5, 0.0), Vector3.UP, 14, Color(1.0, 0.75, 0.35)
+	)
+	Audio.play_sfx_3d(
+		"res://assets/audio/sfx/disarm.wav", blast_center(), 0.0, _rng.randf_range(0.95, 1.06), 50.0
+	)
+	stagger_timer = maxf(stagger_timer, 0.35)
+	_update_part_modifiers()
+	var gf := get_tree().get_first_node_in_group("game_flow")
+	if gf != null and gf.has_method("on_bot_disarmed"):
+		gf.call("on_bot_disarmed", self, part)
+
+
+func _hide_part_node(part: String) -> void:
+	var names: Array[String] = []
+	match part:
+		"weapon":
+			names = ["Weapon"]
+		"shield":
+			names = ["Shield"]
+		"cannon":
+			names = ["Cannon"]
+	for pn in names:
+		var n := _get_part(pn)
+		if n != null:
+			n.visible = false
+
+
+func _on_disarmed(part: String) -> void:
+	_hide_part_node(part)
+
+
+## Hook for blasts: THUMPER LMB (kind "thump") and explosions chip part HP.
+func _on_blast_part_damage(dmg: float, kind_name: String) -> void:
+	if kind_name == "thump" and default_part() != "":
+		apply_part_damage(default_part(), dmg * 1.25)
+
+
+## Checks the Relay Overload slow/damage zone ("overload_zones" group).
+func _in_overload_zone() -> bool:
+	if not is_inside_tree():
+		return false
+	for z: Node in get_tree().get_nodes_in_group("overload_zones"):
+		if z is Node3D:
+			var zp := (z as Node3D).global_position
+			var dx := global_position.x - zp.x
+			var dz := global_position.z - zp.z
+			var rad := (
+				float(z.get("radius")) if z.get("radius") != null else RelayOverload.ZONE_RADIUS
+			)
+			if dx * dx + dz * dz <= rad * rad:
+				return true
+	return false
+
+
+func _part_speed_mult() -> float:
+	if kind == "bulwark" and disarmed.has("shield"):
+		return 0.75
+	return 1.0
+
+
+func _update_part_modifiers() -> void:
+	if base_move_speed <= 0.0:
+		base_move_speed = move_speed
+	var slow := RelayOverload.slow_mult(_in_overload_zone())
+	move_speed = base_move_speed * _part_speed_mult() * slow
 
 
 func _ready() -> void:
@@ -97,6 +228,8 @@ func _ready() -> void:
 		max_hp *= 1.62
 		display_name = "ELITE " + display_name
 		score_value *= 1.5
+	base_move_speed = move_speed
+	_setup_parts()
 	hp = max_hp
 	_build_collider()
 	if model_path != "":
@@ -152,6 +285,7 @@ func _build_collider() -> void:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
+	_update_part_modifiers()
 	forward = Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 	if squad == null or not squad.combat_active or player == null or not player.alive:
 		# idle: settle on the ground, slow to a stop
@@ -240,7 +374,10 @@ func modify_incoming(info: Dictionary) -> Dictionary:
 		if local2.y > 0.45 and local2.y < 0.85:
 			mult = 1.4
 			weak = true
-	return {"damage": mult, "blocked": false, "weakpoint": weak}
+	var part := ""
+	if weak:
+		part = default_part()
+	return {"damage": mult, "blocked": false, "weakpoint": weak, "part": part}
 
 
 func blast_damage_mult() -> float:
@@ -278,6 +415,7 @@ func apply_blast(b: Dictionary) -> void:
 	var dmg := float(b.get("damage", 0.0)) * blast_damage_mult()
 	if dmg > 0.5:
 		var bk := str(b.get("kind", "blast"))
+		_on_blast_part_damage(dmg, bk)
 		take_damage(
 			dmg,
 			{
@@ -329,10 +467,19 @@ func on_hitscan(info: Dictionary) -> Dictionary:
 			_rng.randf_range(0.95, 1.08),
 			45.0
 		)
+		var bpart := str(mod.get("part", ""))
+		if bpart != "":
+			apply_part_damage(bpart, float(info.get("damage", 0.0)))
 		return {"handled": true, "hit": false, "kill": false, "weakpoint": false, "blocked": true}
 	var weak := bool(mod.get("weakpoint", false))
 	var dmg := float(info.get("damage", 0.0)) * float(mod.get("damage", 1.0))
 	var wk := str(info.get("kind", "shotgun"))
+	# route weakpoint / parried-bolt damage into the part HP (disarm system)
+	var part_hit := str(mod.get("part", ""))
+	if part_hit == "" and (weak or wk == "parry_bolt"):
+		part_hit = default_part()
+	if part_hit != "":
+		apply_part_damage(part_hit, dmg)
 	var weapon := str(info.get("weapon", ""))
 	if wk == "shotgun":
 		weapon = "breacher"
@@ -362,6 +509,8 @@ func on_hitscan(info: Dictionary) -> Dictionary:
 func take_damage(amount: float, info: Dictionary = {}) -> bool:
 	if not alive or amount <= 0.0:
 		return false
+	if _in_overload_zone():
+		amount *= RelayOverload.damage_mult(true)
 	hp -= amount
 	_flash_t = 0.12
 	_on_damaged(amount, info)

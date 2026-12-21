@@ -2,7 +2,7 @@
 max-line-length: 160
 # The playtest step interpreter, comparison helpers and game orchestrator are intentionally branchy.
 max-returns: 40
-max-public-methods: 100
+max-public-methods: 190
 function-arguments-number: 14
 disable:
   - class-definitions-order

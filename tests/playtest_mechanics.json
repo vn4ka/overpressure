@@ -1,0 +1,469 @@
+{
+  "name": "mechanics",
+  "steps": [
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        1
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        14.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_add_pressure",
+      "args": [
+        60.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_pressure",
+      "expect": 60.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_add_pressure",
+      "args": [
+        50.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.15
+    },
+    {
+      "type": "shot",
+      "name": "01_pressure_ready"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_vent",
+      "expect": true
+    },
+    {
+      "type": "wait",
+      "seconds": 0.08
+    },
+    {
+      "type": "shot",
+      "name": "02_pressure_vent"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_pressure",
+      "expect": 0.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        14.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        1.2,
+        9.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "tap",
+      "action": "parry"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_enemy_wave",
+      "args": [
+        0.0,
+        10.5,
+        20.0,
+        7.0,
+        30.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.18
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "wave_parries",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_hp",
+      "expect": 100.0
+    },
+    {
+      "type": "shot",
+      "name": "03_wave_parry"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        14.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_open_wave_window"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.05
+    },
+    {
+      "type": "tap",
+      "action": "dash"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.07
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_wave_dash_cd",
+      "op": ">",
+      "expect": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_z",
+      "op": "<",
+      "expect": 13.2
+    },
+    {
+      "type": "shot",
+      "name": "04_wave_dash"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        14.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        0.0,
+        7.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "bulwark",
+        3.0,
+        6.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_part_alive",
+      "args": [
+        0,
+        "weapon"
+      ],
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_disarm_bot",
+      "args": [
+        0,
+        "weapon"
+      ],
+      "expect": true
+    },
+    {
+      "type": "wait",
+      "seconds": 0.18
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_part_alive",
+      "args": [
+        0,
+        "weapon"
+      ],
+      "expect": false
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "disarms",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "shot",
+      "name": "05_disarm_trooper"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_disarm_bot",
+      "args": [
+        1,
+        "shield"
+      ],
+      "expect": true
+    },
+    {
+      "type": "wait",
+      "seconds": 0.18
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_part_alive",
+      "args": [
+        1,
+        "shield"
+      ],
+      "expect": false
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_speed",
+      "args": [
+        1
+      ],
+      "op": "<",
+      "expect": 3.0
+    },
+    {
+      "type": "shot",
+      "name": "06_disarm_bulwark"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_move_to_relay",
+      "args": [
+        0
+      ],
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_destroy_relay",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.22
+    },
+    {
+      "type": "shot",
+      "name": "07_relay_pickup_ring"
+    },
+    {
+      "type": "tap",
+      "action": "interact"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.28
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "overloads",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "shot",
+      "name": "08_relay_overload_zone"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        14.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_tether_to",
+      "args": [
+        0.0,
+        1.5,
+        -4.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.14
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_tether_active",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_z",
+      "op": "<",
+      "expect": 11.5
+    },
+    {
+      "type": "shot",
+      "name": "09_mag_line"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.35
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_tether_active",
+      "expect": false
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "wave_parries",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "log",
+      "message": "v3.0 mechanics playtest done"
+    }
+  ]
+}

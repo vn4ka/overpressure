@@ -1,0 +1,888 @@
+{
+  "name": "worldgen",
+  "description": "v3.0 procedural worlds: 3 planets x 2 seeds, seed UI, nature events, data cores, boss arena, endless sector shift",
+  "steps": [
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_title_has_seed",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "00_title_seed"
+    },
+    {
+      "type": "log",
+      "message": "ARC-9 seed 424242"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        1,
+        false,
+        424242
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_seed",
+      "expect": 424242
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world",
+      "expect": "arc9"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_generated",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_relays",
+      "expect": 3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_data_cores",
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "01_arc9_seed424242"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "_set_pause",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_pause_has_seed",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "02_pause_seed"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "_set_pause",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_draw_calls",
+      "expect": 900,
+      "op": "<="
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_kind",
+      "expect": "squall"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_force"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_active",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_wind",
+      "expect": 0.4,
+      "op": ">"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_lightning_count",
+      "expect": 1,
+      "op": ">="
+    },
+    {
+      "type": "shot",
+      "name": "03_arc9_squall_lightning"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.3
+    },
+    {
+      "type": "shot",
+      "name": "04_arc9_squall_strike"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_draw_calls",
+      "expect": 900,
+      "op": "<="
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player_near_core",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "shot",
+      "name": "05_arc9_data_core"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_data_cores",
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_collect_core",
+      "args": [
+        0
+      ],
+      "expect": true
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_data_cores",
+      "expect": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_poi_taken",
+      "args": [
+        0
+      ],
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_pressure",
+      "expect": 14.0,
+      "op": ">="
+    },
+    {
+      "type": "shot",
+      "name": "06_arc9_data_core_collected"
+    },
+    {
+      "type": "log",
+      "message": "ARC-9 seed 777123 (foundry / zone 1)"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        2,
+        false,
+        777123
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_seed",
+      "expect": 777123
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_floor_zone",
+      "expect": 1
+    },
+    {
+      "type": "shot",
+      "name": "07_arc9_seed777123"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Player",
+      "method": "take_damage",
+      "args": [
+        999.0,
+        {
+          "kind": "debug"
+        }
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.6
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_results_has_seed",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "08_results_seed"
+    },
+    {
+      "type": "log",
+      "message": "KEPLER seed 313131"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        3,
+        false,
+        313131
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world",
+      "expect": "kepler"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_seed",
+      "expect": 313131
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_data_cores",
+      "expect": 2
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "09_kepler_seed313131"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player_3d",
+      "args": [
+        0.0,
+        0.06,
+        8.5,
+        0.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        -24.0,
+        -1.5,
+        24.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_water_y",
+      "expect": -3.0,
+      "op": "<"
+    },
+    {
+      "type": "shot",
+      "name": "10_kepler_low_tide"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_force"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.45
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_water_y",
+      "expect": -3.2,
+      "op": ">"
+    },
+    {
+      "type": "shot",
+      "name": "11_kepler_tide_surge"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.45
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_water_y",
+      "expect": -1.0,
+      "op": ">"
+    },
+    {
+      "type": "shot",
+      "name": "12_kepler_high_tide"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_draw_calls",
+      "expect": 900,
+      "op": "<="
+    },
+    {
+      "type": "log",
+      "message": "KEPLER seed 828282"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        4,
+        false,
+        828282
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_seed",
+      "expect": 828282
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world",
+      "expect": "kepler"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "13_kepler_seed828282"
+    },
+    {
+      "type": "log",
+      "message": "VESTA seed 515151 (cryo street hall / whiteout)"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        5,
+        false,
+        515151
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world",
+      "expect": "vesta"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_seed",
+      "expect": 515151
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_data_cores",
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_grip",
+      "expect": 0.5,
+      "op": "<"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_grip_here",
+      "expect": 0.99,
+      "op": ">="
+    },
+    {
+      "type": "shot",
+      "name": "14_vesta_hall_seed515151"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_near_relay",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_grip_here",
+      "expect": 0.5,
+      "op": "<"
+    },
+    {
+      "type": "shot",
+      "name": "15_vesta_rifts"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_kind",
+      "expect": "whiteout"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_force"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_active",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_fog_density",
+      "expect": 0.006,
+      "op": ">"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_text"
+    },
+    {
+      "type": "shot",
+      "name": "16_vesta_whiteout"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_draw_calls",
+      "expect": 900,
+      "op": "<="
+    },
+    {
+      "type": "log",
+      "message": "VESTA seed 626262 (core zone / boss wave)"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        6,
+        false,
+        626262
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_seed",
+      "expect": 626262
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world",
+      "expect": "vesta"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_data_cores",
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_nature_kind",
+      "expect": "whiteout"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_wave",
+      "args": [
+        3
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_boss_hp",
+      "expect": 100.0,
+      "op": ">"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at_bot",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "shot",
+      "name": "17_vesta_core_boss"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_draw_calls",
+      "expect": 900,
+      "op": "<="
+    },
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "shot",
+      "name": "18_vesta_core_boss_fight"
+    },
+    {
+      "type": "log",
+      "message": "ENDLESS 5-wave sector shift"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_endless"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_mode",
+      "expect": "endless"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_endless_consistent",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_wave",
+      "args": [
+        5
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_force_wave_clear"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_transit_active",
+      "expect": true
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "shot",
+      "name": "19_endless_sector_shift_transit"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_complete_transit"
+    },
+    {
+      "type": "wait",
+      "seconds": 1.2
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "wave",
+      "op": "==",
+      "value": 6
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_mode",
+      "expect": "endless"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_endless_consistent",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_transit_active",
+      "expect": false
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_world_summary"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "20_endless_new_sector"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_draw_calls",
+      "expect": 900,
+      "op": "<="
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "go_title"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_title_has_seed",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "21_title_seed_after_run"
+    },
+    {
+      "type": "log",
+      "message": "worldgen playtest complete: 3 planets x 2 seeds, nature (squall/tide/whiteout), POI core, boss arena, endless transit"
+    }
+  ]
+}

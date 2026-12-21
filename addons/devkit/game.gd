@@ -39,8 +39,12 @@ const DEFAULT_SETTINGS := {
 	"fov_kick": true,
 	"slowmo": true,
 	"difficulty": "normal",  # easy / normal / hard
+	# kinetic HUD (v3.0): full motion / subtle motion / fades only, and HUD scale 0.8 .. 1.3
+	"hud_motion": "full",  # full / subtle / off
+	"hud_scale": 1.0,
 }
 const DIFFICULTY_NAMES: Array[String] = ["easy", "normal", "hard"]
+const HUD_MOTION_NAMES: Array[String] = ["full", "subtle", "off"]
 
 ## Built-in quality presets (tuned so "ultra" uses the RTX 5060 Ti Blackwall to the fullest).
 const PRESETS := {
@@ -110,6 +114,8 @@ const ACTION_LABELS := {
 	"slide": "SLIDE",
 	"slam": "GROUND SLAM (IN AIR)",
 	"parry": "PARRY",
+	"vent_pressure": "VENT PRESSURE (OVERPRESSURE)",
+	"tether": "MAG-LINE TETHER",
 	"reload": "RELOAD",
 	"fire": "FIRE",
 	"alt_fire": "ALT-FIRE",
@@ -132,6 +138,8 @@ const BIND_ORDER: Array[String] = [
 	"slide",
 	"slam",
 	"parry",
+	"vent_pressure",
+	"tether",
 	"fire",
 	"alt_fire",
 	"reload",
@@ -156,6 +164,8 @@ const ACTIONS := {
 	"slide": [KEY_CTRL, KEY_C],
 	"slam": [KEY_CTRL, KEY_G],
 	"parry": [KEY_F, KEY_V],
+	"vent_pressure": [KEY_X],
+	"tether": [KEY_T],
 	"reload": [KEY_R],
 	"interact": [KEY_E],
 	"weapon_1": [KEY_1],
@@ -187,6 +197,8 @@ const ALL_ACTIONS: Array[String] = [
 	"slide",
 	"slam",
 	"parry",
+	"vent_pressure",
+	"tether",
 	"reload",
 	"interact",
 	"weapon_1",
@@ -281,6 +293,8 @@ const JOYPAD_BUTTONS := {
 	"reload": [JOY_BUTTON_X],
 	"interact": [JOY_BUTTON_X],
 	"parry": [JOY_BUTTON_Y],
+	"vent_pressure": [JOY_BUTTON_DPAD_DOWN],
+	"tether": [JOY_BUTTON_LEFT_STICK],
 	"dash": [JOY_BUTTON_RIGHT_SHOULDER],
 	"weapon_next": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_RIGHT],
 	"weapon_prev": [JOY_BUTTON_DPAD_LEFT],
@@ -428,6 +442,9 @@ func load_settings() -> void:
 	settings.fov = clampf(float(settings.fov), 80.0, 120.0)
 	if not (str(settings.difficulty) in DIFFICULTY_NAMES):
 		settings.difficulty = "normal"
+	if not (str(settings.get("hud_motion", "full")) in HUD_MOTION_NAMES):
+		settings["hud_motion"] = "full"
+	settings["hud_scale"] = clampf(float(settings.get("hud_scale", 1.0)), 0.8, 1.3)
 
 
 func save_settings() -> void:
@@ -617,10 +634,16 @@ func clear_bests() -> void:
 		DirAccess.remove_absolute(path)
 
 
-func unlock_ng_plus() -> void:
+func unlock_ng_plus(seed_value: int = 0) -> void:
 	var all := _load_bests()
 	all["ng_plus"] = true
+	if seed_value > 0:
+		all["ng_seed"] = seed_value
 	_save_bests(all)
+
+
+func get_ng_seed() -> int:
+	return int(_load_bests().get("ng_seed", 0))
 
 
 func has_ng_plus() -> bool:

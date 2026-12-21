@@ -73,7 +73,8 @@ func _raster_obb(o: Dictionary, inflate: float) -> void:
 func _build() -> void:
 	_solid.resize(_size * _size)
 	_solid.fill(false)
-	# world boundary margin + the central round platform
+	var restrict_walk: bool = ArenaLayout.needs_walk_whitelist()
+	# world boundary margin + the central round platform (+ walk whitelist on generated worlds)
 	for j in _size:
 		for i in _size:
 			var wx := -_half + (float(i) + 0.5)
@@ -81,7 +82,13 @@ func _build() -> void:
 			if absf(wx) > _half - WALL_MARGIN or absf(wz) > _half - WALL_MARGIN:
 				_solid[j * _size + i] = true
 				continue
-			if Vector2(wx, wz).length() < ArenaLayout.center_radius + 0.65:
+			if restrict_walk and not ArenaLayout.point_in_walk(wx, wz):
+				_solid[j * _size + i] = true
+				continue
+			if (
+				ArenaLayout.center_radius > 0.0
+				and Vector2(wx, wz).length() < ArenaLayout.center_radius + 0.65
+			):
 				_solid[j * _size + i] = true
 	for o: Dictionary in ArenaLayout.obstacles:
 		if str(o.kind) in BLOCK_KINDS:
