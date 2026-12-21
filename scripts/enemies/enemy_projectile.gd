@@ -75,8 +75,11 @@ func _physics_process(delta: float) -> void:
 			if dist < 2.8 and player.parry_check(global_position, self):
 				_reflect()
 			elif dist < 0.6 + radius:
+				var dealt := damage
+				if shooter != null and is_instance_valid(shooter) and bool(shooter.get("elite")):
+					dealt *= 1.25
 				player.take_damage(
-					damage,
+					dealt,
 					{
 						"source": shooter,
 						"kind": "bolt",

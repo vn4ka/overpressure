@@ -59,6 +59,7 @@ func _ready() -> void:
 	skip_transit = bool(_args.get("skip_transit", false))
 	if _args.has("fresh_save"):
 		Game.clear_save(0)
+		Game.clear_bests()
 	if _args.has("mute"):
 		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
 	_overlay_visible = (

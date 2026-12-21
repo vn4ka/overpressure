@@ -1,7 +1,19 @@
 extends RefCounted
 ## Campaign / worlds data integrity: 6 chapters across 3 planets, waves, transit, layouts.
 
-const KNOWN_BOTS: Array[String] = ["trooper", "stinger", "sapper", "bulwark", "warden"]
+const KNOWN_BOTS: Array[String] = [
+	"trooper",
+	"stinger",
+	"sapper",
+	"bulwark",
+	"warden",
+	"overpressure_core",
+	"trooper_elite",
+	"stinger_elite",
+	"sapper_elite",
+	"bulwark_elite",
+	"warden_elite",
+]
 
 
 func test_six_chapters_three_planets() -> Array:
@@ -79,7 +91,8 @@ func test_waves_use_known_bots_and_include_warden() -> Array:
 					if kind not in KNOWN_BOTS:
 						return [false, "unknown bot kind '%s'" % kind]
 					var n := int(ev[kind])
-					if n < 1 or n > 4:
+					var cap := 1 if kind == "overpressure_core" else 4
+					if n < 1 or n > cap:
 						return [false, "bad count %d for %s" % [n, kind]]
 					if kind == "warden":
 						wardens_total += n
@@ -89,6 +102,25 @@ func test_waves_use_known_bots_and_include_warden() -> Array:
 	var first: Dictionary = (Campaign.CHAPTERS[0].waves as Array)[0][0]
 	if int(first.get("trooper", 0)) != 3 or first.size() != 2:
 		return [false, "chapter 1 wave 1 should be 3 troopers"]
+	# chapter 6 wave 3 must be the unique Overpressure Core boss wave
+	var final_wave: Array = (Campaign.CHAPTERS[5].waves as Array)[2]
+	if (
+		final_wave.size() != 1
+		or int((final_wave[0] as Dictionary).get("overpressure_core", 0)) != 1
+	):
+		return [false, "chapter 6 wave 3 must be the Overpressure Core boss"]
+	# elites must actually appear from chapter 4 on (enemy evolution), not in chapters 1-2
+	for ci in Campaign.CHAPTERS.size():
+		var has_elite := false
+		for evs: Array in Campaign.CHAPTERS[ci].waves as Array:
+			for ev: Dictionary in evs:
+				for kind: String in ev:
+					if kind.ends_with("_elite"):
+						has_elite = true
+		if ci >= 3 and not has_elite:
+			return [false, "chapter %d has no elite variants" % (ci + 1)]
+		if ci < 2 and has_elite:
+			return [false, "chapter %d should not have elites yet" % (ci + 1)]
 	return [true, ""]
 
 
@@ -125,6 +157,80 @@ func test_themes_and_story_complete() -> Array:
 				return [false, "missing voice file %s" % vp]
 	if Campaign.ENDING_LINES.size() < 2:
 		return [false, "ending lines missing"]
+	return [true, ""]
+
+
+## Contract: every chapter declares a modifier + weather/theme extras, hazards point at the
+## chapter's zone, and all four zone archetypes are used across the three worlds (with relays).
+func test_chapter_modifiers_weather_and_zone_variety() -> Array:
+	var kinds := {}
+	for ci in Campaign.CHAPTERS.size():
+		var c: Dictionary = Campaign.CHAPTERS[ci]
+		if str(c.get("modifier", "")) == "":
+			return [false, "chapter %d missing modifier" % (ci + 1)]
+		var theme: Dictionary = c.get("theme", {})
+		if not theme.has("weather"):
+			return [false, "chapter %d theme has no weather" % (ci + 1)]
+		if theme.has("hazard") and str(theme.hazard) != "":
+			if int(theme.get("hazard_zone", -1)) != int(c.zone):
+				return [false, "chapter %d hazard zone does not match chapter zone" % (ci + 1)]
+		if ci == 1 and str(theme.get("hazard", "")) != "vents":
+			return [false, "chapter 2 should have flame vents"]
+		if ci == 3 and str(theme.get("hazard", "")) != "lasers":
+			return [false, "chapter 4 should have the laser grid"]
+		if ci == 4 and absf(float(theme.get("grip", 1.0)) - 0.42) > 0.001:
+			return [false, "chapter 5 should have slippery ice (grip 0.42)"]
+		if ci == 0 and str(theme.get("weather", "")) != "rain":
+			return [false, "chapter 1 should have rain"]
+		if ci == 4 and str(theme.get("weather", "")) != "snow":
+			return [false, "chapter 5 should have snow"]
+		# all special waves of ch5 (bulwark_elite etc) reference known types (checked above)
+	for pid: String in Campaign.PLANET_ORDER:
+		ArenaLayout.use_world(pid)
+		for zi in 2:
+			var z: Dictionary = ArenaLayout.zone(zi)
+			var k := str(z.get("kind", ""))
+			if k == "":
+				ArenaLayout.use_world("arc9")
+				return [false, "zone %d of %s has no archetype kind" % [zi, pid]]
+			kinds[k] = true
+			if not z.has("setpiece_x") or not z.has("setpiece_r"):
+				ArenaLayout.use_world("arc9")
+				return [false, "zone %d of %s missing setpiece transform" % [zi, pid]]
+		if ArenaLayout.relays.size() != 3:
+			ArenaLayout.use_world("arc9")
+			return [false, "world %s should have 3 objective relays" % pid]
+		for r: Dictionary in ArenaLayout.relays:
+			if (
+				absf(float(r.x)) > ArenaLayout.half - 3.0
+				or absf(float(r.z)) > ArenaLayout.half - 3.0
+			):
+				ArenaLayout.use_world("arc9")
+				return [false, "relay out of bounds in %s" % pid]
+	if not (
+		kinds.has("stack") and kinds.has("street") and kinds.has("arena") and kinds.has("vertical")
+	):
+		ArenaLayout.use_world("arc9")
+		return [
+			false,
+			"expected stack/street/arena/vertical zone archetypes, got %s" % str(kinds.keys())
+		]
+	# vertical catwalk chain must reach >= 8 m; street corridor is offset from centre
+	ArenaLayout.use_world("kepler")
+	var vz: Dictionary = ArenaLayout.zone(1)
+	if str(vz.kind) != "vertical":
+		ArenaLayout.use_world("arc9")
+		return [false, "kepler zone 1 should be the vertical archetype"]
+	var high := 0.0
+	for p: Dictionary in ArenaLayout.platforms:
+		var px := float(p.x)
+		var pz := float(p.z)
+		if absf(px - float(vz.cx)) < 14.0 and absf(pz - float(vz.cz)) < 14.0:
+			high = maxf(high, float(p.top))
+	if high < 8.0:
+		ArenaLayout.use_world("arc9")
+		return [false, "vertical zone catwalk chain should reach 8+ m (got %.1f)" % high]
+	ArenaLayout.use_world("arc9")
 	return [true, ""]
 
 

@@ -72,11 +72,13 @@ ZONE_THEMES = {
 WORLD_DEFS = {
     "arc9": {
         "title": "ARC-9",
-        "facades": ["arc9_dark", "arc9_teal"],
+        "facades": ["arc9_dark", "arc9_teal", "arc9_glass", "arc9_steel"],
         "blocks": {"NW": "towers", "N": "towers", "W": "towers", "E": "towers", "S": "towers", "SE": "warehouse"},
         "heights": (11.0, 30.0),
         "zone_a": ("DOCKLANDS", "dock"),
         "zone_b": ("FOUNDRY", "foundry"),
+        "zones": ["stack", "street"],
+        "relays": [(28.0, -14.0), (-28.0, 16.0), (-4.0, -28.0)],
         "skyline": "city",
         "seed": 1101,
         "lamp_color": (1.0, 0.58, 0.26),
@@ -85,11 +87,13 @@ WORLD_DEFS = {
     },
     "kepler": {
         "title": "KEPLER-442b",
-        "facades": ["kepler_pearl", "arc9_teal"],
+        "facades": ["kepler_pearl", "arc9_teal", "kepler_coral"],
         "blocks": {"NW": "towers", "N": "towers", "W": "towers", "E": "towers", "S": "towers", "SE": "towers"},
         "heights": (15.0, 40.0),
         "zone_a": ("TIDAL SHELF", "reef"),
         "zone_b": ("DATA SPIRE", "spire"),
+        "zones": ["arena", "vertical"],
+        "relays": [(28.0, 16.0), (-28.0, -14.0), (6.0, 28.0)],
         "skyline": "spires",
         "seed": 2202,
         "lamp_color": (0.55, 0.95, 1.0),
@@ -98,11 +102,13 @@ WORLD_DEFS = {
     },
     "vesta": {
         "title": "VESTA-9",
-        "facades": ["vesta_ice", "arc9_dark"],
+        "facades": ["vesta_ice", "arc9_dark", "vesta_frost"],
         "blocks": {"NW": "towers", "N": "towers", "W": "warehouse", "E": "towers", "S": "towers", "SE": "warehouse"},
         "heights": (12.0, 34.0),
         "zone_a": ("CRYO VAULT", "cryo"),
         "zone_b": ("CORE", "core"),
+        "zones": ["street", "arena"],
+        "relays": [(-28.0, -8.0), (28.0, 10.0), (10.0, -28.0)],
         "skyline": "elevator",
         "seed": 3303,
         "lamp_color": (0.55, 0.85, 1.0),
@@ -112,10 +118,89 @@ WORLD_DEFS = {
 }
 
 
-def _zone_cover(cx, cz, theme, rng, out):
-    """Standard competitive cover cluster scaled to a 28 x 28 zone (mirrors the plaza layout)."""
+def _zone_cover(cx, cz, theme, kind, zi, rng, out):
+    """Zone layouts by archetype (four structurally different fight spaces):
+    stack    - classic container-yard cover cluster (Docklands)
+    street   - corridor walled by containers with a central gate gap (Foundry, Cryo Vault)
+    arena    - open circular arena, side containers, corner catwalks (Tidal Shelf, Core)
+    vertical - catwalk chain 2.9 -> 5.6 -> 8.2 m + corner containers (Data Spire)
+    zi: 0 = SW corner (player spawns on the +z side), 1 = NE corner (spawns on the -z side).
+    Returns the setpiece centre (x, z, radius)."""
     variant_a, variant_b = ("orange", "teal") if theme in ("dock", "foundry") else (
         ("teal", "pearl") if theme in ("reef", "spire") else ("ice", "rust"))
+    spawn_dz = 1.0 if zi == 0 else -1.0
+    if kind == "street":
+        for sx in (-1, 1):
+            out["containers"] += [
+                (round(cx - 7.6, 2), round(cz + sx * 5.6, 2), 0.0, variant_a if sx > 0 else variant_b),
+                (round(cx + 4.8, 2), round(cz + sx * 5.6, 2), 0.0, variant_b if sx > 0 else variant_a),
+            ]
+        out["barriers"] += [
+            (round(cx - 5.4, 2), round(cz - 1.9, 2), 12.0), (round(cx - 0.4, 2), round(cz + 1.9, 2), -9.0),
+            (round(cx + 4.6, 2), round(cz - 1.8, 2), 16.0), (round(cx - 8.6, 2), round(cz + 2.4, 2), -30.0),
+        ]
+        out["crates"] += [
+            (round(cx - 3.0, 2), round(cz + 3.2, 2), 8.0, 1.0), (round(cx - 3.0, 2), round(cz + 4.5, 2), -6.0, 0.85),
+            (round(cx + 1.5, 2), round(cz - 3.1, 2), -10.0, 1.0), (round(cx + 3.2, 2), round(cz - 3.3, 2), 12.0, 1.0),
+            (round(cx + 7.0, 2), round(cz + 2.2, 2), 20.0, 1.0), (round(cx - 5.8, 2), round(cz + 2.6, 2), -12.0, 0.9),
+        ]
+        out["platforms"] += [
+            (round(cx - 2.4, 2), round(cz + 9.6, 2), 3.6, 2.2, 2.9),
+            (round(cx + 3.4, 2), round(cz - 9.6, 2), 3.6, 2.2, 2.9),
+        ]
+        out["barrels"] += [
+            (round(cx - 2.0, 2), round(cz - 3.3, 2)), (round(cx + 3.6, 2), round(cz + 3.2, 2)),
+            (round(cx + 8.8, 2), round(cz - 2.6, 2)), (round(cx - 3.2, 2), round(cz - 1.2, 2)),
+        ]
+        return (round(cx - 9.6, 2), round(cz, 2), 1.5)
+    if kind == "arena":
+        # container on the far edge + two side containers; the spawn edge stays open
+        out["containers"] += [
+            (round(cx, 2), round(cz - spawn_dz * 9.8, 2), 0.0, variant_a),
+            (round(cx - 9.8, 2), round(cz, 2), 90.0, variant_b),
+            (round(cx + 9.8, 2), round(cz, 2), 90.0, variant_b),
+        ]
+        out["barriers"] += [
+            (round(cx - 4.2, 2), round(cz - 4.2, 2), 45.0), (round(cx + 4.2, 2), round(cz - 4.2, 2), -45.0),
+            (round(cx - 4.2, 2), round(cz + 4.2, 2), -45.0), (round(cx + 4.2, 2), round(cz + 4.2, 2), 45.0),
+        ]
+        out["crates"] += [
+            (round(cx - 10.8, 2), round(cz + 5.8, 2), 12.0, 1.0), (round(cx + 10.8, 2), round(cz - 5.8, 2), -14.0, 1.0),
+            (round(cx - 10.8, 2), round(cz - 5.8, 2), 8.0, 1.0), (round(cx + 10.8, 2), round(cz + 5.8, 2), -8.0, 1.0),
+        ]
+        out["platforms"] += [
+            (round(cx - 9.8, 2), round(cz + spawn_dz * 10.6, 2), 4.0, 2.4, 2.9),
+            (round(cx + 9.8, 2), round(cz - spawn_dz * 10.6, 2), 4.0, 2.4, 2.9),
+        ]
+        out["barrels"] += [
+            (round(cx + 3.8, 2), round(cz, 2)), (round(cx - 3.8, 2), round(cz, 2)),
+            (round(cx, 2), round(cz - spawn_dz * 6.6, 2)), (round(cx, 2), round(cz + spawn_dz * 6.6, 2)),
+        ]
+        return (round(cx, 2), round(cz, 2), 2.35)
+    if kind == "vertical":
+        out["containers"] += [
+            (round(cx - 8.6, 2), round(cz - 8.4, 2), 20.0, variant_a), (round(cx + 8.6, 2), round(cz - 8.4, 2), -20.0, variant_b),
+            (round(cx - 8.6, 2), round(cz + 8.4, 2), -18.0, variant_b), (round(cx + 8.6, 2), round(cz + 8.4, 2), 18.0, variant_a),
+        ]
+        out["barriers"] += [
+            (round(cx - 3.6, 2), round(cz + 3.6, 2), 45.0), (round(cx + 3.6, 2), round(cz - 3.6, 2), 45.0),
+        ]
+        out["crates"] += [
+            (round(cx + 0.9, 2), round(cz + 9.6, 2), 8.0, 1.0), (round(cx - 0.9, 2), round(cz - 9.6, 2), -8.0, 1.0),
+        ]
+        # catwalk chain: 2.9 m -> 5.6 m -> 8.2 m (wave jump / thumper / rocket jump routes)
+        out["platforms"] += [
+            (round(cx - 2.8, 2), round(cz - 11.6, 2), 4.4, 2.6, 2.9),
+            (round(cx + 2.8, 2), round(cz - 11.6, 2), 4.4, 2.6, 5.6),
+            (round(cx + 10.4, 2), round(cz - 1.0, 2), 2.8, 4.4, 8.2),
+            (round(cx + 2.8, 2), round(cz + 11.6, 2), 4.4, 2.6, 5.6),
+            (round(cx - 2.8, 2), round(cz + 11.6, 2), 4.4, 2.6, 2.9),
+        ]
+        out["barrels"] += [
+            (round(cx - 3.2, 2), round(cz, 2)), (round(cx + 3.2, 2), round(cz, 2)),
+        ]
+        return (round(cx, 2), round(cz, 2), 1.65)
+    # "stack" (classic cover cluster)
     out["containers"] += [
         (round(cx - 8.6, 2), round(cz - 8.4, 2), 20.0, variant_a), (round(cx + 8.6, 2), round(cz - 8.4, 2), -20.0, variant_b),
         (round(cx - 8.6, 2), round(cz + 8.4, 2), -18.0, variant_b), (round(cx + 8.6, 2), round(cz + 8.4, 2), 18.0, variant_a),
@@ -131,14 +216,23 @@ def _zone_cover(cx, cz, theme, rng, out):
         (round(cx, 2), round(cz - 6.5, 2)), (round(cx, 2), round(cz + 6.5, 2)),
         (round(cx - 6.8, 2), round(cz, 2)), (round(cx + 6.8, 2), round(cz, 2)),
     ]
+    return (round(cx, 2), round(cz, 2), 2.35)
 
 
-def _zone_gates(zone_id, x0, z0, x1, z1, cx, cz):
-    """Eight bot entry points just inside the zone edges, facing the zone centre."""
-    pts = [
-        (cx - 4.0, z0 + 1.6), (cx + 4.0, z0 + 1.6), (cx - 4.0, z1 - 1.6), (cx + 4.0, z1 - 1.6),
-        (x0 + 1.6, cz - 4.0), (x0 + 1.6, cz + 4.0), (x1 - 1.6, cz - 4.0), (x1 - 1.6, cz + 4.0),
-    ]
+def _zone_gates(zone_id, x0, z0, x1, z1, cx, cz, kind="stack"):
+    """Eight bot entry points inside the zone edges, facing the zone centre (per-kind layout)."""
+    if kind == "street":
+        pts = [(cx - 12.0, cz), (cx - 12.0, cz - 6.0), (cx - 12.0, cz + 6.0), (cx - 5.2, z0 + 1.6),
+               (cx + 5.2, z0 + 1.6), (cx - 5.2, z1 - 1.6), (cx + 5.2, z1 - 1.6), (cx + 12.0, cz - 6.0)]
+    elif kind == "vertical":
+        pts = [(cx - 7.9, z0 + 1.6), (cx + 7.9, z0 + 1.6), (cx - 7.9, z1 - 1.6), (cx + 7.9, z1 - 1.6),
+               (x0 + 1.7, cz - 3.8), (x0 + 1.7, cz + 3.8), (x1 - 1.7, cz + 3.6), (x1 - 1.7, cz - 4.6)]
+    elif kind == "arena":
+        pts = [(cx - 4.6, z0 + 1.6), (cx + 4.6, z0 + 1.6), (cx - 4.6, z1 - 1.6), (cx + 4.6, z1 - 1.6),
+               (x0 + 1.9, cz - 8.6), (x0 + 1.9, cz + 8.6), (x1 - 1.9, cz - 8.6), (x1 - 1.9, cz + 8.6)]
+    else:
+        pts = [(cx - 4.0, z0 + 1.6), (cx + 4.0, z0 + 1.6), (cx - 4.0, z1 - 1.6), (cx + 4.0, z1 - 1.6),
+               (x0 + 1.6, cz - 4.0), (x0 + 1.6, cz + 4.0), (x1 - 1.6, cz - 4.0), (x1 - 1.6, cz + 4.0)]
     out = []
     for (x, z) in pts:
         yaw = math.degrees(math.atan2(-(cx - x), -(cz - z)))
@@ -204,24 +298,28 @@ def build_world(world_id):
         cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
         name, theme = wd[key]
         th = ZONE_THEMES[theme]
-        # spawn near the outer edge of the zone, facing the centre
-        if zi == 0:
+        # spawn: corridor entrance for "street", else the outer edge facing the zone centre
+        kind = wd["zones"][zi]
+        if kind == "street":
+            sx, sz, yaw = cx + 11.6, cz, 90.0
+        elif zi == 0:
             sx, sz, yaw = cx, cz + 11.0, 0.0
         else:
             sx, sz, yaw = cx, cz - 11.0, 180.0
-        gates = _zone_gates(zi, x0, z0, x1, z1, cx, cz)
+        gates = _zone_gates(zi, x0, z0, x1, z1, cx, cz, kind)
         gstart = len(out["gates"])
         for g in gates:
             g["id"] = len(out["gates"])
             out["gates"].append(g)
+        spx, spz, spr = _zone_cover(cx, cz, theme, kind, zi, rng, out)
         out["zones"].append({
-            "id": zi, "name": name, "sub": th["sub"], "theme": theme, "setpiece": th["setpiece"],
-            "cx": cx, "cz": cz, "spawn_x": sx, "spawn_z": sz, "spawn_yaw": round(yaw, 1),
+            "id": zi, "name": name, "sub": th["sub"], "theme": theme, "setpiece": th["setpiece"], "kind": kind,
+            "cx": cx, "cz": cz, "setpiece_x": spx, "setpiece_z": spz, "setpiece_r": spr,
+            "spawn_x": sx, "spawn_z": sz, "spawn_yaw": round(yaw, 1),
             "gate_start": gstart, "gate_count": len(gates), "x0": x0, "z0": z0, "x1": x1, "z1": z1,
         })
-        _zone_cover(cx, cz, theme, rng, out)
-        # set piece central obstacle
-        out["tanks"].append({"x": cx, "z": cz, "r": 2.35, "h": 3.0, "theme": th["setpiece"], "kind": "setpiece"})
+        # set piece obstacle (may be off-centre for street / compact for vertical)
+        out["tanks"].append({"x": spx, "z": spz, "r": spr, "h": 3.0, "theme": th["setpiece"], "kind": "setpiece"})
         # two zone lamps (one shadowed) keep light count / GPU cost low
         for k, (dx, dz, sh) in enumerate(((-12.6, -12.6, True), (12.6, 12.6, False))):
             out["lamps"].append({"x": cx + dx, "z": cz + dz, "y": 6.9, "color": lc, "energy": 4.6, "range": 30.0, "shadows": sh})
@@ -243,9 +341,11 @@ def build_world(world_id):
     # barrels along the roads
     for (x, z) in ((-28.0, -28.0), (28.0, 28.0), (-28.0, 28.0), (28.0, -28.0)):
         out["barrels"].append((x, z))
+    # open-world objective relays (3 broadcast pylons per district, on the roads around the plaza)
+    out["relays"] = [{"x": rx, "z": rz} for (rx, rz) in wd["relays"]]
     # extra dynamic scrap crates in zones and on the roads (rejection-sampled clear of all solids)
     obs = obstacle_list(out)
-    keepout = [(z["spawn_x"], z["spawn_z"]) for z in out["zones"]] + [(g["x"], g["z"]) for g in out["gates"]] + [(bx, bz) for bx, bz in out["barrels"]]
+    keepout = [(z["spawn_x"], z["spawn_z"]) for z in out["zones"]] + [(g["x"], g["z"]) for g in out["gates"]] + [(bx, bz) for bx, bz in out["barrels"]] + [(r["x"], r["z"]) for r in out["relays"]]
 
     def clear(x, z, r):
         probe = {"x": x, "z": z, "sx": 2 * r, "sz": 2 * r, "yaw": 0.0}
@@ -335,7 +435,7 @@ def validate_world(w):
     for i in range(len(obs)):
         for j in range(i + 1, len(obs)):
             if _overlap(obs[i], obs[j], 0.0):
-                problems.append(f"overlap: {obs[i]['id']} vs {obs[j]['id']}")
+                problems.append(f"overlap: {obs[i]['id']}({obs[i]['x']},{obs[i]['z']},{obs[i]['sx']}x{obs[i]['sz']}) vs {obs[j]['id']}({obs[j]['x']},{obs[j]['z']},{obs[j]['sx']}x{obs[j]['sz']})")
 
     def point_blocked(x, z, r=0.5, ignore_kinds=()):
         probe = {"x": x, "z": z, "sx": 2 * r, "sz": 2 * r, "yaw": 0.0}
@@ -373,6 +473,12 @@ def validate_world(w):
         b = point_blocked(l["x"], l["z"], 0.5, ignore_kinds=("building",))
         if b:
             problems.append(f"lamp at ({l['x']},{l['z']}) blocked by {b}")
+    for r in w["relays"]:
+        b = point_blocked(r["x"], r["z"], 1.2)
+        if b:
+            problems.append(f"relay at ({r['x']},{r['z']}) blocked by {b}")
+        if abs(r["x"]) > w["half"] - 3 or abs(r["z"]) > w["half"] - 3:
+            problems.append(f"relay at ({r['x']},{r['z']}) too close to the edge")
     return problems
 
 
@@ -428,8 +534,13 @@ def emit_gdscript(path):
         lines.append("\t\t],")
         lines.append('\t\t"zones": [')
         for z in w["zones"]:
-            lines.append('\t\t\t{"id": %d, "name": "%s", "sub": "%s", "theme": "%s", "setpiece": "%s", "cx": %s, "cz": %s, "spawn_x": %s, "spawn_z": %s, "spawn_yaw": %s, "gate_start": %d, "gate_count": %d, "x0": %s, "z0": %s, "x1": %s, "z1": %s},' % (
-                z["id"], z["name"], z["sub"], z["theme"], z["setpiece"], z["cx"], z["cz"], z["spawn_x"], z["spawn_z"], z["spawn_yaw"], z["gate_start"], z["gate_count"], z["x0"], z["z0"], z["x1"], z["z1"]))
+            lines.append('\t\t\t{"id": %d, "name": "%s", "sub": "%s", "theme": "%s", "setpiece": "%s", "kind": "%s",' % (
+                z["id"], z["name"], z["sub"], z["theme"], z["setpiece"], z["kind"]))
+            lines.append('\t\t\t "cx": %s, "cz": %s, "setpiece_x": %s, "setpiece_z": %s, "setpiece_r": %s,' % (
+                z["cx"], z["cz"], z["setpiece_x"], z["setpiece_z"], z["setpiece_r"]))
+            lines.append('\t\t\t "spawn_x": %s, "spawn_z": %s, "spawn_yaw": %s, "gate_start": %d, "gate_count": %d,' % (
+                z["spawn_x"], z["spawn_z"], z["spawn_yaw"], z["gate_start"], z["gate_count"]))
+            lines.append('\t\t\t "x0": %s, "z0": %s, "x1": %s, "z1": %s},' % (z["x0"], z["z0"], z["x1"], z["z1"]))
         lines.append("\t\t],")
         lines.append('\t\t"barrels": [')
         lines.append("\t\t\t" + ", ".join(f"Vector2({x}, {z})" for x, z in w["barrels"]) + ",")
@@ -443,6 +554,10 @@ def emit_gdscript(path):
         for l in w["wall_lights"]:
             c = l["color"]
             lines.append('\t\t\t{"x": %s, "z": %s, "y": %s, "color": Color(%s, %s, %s), "energy": %s, "range": %s},' % (l["x"], l["z"], l["y"], c[0], c[1], c[2], l["energy"], l["range"]))
+        lines.append("\t\t],")
+        lines.append('\t\t"relays": [')
+        for r in w["relays"]:
+            lines.append('\t\t\t{"x": %s, "z": %s},' % (r["x"], r["z"]))
         lines.append("\t\t],")
         lines.append('\t\t"phys_props": [')
         for p in w["phys_props"]:

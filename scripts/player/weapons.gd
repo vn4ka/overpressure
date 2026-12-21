@@ -1,14 +1,16 @@
 class_name Weapons
 extends Node
 ## Weapon controller + first-person viewmodels (4 weapons).
-##   1 VULCAN — plasma assault rifle: hold LMB for 13 rounds/s hitscan pulse fire (15 dmg);
-##              RMB OVERCHARGE BURST: 5 piercing high-energy shots (26 dmg each, 0.85 s cd).
+##   1 VULCAN — plasma assault rifle: hold LMB for ~12.8 rounds/s hitscan pulse fire (13 dmg, 65 m);
+##              RMB OVERCHARGE BURST: spends 8 rounds for 5 piercing shots (20 dmg each, 1.1 s cd) —
+##              burst/pierce tool, less ammo-efficient than base fire.
 ##   2 HAVOC  — rapid rocket launcher: hold LMB to stream 62 m/s rockets (6-round mag, big blast,
 ##              rocket jumps); RMB REMOTE DETONATE rockets mid-air for AIRBURST.
 ##   3 REAVER — plasma cleaver: 3-hit slash combo, wide arcs, deflects bolts, launches bots;
-##              parrying with it equipped adds a 78 dmg blade strike (setting: parry_melee).
-##   4 THUMPER — kinetic shock projector: LMB forward concussive blast, RMB SELF-LAUNCH
-##              shockwave at your feet (NO self damage — ride the wave, press jump to WAVE JUMP).
+##              parrying with it equipped adds a 48 dmg blade strike (setting: parry_melee).
+##   4 THUMPER — kinetic shock projector: LMB concussive blast with heavy STAGGER (breaks Bulwark
+##              guards), RMB SELF-LAUNCH shockwave at your feet (low damage utility, 1.5 s cd,
+##              NO self damage — ride the wave, press jump to WAVE JUMP).
 
 const SFX := "res://assets/audio/sfx/"
 const WEAPON_DEFS: Array[Dictionary] = [
@@ -51,15 +53,15 @@ const WEAPON_DEFS: Array[Dictionary] = [
 ]
 const HITSCAN_MASK := 1 | 4 | 8
 # 1 VULCAN
-const VULCAN_FIRE_INTERVAL := 0.075
-const VULCAN_DAMAGE := 15.0
-const VULCAN_RANGE := 75.0
+const VULCAN_FIRE_INTERVAL := 0.078
+const VULCAN_DAMAGE := 13.0
+const VULCAN_RANGE := 65.0
 const VULCAN_SPREAD_DEG := 1.3
 const VULCAN_RELOAD := 1.35
-const VULCAN_ALT_COST := 5
+const VULCAN_ALT_COST := 8
 const VULCAN_ALT_SHOTS := 5
-const VULCAN_ALT_DAMAGE := 26.0
-const VULCAN_ALT_CD := 0.85
+const VULCAN_ALT_DAMAGE := 20.0
+const VULCAN_ALT_CD := 1.1
 const SFX_VULCAN: Array[String] = [
 	"res://assets/audio/sfx/vulcan_fire_1.wav",
 	"res://assets/audio/sfx/vulcan_fire_2.wav",
@@ -77,7 +79,7 @@ const BLADE_RANGE: Array[float] = [3.0, 3.0, 3.5]
 const BLADE_HALF_ANGLE_DEG: Array[float] = [55.0, 55.0, 72.0]
 const BLADE_COOLDOWN: Array[float] = [0.36, 0.36, 0.54]
 const BLADE_HIT_DELAY := 0.07
-const PARRY_STRIKE_DAMAGE := 78.0
+const PARRY_STRIKE_DAMAGE := 48.0
 const PARRY_STRIKE_RANGE := 3.4
 const PARRY_STRIKE_HALF_ANGLE_DEG := 76.0
 # 4 THUMPER (kinetic projector)
@@ -648,9 +650,9 @@ func _fire_thumper_blast() -> void:
 			get_tree(),
 			origin,
 			{
-				"power": 16.5,
-				"radius": 5.5,
-				"damage": 44.0,
+				"power": 22.0,
+				"radius": 6.0,
+				"damage": 38.0,
 				"kind": "thump",
 				"team": 0,
 				"self_damage_mult": 0.0,
@@ -664,9 +666,22 @@ func _fire_thumper_blast() -> void:
 			}
 		)
 	)
+	# THUMPER niche: heavy concussive STAGGER on every bot caught in the blast (breaks
+	# Bulwark guard/volleys/stomps and interrupts Sapper beacons). Bosses are immune.
+	for b: Node in get_tree().get_nodes_in_group("bots"):
+		if not is_instance_valid(b) or not (b is BotBase) or not (b as BotBase).alive:
+			continue
+		var bot := b as BotBase
+		if bot.is_heavy and bot.kind == "overpressure_core":
+			continue
+		if bot.blast_center().distance_to(origin) <= 6.0 + bot.collider_radius:
+			bot.stagger_timer = maxf(bot.stagger_timer, 1.2 if bot.is_heavy else 0.85)
+			bot.cancel_windup()
+			if bot.is_heavy:
+				add_style_hint("shield_break")
 	var squad := _squad()
 	if squad != null and squad.has_method("alert_blast_warning"):
-		squad.call("alert_blast_warning", origin, 5.5, player, 0.5)
+		squad.call("alert_blast_warning", origin, 6.0, player, 0.5)
 	player.velocity -= forward * 2.2
 	player.add_recoil(2.2, randf_range(-0.5, 0.5))
 	player.add_trauma(0.3)
@@ -680,7 +695,7 @@ func _fire_thumper_launch() -> void:
 	if _alt_cd > 0.0 or _switch_lock > 0.0 or ammo[3] <= 0:
 		return
 	ammo[3] -= 1
-	_alt_cd = 0.7
+	_alt_cd = 1.5
 	_cooldown = maxf(_cooldown, 0.3)
 	var fwd := Vector3(-sin(player._yaw), 0.0, -cos(player._yaw))
 	var origin := player.global_position + Vector3(0.0, 0.12, 0.0) + fwd * 0.3
@@ -691,8 +706,8 @@ func _fire_thumper_launch() -> void:
 			origin,
 			{
 				"power": 19.5,
-				"radius": 6.4,
-				"damage": 22.0,
+				"radius": 5.4,
+				"damage": 12.0,
 				"kind": "launch",
 				"team": 0,
 				"self_damage_mult": 0.0,
@@ -710,6 +725,15 @@ func _fire_thumper_launch() -> void:
 	player.add_trauma(0.2)
 	_kick_pos += Vector3(0.0, 0.04, 0.06)
 	_kick_rot += Vector3(10.0, 0.0, 0.0)
+
+
+func add_style_hint(key: String) -> void:
+	var gf := get_tree().get_first_node_in_group("game_flow")
+	if gf != null and gf.has_method("add_style"):
+		if key == "shield_break":
+			gf.call("add_style", "parry", "GUARD BROKEN")
+		else:
+			gf.call("add_style", key)
 
 
 func origin_ahead(forward: Vector3, dist: float) -> Vector3:

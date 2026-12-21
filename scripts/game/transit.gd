@@ -25,6 +25,8 @@ var _sky_mat: ShaderMaterial
 var _env: Environment
 var _engine_light: OmniLight3D
 var _sun_light: OmniLight3D
+var _ship_key: OmniLight3D
+var _ship_fill: OmniLight3D
 var _streak_root: Node3D
 var _streak_mat: StandardMaterial3D
 var _streaks: Array[MeshInstance3D] = []
@@ -92,18 +94,31 @@ func _build() -> void:
 	_ship.add_child(rim)
 	_sun_light = OmniLight3D.new()
 	_sun_light.light_color = Color(1.0, 0.9, 0.8)
-	_sun_light.light_energy = 3.6
+	_sun_light.light_energy = 6.0
 	_sun_light.omni_range = 260.0
 	_sun_light.omni_attenuation = 0.25
 	_sun_light.position = Vector3(30.0, 24.0, 40.0)
 	add_child(_sun_light)
+	# dedicated ship key + fill lights so the frigate hull reads clearly against space
+	_ship_key = OmniLight3D.new()
+	_ship_key.light_color = Color(0.92, 0.95, 1.0)
+	_ship_key.light_energy = 9.0
+	_ship_key.omni_range = 120.0
+	_ship_key.position = Vector3(24.0, 16.0, 34.0)
+	_ship.add_child(_ship_key)
+	_ship_fill = OmniLight3D.new()
+	_ship_fill.light_color = Color(0.4, 0.58, 0.95)
+	_ship_fill.light_energy = 5.0
+	_ship_fill.omni_range = 100.0
+	_ship_fill.position = Vector3(-20.0, -10.0, 16.0)
+	_ship.add_child(_ship_fill)
 
 	# destination planet
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
-	sphere.radial_segments = 128
-	sphere.rings = 64
+	sphere.radial_segments = 160
+	sphere.rings = 96
 	_planet_mat = ShaderMaterial.new()
 	_planet_mat.shader = load(PLANET_SHADER)
 	_planet = MeshInstance3D.new()
@@ -111,24 +126,18 @@ func _build() -> void:
 	_planet.material_override = _planet_mat
 	_planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_planet)
-	# planetary ring (Kepler-442b)
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 1.6
-	ring_mesh.outer_radius = 2.35
-	ring_mesh.rings = 96
-	ring_mesh.ring_segments = 4
-	var ring_mat := StandardMaterial3D.new()
-	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.albedo_color = Color(0.58, 0.74, 0.85, 0.15)
-	ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# planetary ring (Kepler-442b): one quad with a banded ring shader, depth-tested behind the planet
+	var ring_quad := QuadMesh.new()
+	ring_quad.size = Vector2(2.0, 2.0)
+	var ring_mat := ShaderMaterial.new()
+	ring_mat.shader = load("res://shaders/planet_ring.gdshader")
 	_ring = MeshInstance3D.new()
-	_ring.mesh = ring_mesh
+	_ring.mesh = ring_quad
 	_ring.material_override = ring_mat
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_planet.add_child(_ring)
-	_ring.scale = Vector3(1.0, 0.008, 1.0)
-	_ring.rotation_degrees = Vector3(27.0, 0.0, 17.0)
+	_ring.scale = Vector3(2.42, 2.42, 1.0)
+	_ring.rotation_degrees = Vector3(-63.0, 0.0, 17.0)
 
 	# warp star streaks around the camera
 	_streak_root = Node3D.new()
@@ -240,27 +249,31 @@ func _update_scene(delta: float) -> void:
 	_sky_mat.set_shader_parameter("drift", elapsed * 0.02)
 	if delta > 0.0:
 		_planet.rotation.y += delta * 0.03
-	# destination planet looms ahead-right as the frigate closes in
-	var pz := lerpf(-640.0, -235.0, e) if interplanetary else lerpf(-260.0, -175.0, e)
-	var ps := lerpf(54.0, 108.0, e) if interplanetary else lerpf(118.0, 132.0, e)
-	_planet.position = Vector3(lerpf(30.0, 46.0, e), lerpf(8.0, 0.0, e), pz)
+	# destination planet fits in frame ahead-right as the frigate closes in (whole disc + ring visible)
+	var pz := lerpf(-380.0, -235.0, e) if interplanetary else lerpf(-290.0, -210.0, e)
+	var ps := lerpf(40.0, 60.0, e) if interplanetary else lerpf(62.0, 68.0, e)
+	_planet.position = Vector3(lerpf(34.0, 44.0, e), lerpf(9.0, 3.0, e), pz)
 	_planet.scale = Vector3.ONE * ps
 	# frigate: steady cruise with a gentle bank / drift, dipping into a descent on sub-orbital drops
-	_ship.position = Vector3(lerpf(0.0, -4.0, e), sin(elapsed * 0.55) * 0.45, 0.0)
+	var ship_x := lerpf(2.0, -3.0, e)
+	_ship.position = Vector3(ship_x, -1.5 + sin(elapsed * 0.55) * 0.4, 0.0)
 	_ship.rotation_degrees = Vector3(
-		sin(elapsed * 0.4 + 0.6) * 1.3 + (-9.0 * e if not interplanetary else -1.5 * e),
-		sin(elapsed * 0.3) * 1.2,
-		sin(elapsed * 0.45) * 3.4 + (warp_k * 1.5)
+		sin(elapsed * 0.4 + 0.6) * 1.2 + (-7.0 * e if not interplanetary else -1.5 * e),
+		sin(elapsed * 0.3) * 1.1,
+		sin(elapsed * 0.45) * 3.0 + (warp_k * 1.5)
 	)
 	_engine_light.light_energy = 14.0 + 24.0 * warp_k + sin(elapsed * 26.0) * 2.0
-	# camera: rear three-quarter chase that slowly pushes in and orbits to reveal the planet
-	var ang := lerpf(0.62, 0.34, e) if interplanetary else lerpf(0.5, 0.3, e)
-	var radius := lerpf(92.0, 68.0, e) if interplanetary else lerpf(80.0, 62.0, e)
+	if _ship_key != null:
+		_ship_key.light_energy = 8.0 + 2.0 * sin(elapsed * 1.7)
+	# camera: rear three-quarter chase that slowly pushes in while the ship stays centre-left
+	var ang := lerpf(0.36, 0.22, e) if interplanetary else lerpf(0.34, 0.24, e)
+	var radius := lerpf(84.0, 58.0, e) if interplanetary else lerpf(74.0, 56.0, e)
+	var cam_h := lerpf(15.0, 7.5, e) if interplanetary else lerpf(12.0, 7.0, e)
 	_cam.position = Vector3(
-		sin(ang) * radius, lerpf(24.0, 12.5, e) + sin(elapsed * 0.35) * 0.45, cos(ang) * radius
+		ship_x * 0.6 + sin(ang) * radius, cam_h + sin(elapsed * 0.35) * 0.35, cos(ang) * radius
 	)
 	var look := Vector3(
-		lerpf(4.0, 18.0, approach), lerpf(1.5, 4.0, approach), lerpf(-32.0, -130.0, approach)
+		lerpf(0.0, 9.0, approach), lerpf(0.5, 2.5, approach), lerpf(-34.0, -110.0, approach)
 	)
 	_cam.look_at(look, Vector3.UP)
 	# warp streaks (camera-local, streaming past the lens along +Z)

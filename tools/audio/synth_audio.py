@@ -149,9 +149,10 @@ def write_wav(path, x, peak_db=-1.0):
         w.writeframes(pcm.tobytes())
 
 
-def write_stereo_wav(path, left, right, peak_db=-1.0):
+def write_stereo_wav(path, left, right, peak_db=-1.0, normalize=True):
     x = np.stack([left, right], -1)
-    x = x / (np.max(np.abs(x)) + 1e-9) * (10.0 ** (peak_db / 20.0))
+    if normalize:
+        x = x / (np.max(np.abs(x)) + 1e-9) * (10.0 ** (peak_db / 20.0))
     pcm = (np.clip(x, -1, 1) * 32767.0).astype("<i2").reshape(-1)
     with wave.open(str(path), "wb") as w:
         w.setnchannels(2)
@@ -844,8 +845,9 @@ def combat_loop():
     lim = max(np.max(np.abs(left)), np.max(np.abs(right)))
     left *= 0.92 / lim
     right *= 0.92 / lim
+    left, right = _loudness_norm(left, right)
     wav = MUS_DIR / "_combat_loop.wav"
-    write_stereo_wav(wav, left, right, -1.0)
+    write_stereo_wav(wav, left, right, -1.0, normalize=False)
     to_ogg(wav, MUS_DIR / "combat_loop.ogg", 5)
     return total
 
@@ -945,6 +947,180 @@ def havoc_fire():
     return fade(norm(x, -1.5), 0.004)
 
 
+def _loudness_norm(left, right, target=-16.0, ceiling=0.82):
+    """Normalise a stereo loop to the project music target (-16 LUFS, true-peak headroom)."""
+    import pyloudnorm as pyln
+
+    meter = pyln.Meter(SR)
+    st = np.stack([left, right], -1)
+    lufs = meter.integrated_loudness(st)
+    gain = 10.0 ** ((target - lufs) / 20.0)
+    left = left * gain
+    right = right * gain
+    peak = max(np.max(np.abs(left)), np.max(np.abs(right)))
+    if peak > ceiling:
+        left *= ceiling / peak
+        right *= ceiling / peak
+    return left, right
+
+
+def _combat_track(name, bpm, bars, bass_pat, arp_notes, seed, lead_from=4, double_kick=False, bright=3400, arp_gain=0.5, lead_wave="sq"):
+    """Parametric seamless combat loop: four-on-the-floor drums, 16th bass, arp lead + reverb."""
+    beat = 60.0 / bpm
+    total = bars * 4 * beat
+    n = int(round(total * SR))
+    dry = np.zeros(n + n_of(2.0))
+    bass = np.zeros(n + n_of(1.0))
+    lead = np.zeros(n + n_of(2.0))
+    rng = np.random.default_rng(seed)
+
+    def kick(amp=1.0):
+        d = 0.32
+        x = np.sin(ph(sweep(130, 42, d, 0.55))) * dec(n_of(d), 0.08) + hp(noise(d, int(rng.integers(0, 1e6))), 1800) * dec(n_of(d), 0.004) * 0.35
+        return sat(x, 1.8) * amp
+
+    def snare(amp=1.0):
+        d = 0.3
+        nn = n_of(d)
+        x = bp(noise(d, int(rng.integers(0, 1e6))), 1100, 4300) * dec(nn, 0.07) * 0.9 + np.sin(2 * np.pi * 190 * np.arange(nn) / SR) * dec(nn, 0.04) * 0.6
+        return sat(x, 1.6) * amp
+
+    def hat(amp=1.0, tau=0.018):
+        d = 0.08
+        return hp(noise(d, int(rng.integers(0, 1e6))), 6500) * dec(n_of(d), tau) * amp
+
+    def bass_note(f, dur, amp=1.0):
+        nn = n_of(dur)
+        t = np.arange(nn) / SR
+        x = saw(f, dur) * 0.62 + square(f * 0.999, dur) * 0.33 + np.sin(2 * np.pi * f * 0.5 * t) * 0.3
+        x = lp(x, 500, 2) * 0.7 + lp(x, 1250, 2) * 0.5 * np.exp(-t * 9)
+        return sat(x, 2.2) * np.exp(-t * 2.2) * att(nn, 0.004) * amp
+
+    def lead_note(f, dur, amp=1.0):
+        nn = n_of(dur)
+        t = np.arange(nn) / SR
+        if lead_wave == "bell":
+            x = tri(f, dur) * 0.55 + np.sin(2 * np.pi * f * 2.0 * t) * 0.4 + saw(f * 1.004, dur) * 0.18
+            x = lp(x, 4200, 2) * np.exp(-t * 4.2) * att(nn, 0.004)
+        elif lead_wave == "saw":
+            x = saw(f, dur) * 0.55 + saw(f * 1.006, dur) * 0.35 + square(f * 0.5, dur) * 0.25
+            x = lp(x, 2400, 2) * np.exp(-t * 3.2) * att(nn, 0.004)
+        else:
+            x = square(f, dur) * 0.5 + saw(f * 1.003, dur) * 0.4 + tri(f * 2.0, dur) * 0.2
+            x = lp(x, 2600, 2) * np.exp(-t * 3.5) * att(nn, 0.004)
+        return x * amp
+
+    step = beat / 4.0
+    for bar in range(bars):
+        t_bar = bar * 4 * beat
+        for b in range(4):
+            t_b = t_bar + b * beat
+            circ_add(dry, kick(1.0 if b == 0 else 0.92), t_b)
+            if double_kick and b in (1, 3):
+                circ_add(dry, kick(0.55), t_b + step * 2)
+            if b % 2 == 1:
+                circ_add(dry, snare(0.95), t_b)
+            elif bar >= 4 and b == 2:
+                circ_add(dry, snare(0.25), t_b + step * 2)
+            for h in range(4):
+                acc = 1.0 if h == 2 else 0.45
+                if bar >= 1 or h == 2:
+                    circ_add(dry, hat(acc * 0.5, 0.014 if h != 2 else 0.04), t_b + h * step)
+        if bar in (3, 7, 11):
+            circ_add(dry, snare(0.8), t_bar + 3.5 * beat)
+            circ_add(dry, snare(0.9), t_bar + 3.75 * beat)
+        for si in range(16):
+            idx = (bar % 2) * 16 + si
+            f = bass_pat[idx]
+            note = bass_note(f, step * 0.92, 0.85 if si % 4 != 0 else 1.0)
+            circ_add(bass, note, t_bar + si * step)
+        if bar >= lead_from:
+            for si in range(16):
+                f = arp_notes[si]
+                note = lead_note(f, step * 0.85, arp_gain if si % 2 == 0 else arp_gain * 0.7)
+                circ_add(lead, note, t_bar + si * step)
+                circ_add(lead, note * 0.3, t_bar + si * step + step * 3)
+        if bar in (3, 7, 11):
+            d = 4 * beat
+            tt_ = np.arange(n_of(d)) / SR / d
+            ris = bp(noise(d, seed + bar), 500, 5000) * (tt_ ** 2.5) * 0.5
+            circ_add(dry, ris, t_bar)
+
+    def fold(buf):
+        out = buf[:n].copy()
+        tail = buf[n:]
+        k = 0
+        while k < len(tail):
+            m = min(len(tail) - k, n)
+            out[:m] += tail[k:k + m]
+            k += m
+        return out
+
+    def circ_reverb(buf, wet, rseed, tau=0.35, bright=3000, dur=1.4):
+        ir = make_ir(dur, rseed, bright, tau)
+        w = signal.fftconvolve(np.concatenate([buf, buf, buf]), ir)
+        seg = w[2 * n: 2 * n + len(ir) + n]
+        folded = seg[:n].copy()
+        folded[: len(seg) - n] += seg[n:]
+        return buf + folded * wet
+
+    dr = fold(dry) + fold(bass) * 0.85
+    ld = fold(lead)
+    left = dr + ld * 0.55 + circ_reverb(ld, 0.35, seed + 1, bright=bright) * 0.5
+    right = dr + ld * 0.5 + circ_reverb(ld * 0.95, 0.35, seed + 2, bright=bright - 400) * 0.55
+    mid = (left + right) * 0.5
+    left = mid + (left - mid) * 1.2
+    right = mid + (right - mid) * 1.2
+    lim = max(np.max(np.abs(left)), np.max(np.abs(right)))
+    gain = 0.89 / lim * 1.6
+    left = soft_clip(left * gain, 1.9)
+    right = soft_clip(right * gain, 1.9)
+    lim = max(np.max(np.abs(left)), np.max(np.abs(right)))
+    left *= 0.92 / lim
+    right *= 0.92 / lim
+    left, right = _loudness_norm(left, right)
+    wav = MUS_DIR / ("_%s.wav" % name)
+    write_stereo_wav(wav, left, right, -1.0, normalize=False)
+    to_ogg(wav, MUS_DIR / ("%s.ogg" % name), 5)
+    return total
+
+
+def combat_arc9():
+    # ARC-9 docklands: 132 bpm, D minor industrial drive
+    bass_pat = [73.42, 73.42, 87.31, 73.42, 73.42, 73.42, 98.0, 73.42, 73.42, 73.42, 87.31, 73.42, 65.41, 65.41, 87.31, 61.74,
+                73.42, 73.42, 87.31, 73.42, 73.42, 73.42, 98.0, 73.42, 82.41, 82.41, 98.0, 82.41, 87.31, 87.31, 73.42, 73.42]
+    arp = [587.33, 698.46, 880.0, 698.46, 587.33, 880.0, 1046.5, 880.0,
+           440.0, 523.25, 659.25, 523.25, 440.0, 659.25, 783.99, 659.25]
+    return _combat_track("combat_arc9", 132.0, 12, bass_pat, arp, 401, lead_from=4, bright=3200, lead_wave="sq")
+
+
+def combat_kepler():
+    # KEPLER-442b glass reef: 124 bpm, A minor, bell-like glassy arp
+    bass_pat = [55.0, 55.0, 65.41, 55.0, 55.0, 55.0, 73.42, 55.0, 55.0, 55.0, 65.41, 55.0, 82.41, 82.41, 65.41, 61.74,
+                55.0, 55.0, 65.41, 55.0, 55.0, 55.0, 73.42, 55.0, 61.74, 61.74, 73.42, 61.74, 55.0, 55.0, 49.0, 49.0]
+    arp = [659.25, 783.99, 987.77, 783.99, 659.25, 987.77, 1174.66, 987.77,
+           523.25, 659.25, 783.99, 659.25, 523.25, 783.99, 880.0, 783.99]
+    return _combat_track("combat_kepler", 124.0, 12, bass_pat, arp, 411, lead_from=2, bright=4400, arp_gain=0.42, lead_wave="bell")
+
+
+def combat_vesta():
+    # VESTA-9 cryo vault / core: 138 bpm, C minor, saw lead, cold and urgent
+    bass_pat = [65.41, 65.41, 77.78, 65.41, 65.41, 65.41, 87.31, 65.41, 65.41, 65.41, 77.78, 65.41, 58.27, 58.27, 77.78, 55.0,
+                65.41, 65.41, 77.78, 65.41, 65.41, 65.41, 87.31, 65.41, 73.42, 73.42, 87.31, 73.42, 77.78, 77.78, 65.41, 65.41]
+    arp = [622.25, 783.99, 932.33, 783.99, 622.25, 932.33, 1046.5, 932.33,
+           466.16, 622.25, 783.99, 622.25, 466.16, 783.99, 932.33, 783.99]
+    return _combat_track("combat_vesta", 138.0, 12, bass_pat, arp, 421, lead_from=3, bright=3600, arp_gain=0.46, lead_wave="saw")
+
+
+def boss_loop():
+    # OVERPRESSURE CORE boss: 164 bpm, E minor, double kick, dense saw arps from bar 1
+    bass_pat = [41.2, 41.2, 49.0, 41.2, 41.2, 41.2, 55.0, 41.2, 41.2, 41.2, 49.0, 41.2, 36.71, 36.71, 49.0, 43.65,
+                41.2, 41.2, 49.0, 41.2, 41.2, 41.2, 55.0, 41.2, 46.25, 46.25, 55.0, 46.25, 49.0, 49.0, 41.2, 41.2]
+    arp = [659.25, 783.99, 987.77, 783.99, 659.25, 987.77, 1174.66, 987.77,
+           587.33, 739.99, 880.0, 739.99, 587.33, 880.0, 1108.73, 880.0]
+    return _combat_track("boss_loop", 164.0, 8, bass_pat, arp, 431, lead_from=0, double_kick=True, bright=3800, arp_gain=0.44, lead_wave="saw")
+
+
 # ============================== registry & main ==============================
 SINGLE = {
     "shotgun_fire_1": lambda: shotgun_fire(1), "shotgun_fire_2": lambda: shotgun_fire(2), "shotgun_fire_3": lambda: shotgun_fire(3),
@@ -969,7 +1145,14 @@ SINGLE = {
     "vulcan_fire_1": lambda: vulcan_fire(1), "vulcan_fire_2": lambda: vulcan_fire(2), "vulcan_fire_3": lambda: vulcan_fire(3),
     "vulcan_alt": vulcan_alt, "havoc_fire": havoc_fire,
 }
-LOOPS = {"combat_loop": combat_loop, "amb_loop": amb_loop}
+LOOPS = {
+    "combat_loop": combat_loop,
+    "amb_loop": amb_loop,
+    "combat_arc9": combat_arc9,
+    "combat_kepler": combat_kepler,
+    "combat_vesta": combat_vesta,
+    "boss_loop": boss_loop,
+}
 
 
 def main():

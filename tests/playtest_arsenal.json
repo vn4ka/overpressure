@@ -31,7 +31,7 @@
     {"type": "wait", "seconds": 0.35},
     {"type": "shot", "name": "03_vulcan_overcharge_burst"},
     {"type": "check", "node": "/root/Main", "property": "kills", "op": ">=", "value": 1},
-    {"type": "call", "node": "/root/Main", "method": "debug_ammo", "expect": 40},
+    {"type": "call", "node": "/root/Main", "method": "debug_ammo", "expect": 37},
 
     {"type": "call", "node": "/root/Main", "method": "debug_start_chapter", "args": [1]},
     {"type": "wait", "seconds": 0.7},

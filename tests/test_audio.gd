@@ -64,9 +64,33 @@ const REQUIRED_SFX := [
 	"victory_sting",
 	"defeat_sting",
 ]
-const REQUIRED_MUSIC := ["combat_loop", "amb_loop"]
+const REQUIRED_MUSIC := [
+	"combat_loop", "amb_loop", "combat_arc9", "combat_kepler", "combat_vesta", "boss_loop"
+]
 const REQUIRED_VOICE := [
-	"vo_online", "vo_wave_1", "vo_wave_10", "vo_clear", "vo_victory", "vo_defeat"
+	"vo_clear",
+	"vo_defeat",
+	"vo_ch1_intro",
+	"vo_ch1_outro",
+	"vo_ch2_intro",
+	"vo_ch2_outro",
+	"vo_ch3_intro",
+	"vo_ch3_outro",
+	"vo_ch4_intro",
+	"vo_ch4_outro",
+	"vo_ch5_intro",
+	"vo_ch5_outro",
+	"vo_ch6_intro",
+	"vo_ch6_outro",
+	"vo_q_parry",
+	"vo_q_waverider",
+	"vo_q_lowhp",
+	"vo_q_bulwark",
+	"vo_q_relay",
+	"vo_q_slam",
+	"vo_q_boss_intro",
+	"vo_q_boss_phase",
+	"vo_q_boss_dead",
 ]
 
 
@@ -87,6 +111,41 @@ func test_music_and_voice_exist() -> Array:
 		if not ResourceLoader.exists("res://assets/audio/voice/announcer/%s.wav" % n):
 			missing.append(n)
 	return [missing.is_empty(), "missing music/voice: %s" % str(missing)]
+
+
+## Regression: chapter waves must map to 18 distinct vo_wave_01..18 lines (the old code
+## clamped flat_wave to 10 so chapters 4-6 all played "Final wave..."), and every chapter /
+## quip voice referenced by Campaign must exist on disk.
+func test_wave_and_quip_voice_mapping() -> Array:
+	var seen := {}
+	for ci in Campaign.CHAPTERS.size():
+		var waves: Array = Campaign.CHAPTERS[ci].waves as Array
+		for wi in waves.size():
+			var name := Campaign.wave_voice(ci, wi + 1)
+			var flat := ci * 3 + wi + 1
+			if name != "vo_wave_%02d" % flat:
+				return [
+					false,
+					(
+						"chapter %d wave %d mapped to %s (expected vo_wave_%02d)"
+						% [ci + 1, wi + 1, name, flat]
+					)
+				]
+			if seen.has(name):
+				return [false, "duplicate wave voice %s" % name]
+			seen[name] = true
+			if not ResourceLoader.exists("res://assets/audio/voice/announcer/%s.wav" % name):
+				return [false, "missing wave voice %s" % name]
+	if seen.size() != Campaign.total_waves() or seen.size() != 18:
+		return [false, "expected 18 distinct wave voices, got %d" % seen.size()]
+	# the last chapter's voice lines must never replay "final wave" from chapter 4
+	if Campaign.wave_voice(3, 1) == Campaign.wave_voice(5, 3):
+		return [false, "chapter 4 wave 1 reuses the final wave line"]
+	for key: String in Campaign.QUIPS:
+		var qn := Campaign.quip_voice(key)
+		if not ResourceLoader.exists("res://assets/audio/voice/announcer/%s.wav" % qn):
+			return [false, "missing quip voice %s" % qn]
+	return [true, ""]
 
 
 func test_play_sfx_and_3d_pool() -> Array:

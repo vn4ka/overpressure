@@ -20,6 +20,7 @@ static var barrels: Array = []
 static var lamps: Array = []
 static var wall_lights: Array = []
 static var phys_props: Array = []
+static var relays: Array = []
 static var lamp_color := Color(1.0, 0.58, 0.26)
 static var accent_color := Color(0.25, 0.8, 0.95)
 
@@ -48,6 +49,7 @@ static func use_world(id: String) -> void:
 	lamps = w.lamps
 	wall_lights = w.wall_lights
 	phys_props = w.phys_props
+	relays = w.relays
 	lamp_color = w.lamp_color
 	accent_color = w.accent_color
 

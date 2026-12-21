@@ -15,6 +15,10 @@ const MUS := "res://assets/audio/music/"
 
 var state: int = St.TITLE
 var paused := false
+var _mode := "campaign"  # campaign / endless / training
+var ng_plus := false
+var _training_t := 0.0
+var _training_next := 0
 var arena: Arena
 var player: Player
 var squad: SquadDirector
@@ -67,6 +71,10 @@ var _combo := 0
 var _rng := RandomNumberGenerator.new()
 var _slowmo_token := 0
 var _t := 0.0
+var _quip_cd: Dictionary = {}
+var _quip_global_t := -100.0
+var _tip_cd: Dictionary = {}
+var relays_destroyed := 0
 
 
 func _ready() -> void:
@@ -135,6 +143,45 @@ func _voice(name: String, vol: float = 0.0) -> void:
 		Audio.play_sfx(path, vol, 1.0, "Voice")
 
 
+## Throttled OVERPRESSURE combat quip: plays the vo_q_<key> line + a subtitle line.
+func _quip(key: String, min_interval: float = 14.0) -> void:
+	if not Campaign.QUIPS.has(key):
+		return
+	if _t < float(_quip_cd.get(key, -100.0)) or _t - _quip_global_t < 3.5:
+		return
+	_quip_cd[key] = _t + min_interval
+	_quip_global_t = _t
+	var line: Array = Campaign.QUIPS[key]
+	_voice(Campaign.quip_voice(key), -3.0)
+	if hud != null:
+		hud.show_subtitle(str(line[0]), str(line[1]), 3.0)
+
+
+## Story-critical quip that always plays (boss intro / phase / death).
+func _quip_force(key: String) -> void:
+	if not Campaign.QUIPS.has(key):
+		return
+	_quip_global_t = _t
+	_quip_cd[key] = _t + 60.0
+	var line: Array = Campaign.QUIPS[key]
+	_voice(Campaign.quip_voice(key), -1.5)
+	if hud != null:
+		hud.show_subtitle(str(line[0]), str(line[1]), 3.4)
+
+
+func _has_voice(name: String) -> bool:
+	return ResourceLoader.exists(ANN + name + ".wav")
+
+
+## One-shot contextual tutorial tip (HUD tip strip).
+func _tip(key: String, duration: float = 4.5) -> void:
+	if _tip_cd.has(key) or not Campaign.TIPS.has(key):
+		return
+	_tip_cd[key] = true
+	if hud != null:
+		hud.tip(str(Campaign.TIPS[key]), duration)
+
+
 func _start_story(lines: Array, voice_name: String, first_delay: float) -> void:
 	_subtitle_queue.clear()
 	if hud != null:
@@ -164,6 +211,8 @@ func go_title() -> void:
 	_clear_world()
 	chapter_complete = false
 	campaign_finished = false
+	_mode = "campaign"
+	ng_plus = false
 	chapter_idx = 0
 	wave = 0
 	wave_active = false
@@ -176,11 +225,14 @@ func go_title() -> void:
 	squad.combat_active = false
 	player.hp = 100.0
 	player.alive = true
+	player.training_mode = false
 	player.teleport(Vector3(ArenaLayout.player_spawn.x, 0.06, ArenaLayout.player_spawn.y), 0.0)
 	player.set_active(false)
 	player.camera.current = false
 	title_cam.current = true
 	arena.apply_theme(Campaign.CHAPTERS[0].theme)
+	arena.set_holo_text(str(Campaign.CHAPTERS[0].get("holo", "")))
+	arena.set_holograms_visible(false)  # avoid in-world text clashing with the title wordmark
 	arena.apply_graphics(Game.settings)
 	hud.show_title()
 	Audio.play_music(MUS + "amb_loop.ogg", 1.0)
@@ -189,7 +241,9 @@ func go_title() -> void:
 
 ## Starts the campaign at chapter `chapter` (1..6); < 0 = continue from save (or chapter 1).
 ## Plays the interplanetary transit cutscene before the drop (unless Dev.skip_transit).
-func start_game(chapter: int = -1) -> void:
+func start_game(chapter: int = -1, plus_mode: bool = false) -> void:
+	_mode = "campaign"
+	ng_plus = plus_mode
 	if chapter < 0:
 		chapter = _unlocked_chapter()
 	chapter = clampi(chapter, 1, Campaign.CHAPTER_COUNT)
@@ -197,6 +251,131 @@ func start_game(chapter: int = -1) -> void:
 		_start_chapter_run(chapter)
 	else:
 		_begin_transit_to(chapter)
+
+
+## New Game+: replays the whole campaign with tougher enemies and higher aggression.
+func start_ng_plus() -> void:
+	Game.save_game({"chapter": 1, "planet": "arc9"}, 0)
+	start_game(1, true)
+
+
+## Endless mode over the open city: escalating procedural waves across both districts,
+## elites from wave 4 and a saved best wave / score.
+func start_endless() -> void:
+	_mode = "endless"
+	ng_plus = false
+	_start_chapter_run(1)
+	wave_active = false
+	wave_events = []
+	wave_event_idx = 0
+	pending_spawns.clear()
+	intermission_t = 0.0
+	_subtitle_queue.clear()
+	if hud != null:
+		hud.clear_subtitle()
+	hud.banner(
+		"ENDLESS MODE",
+		"OPEN CITY SURVIVAL — BEST WAVE %d" % int(Game.get_best(0, "endless").get("waves", 0)),
+		2.6,
+		Hud.COL_ACCENT
+	)
+	_begin_intermission(1.8, 1)
+
+
+## Training range: free roam in a quiet district with respawning dummies of every archetype.
+func start_training() -> void:
+	_mode = "training"
+	ng_plus = false
+	_start_chapter_run(1)
+	wave = 0
+	wave_active = false
+	intermission_t = 0.0
+	wave_events = []
+	wave_event_idx = 0
+	pending_spawns.clear()
+	_subtitle_queue.clear()
+	if hud != null:
+		hud.clear_subtitle()
+		hud.hide_boss()
+		hud.banner(
+			"TRAINING RANGE",
+			"FREE ROAM · SHOOT · PARRY · PRACTICE MOVEMENT · Q = TITLE",
+			3.4,
+			Hud.COL_CYAN
+		)
+	_training_t = 0.0
+	_training_next = 0
+	_start_story([], "", 0.0)
+	_subtitle_queue.clear()
+	_spawn_training_dummies()
+
+
+const TRAINING_KINDS: Array[String] = [
+	"trooper", "trooper", "stinger", "sapper", "warden", "bulwark"
+]
+
+
+func _spawn_training_dummies() -> void:
+	var z: Dictionary = ArenaLayout.zone(0)
+	var cx := float(z.cx)
+	var cz := float(z.cz)
+	var ring := [
+		Vector2(0.0, -7.5),
+		Vector2(6.5, -5.5),
+		Vector2(-6.5, -5.0),
+		Vector2(5.5, 4.2),
+		Vector2(-5.5, 4.6),
+		Vector2(0.0, 8.8),
+	]
+	for i in TRAINING_KINDS.size():
+		var pos := Vector3(cx + ring[i].x, 0.05, cz + ring[i].y)
+		if squad.nav != null:
+			pos = squad.nav.clamp_free_point(pos)
+		_spawn_spawned(TRAINING_KINDS[i], pos)
+
+
+func _update_training(delta: float) -> void:
+	_training_t -= delta
+	if _training_t <= 0.0 and squad.alive_count() < 4:
+		_training_t = 2.4
+		var kind: String = TRAINING_KINDS[_training_next % TRAINING_KINDS.size()]
+		_training_next += 1
+		var z: Dictionary = ArenaLayout.zone(0)
+		var a := float(_training_next) * 1.7
+		var pos := Vector3(float(z.cx) + sin(a) * 9.0, 0.05, float(z.cz) + cos(a) * 9.0)
+		if squad.nav != null:
+			pos = squad.nav.clamp_free_point(pos)
+		_spawn_spawned(kind, pos)
+
+
+func _endless_wave_events(w: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9001 + w * 37
+	var pool: Array[String] = ["trooper", "stinger", "sapper", "trooper", "stinger"]
+	if w >= 2:
+		pool.append("bulwark")
+	if w >= 3:
+		pool.append("warden")
+	if w >= 4:
+		pool.append_array(["trooper_elite", "stinger_elite", "sapper_elite"])
+	if w >= 6:
+		pool.append_array(["warden_elite", "bulwark_elite"])
+	var groups := 2 + mini(1 + w / 3, 2)
+	var events: Array = []
+	for gi in groups:
+		var ev: Dictionary = {"t": float(gi) * 5.2}
+		var want := 4 + mini(w / 2, 4) + (1 if gi == 0 else 0)
+		var added := 0
+		var guard := 0
+		while added < want and guard < 60:
+			guard += 1
+			var kind: String = pool[rng.randi_range(0, pool.size() - 1)]
+			if int(ev.get(kind, 0)) >= 4:
+				continue
+			ev[kind] = int(ev.get(kind, 0)) + 1
+			added += 1
+		events.append(ev)
+	return events
 
 
 ## Launches the interplanetary / sub-orbital flight cutscene toward chapter `n`.
@@ -301,9 +480,12 @@ func _start_chapter_run(n: int) -> void:
 	squad.difficulty = 0.9
 	squad.wave = 1
 	arena.apply_theme(ch.get("theme", {}))
+	arena.set_holo_text(str(ch.get("holo", "")))
+	arena.set_holograms_visible(true)
 	arena.apply_graphics(Game.settings)
 	player.hp = 100.0
 	player.alive = true
+	player.training_mode = _mode == "training"
 	player.velocity = Vector3.ZERO
 	player.bhop_count = 0
 	player.slam_active = false
@@ -316,9 +498,17 @@ func _start_chapter_run(n: int) -> void:
 	player.camera.current = true
 	hud.show_play()
 	Audio.play_sfx(SFX + "ui_start.wav", -2.0)
-	Audio.play_music(MUS + "combat_loop.ogg", 1.4)
+	var track := MUS + "combat_%s.ogg" % planet_id
+	Audio.play_music(track if ResourceLoader.exists(track) else MUS + "combat_loop.ogg", 1.4)
 	var planet_name := str(Campaign.planet(planet_id).name)
-	hud.banner("CHAPTER %02d  ·  %s" % [n, planet_name], str(ch.title), 3.0, Hud.COL_ACCENT)
+	var mod_name := str(ch.get("modifier", ""))
+	hud.banner(
+		"CHAPTER %02d  ·  %s" % [n, planet_name],
+		str(ch.title) + (("  ·  " + mod_name) if mod_name != "" else ""),
+		3.2,
+		Hud.COL_ACCENT
+	)
+	hud.update_relays(0, ArenaLayout.relays.size())
 	_start_story(ch.get("intro", []), str(ch.get("voice_in", "")), 2.8)
 	_begin_intermission(2.6, 1, true)
 	Dev.log_event(
@@ -349,6 +539,14 @@ func _reset_stats() -> void:
 	_combo = 0
 	_slowmo_token += 1
 	_story_delay = 0.0
+	_quip_cd.clear()
+	_tip_cd.clear()
+	_quip_global_t = -100.0
+	relays_destroyed = 0
+	if hud != null:
+		hud.update_relays(0, ArenaLayout.relays.size())
+		hud.hide_boss()
+	arena.set_meltdown_off(false)
 	if player != null and player.weapons != null:
 		player.set_style_boost(false)
 
@@ -381,6 +579,7 @@ func _stats() -> Dictionary:
 		"wave_jumps": wave_jumps,
 		"airbursts": airbursts,
 		"slams": slams,
+		"relays": relays_destroyed,
 		"time": "%d:%02d" % [int(run_time) / 60, int(run_time) % 60],
 	}
 
@@ -397,6 +596,9 @@ func _begin_intermission(seconds: float, next_wave: int, silent: bool = false) -
 
 
 func start_wave(n: int) -> void:
+	if _mode == "endless":
+		_start_endless_wave(n)
+		return
 	var waves := _chapter_waves()
 	wave = clampi(n, 1, waves.size())
 	wave_events = waves[wave - 1]
@@ -406,11 +608,37 @@ func start_wave(n: int) -> void:
 	intermission_t = 0.0
 	var flat_wave := chapter_idx * 3 + wave
 	squad.wave = flat_wave
-	squad.difficulty = 0.86 + 0.035 * float(flat_wave)
+	squad.difficulty = (
+		(0.86 + 0.035 * float(flat_wave)) * Game.diff_aggression() * (1.12 if ng_plus else 1.0)
+	)
 	Audio.play_sfx(SFX + "wave_horn.wav", -4.0)
-	_voice("vo_wave_%d" % clampi(flat_wave, 1, 10), -2.0)
-	hud.banner("WAVE %02d" % wave, "ENGAGE", 1.2, Hud.COL_TEXT)
+	var boss_wave := false
+	for ev: Dictionary in wave_events:
+		if int(ev.get("overpressure_core", 0)) > 0:
+			boss_wave = true
+	if boss_wave:
+		_voice(Campaign.wave_voice(chapter_idx, wave), -2.0)
+		hud.banner("OVERPRESSURE CORE", "FINAL WAVE — DESTROY THE CORE", 2.2, Hud.COL_RED)
+		Audio.play_music(MUS + "boss_loop.ogg", 0.8)
+	else:
+		_voice(Campaign.wave_voice(chapter_idx, wave), -2.0)
+		hud.banner("WAVE %02d" % wave, "ENGAGE", 1.2, Hud.COL_TEXT)
 	Dev.log_event("wave_started", {"chapter": chapter_idx + 1, "wave": wave, "flat": flat_wave})
+
+
+func _start_endless_wave(n: int) -> void:
+	wave = clampi(n, 1, 999)
+	wave_events = _endless_wave_events(wave)
+	wave_event_idx = 0
+	wave_time = 0.0
+	wave_active = true
+	intermission_t = 0.0
+	var flat_wave := 3 + wave
+	squad.wave = flat_wave
+	squad.difficulty = (0.92 + 0.045 * float(wave)) * Game.diff_aggression()
+	Audio.play_sfx(SFX + "wave_horn.wav", -4.0)
+	hud.banner("ENDLESS  ·  WAVE %02d" % wave, "OPEN CITY SURVIVAL", 1.3, Hud.COL_CYAN)
+	Dev.log_event("wave_started", {"mode": "endless", "wave": wave})
 
 
 func _update_wave(delta: float) -> void:
@@ -459,7 +687,9 @@ func _update_wave(delta: float) -> void:
 
 
 func _pick_gate(order: int = 0) -> int:
-	var gates: Array = ArenaLayout.zone_gates(int(_chapter().zone))
+	var gates: Array = (
+		ArenaLayout.gates if _mode != "campaign" else ArenaLayout.zone_gates(int(_chapter().zone))
+	)
 	if gates.is_empty():
 		return 0
 	var pz := Vector3(player.global_position.x, 0.0, player.global_position.z)
@@ -490,7 +720,7 @@ func _queue_spawn(kind: String, gate: int, delay: float) -> void:
 func _spawn_bot(kind: String, gate: int, hp_mult: float = 1.0) -> BotBase:
 	var g: Dictionary = ArenaLayout.gates[clampi(gate, 0, ArenaLayout.gates.size() - 1)]
 	var bot := BotFactory.create(kind)
-	bot.max_hp *= hp_mult
+	bot.max_hp *= hp_mult * Game.diff_enemy_hp() * (1.25 if ng_plus else 1.0)
 	bot.nav = squad.nav
 	bot.player = player
 	entities.add_child(bot)
@@ -500,6 +730,12 @@ func _spawn_bot(kind: String, gate: int, hp_mult: float = 1.0) -> BotBase:
 	bot.rotation.y = yaw
 	bot.forward = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	Fx.spawn_flash(get_tree(), bot.global_position, Color(1.0, 0.45, 0.12))
+	var base_kind := kind.trim_suffix("_elite")
+	if base_kind == "overpressure_core":
+		_quip_force("boss_intro")
+		Dev.log_event("boss_spawned", {"hp": bot.max_hp})
+	elif not kind.ends_with("_elite"):
+		_tip(base_kind)
 	return bot
 
 
@@ -507,11 +743,16 @@ func _on_wave_cleared() -> void:
 	wave_active = false
 	waves_cleared += 1
 	add_style("wave_clear", "WAVE CLEARED")
-	player.heal(20.0)
+	player.heal(20.0 if _mode != "endless" else 15.0)
 	Audio.play_sfx(SFX + "wave_clear.wav", -2.0)
 	Dev.log_event(
-		"wave_cleared", {"chapter": chapter_idx + 1, "wave": wave, "planet": _chapter().planet}
+		"wave_cleared",
+		{"chapter": chapter_idx + 1, "wave": wave, "planet": _chapter().planet, "mode": _mode}
 	)
+	if _mode == "endless":
+		_voice("vo_clear", -2.0)
+		_begin_intermission(3.0, wave + 1)
+		return
 	if wave >= _chapter_waves().size():
 		_on_chapter_cleared()
 	else:
@@ -528,6 +769,7 @@ func _on_chapter_cleared() -> void:
 	_subtitle_queue.clear()
 	if hud != null:
 		hud.clear_subtitle()
+		hud.hide_boss()
 	Engine.time_scale = 1.0
 	Audio.stop_music(0.8)
 	Audio.play_sfx(SFX + "victory_sting.wav", -2.0)
@@ -536,19 +778,36 @@ func _on_chapter_cleared() -> void:
 	var ch := _chapter()
 	var planet_id := str(ch.planet)
 	Dev.log_event("chapter_cleared", {"chapter": chapter_idx + 1, "planet": planet_id})
+	var rank_name := Style.RANKS[clampi(peak_rank_idx, 0, Style.RANKS.size() - 1)]
+	var best := Game.record_best(
+		chapter_idx + 1, style_score, rank_name, run_time, Game.difficulty(), "campaign"
+	)
+	var best_line := (
+		"BEST  //  SCORE %d  ·  RANK %s  ·  TIME %d:%02d%s"
+		% [
+			int(best.get("score", 0)),
+			str(best.get("rank", "D")),
+			int(float(best.get("time", 0.0))) / 60,
+			int(float(best.get("time", 0.0))) % 60,
+			"   ★ NEW BEST" if bool(best.get("new", false)) else ""
+		]
+	)
+	var res_stats := _stats()
+	res_stats["best"] = best_line
 	if chapter_idx >= Campaign.CHAPTER_COUNT - 1:
 		# campaign ending
 		campaign_finished = true
 		chapter_complete = false
 		_voice("vo_ch%d_outro" % (chapter_idx + 1), 0.0)
 		Game.clear_save(0)
+		Game.unlock_ng_plus()
 		hud.show_results(
 			true,
-			_stats(),
+			res_stats,
 			"CORE PURGED",
 			"THREE WORLDS SAVED",
 			"\n".join(Campaign.ENDING_LINES),
-			"R — NEW CAMPAIGN          Q — TITLE"
+			"ENTER / R — NEW GAME+          Q — TITLE"
 		)
 		Dev.log_event("campaign_finished", _stats())
 	else:
@@ -562,7 +821,7 @@ func _on_chapter_cleared() -> void:
 		)
 		hud.show_results(
 			true,
-			_stats(),
+			res_stats,
 			"CHAPTER CLEARED",
 			"CH.%02d // %s" % [chapter_idx + 1, str(ch.title)],
 			(
@@ -579,6 +838,53 @@ func _on_chapter_cleared() -> void:
 func _on_player_died() -> void:
 	if state != St.PLAYING:
 		return
+	if _mode == "training":
+		call_deferred("_restart")
+		return
+	if _mode == "endless":
+		state = St.DEFEATED
+		paused = false
+		wave_active = false
+		squad.combat_active = false
+		pending_spawns.clear()
+		_subtitle_queue.clear()
+		if hud != null:
+			hud.clear_subtitle()
+			hud.hide_boss()
+		player.set_active(false)
+		slowmo(0.3, 0.9)
+		Audio.stop_music(0.9)
+		Audio.play_sfx(SFX + "defeat_sting.wav", -2.0)
+		_voice("vo_defeat", -1.0)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		var ebest := Game.record_best(
+			0,
+			style_score,
+			Style.RANKS[clampi(peak_rank_idx, 0, Style.RANKS.size() - 1)],
+			run_time,
+			Game.difficulty(),
+			"endless",
+			wave
+		)
+		var est := _stats()
+		est["best"] = (
+			"BEST  //  WAVE %d  ·  SCORE %d%s"
+			% [
+				int(ebest.get("waves", 0)),
+				int(ebest.get("score", 0)),
+				"   ★ NEW BEST" if bool(ebest.get("new", false)) else ""
+			]
+		)
+		hud.show_results(
+			false,
+			est,
+			"SIGNAL LOST",
+			"ENDLESS  ·  WAVE %02d" % wave,
+			"THE CITY CLAIMS ANOTHER RUNNER.",
+			"R — RETRY ENDLESS          Q — TITLE"
+		)
+		Dev.log_event("endless_over", {"wave": wave, "score": style_score})
+		return
 	state = St.DEFEATED
 	paused = false
 	wave_active = false
@@ -594,9 +900,21 @@ func _on_player_died() -> void:
 	_voice("vo_defeat", -1.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var ch := _chapter()
+	var prev_best := Game.get_best(chapter_idx + 1, "campaign")
+	var dst := _stats()
+	if not prev_best.is_empty():
+		dst["best"] = (
+			"BEST  //  SCORE %d  ·  RANK %s  ·  TIME %d:%02d"
+			% [
+				int(prev_best.get("score", 0)),
+				str(prev_best.get("rank", "D")),
+				int(float(prev_best.get("time", 0.0))) / 60,
+				int(float(prev_best.get("time", 0.0))) % 60
+			]
+		)
 	hud.show_results(
 		false,
-		_stats(),
+		dst,
 		"SIGNAL LOST",
 		"CH.%02d // %s" % [chapter_idx + 1, str(ch.title)],
 		"",
@@ -606,8 +924,10 @@ func _on_player_died() -> void:
 
 
 func _advance_chapter() -> void:
+	if _mode != "campaign":
+		return
 	if chapter_idx + 1 < Campaign.CHAPTER_COUNT:
-		start_game(chapter_idx + 2)
+		start_game(chapter_idx + 2, ng_plus)
 
 
 # ------------------------------------------------------------------ style / score
@@ -650,6 +970,7 @@ func on_player_parry(_attack_pos: Vector3, _source: Node = null) -> void:
 func _on_player_parry_succeeded() -> void:
 	parries += 1
 	add_style("parry", "PARRY")
+	_quip("parry")
 	Dev.log_event("parry", {"total": parries})
 
 
@@ -659,28 +980,66 @@ func _on_player_slammed(_power: float, height: float) -> void:
 		add_style("slam_aerial", "AERIAL SLAM")
 	else:
 		add_style("slam", "GROUND SLAM")
+	_quip("slam")
 	Dev.log_event("slam", {"height": height})
 
 
 func _on_player_wave_jumped() -> void:
 	wave_jumps += 1
 	add_style("wave_rider", "WAVE RIDER")
+	_quip("waverider")
 	Dev.log_event("wave_jump", {"total": wave_jumps})
 
 
 func _on_player_damaged(amount: float, _info: Dictionary) -> void:
 	hud.damage_flash(amount)
+	if player.hp > 0.0 and player.hp <= 30.0:
+		_quip("lowhp", 20.0)
+
+
+## Called by Relay when a district broadcast pylon is destroyed.
+func on_relay_destroyed(relay: Node, credit: bool) -> void:
+	relays_destroyed += 1
+	Dev.log_event(
+		"relay_destroyed",
+		{
+			"count": relays_destroyed,
+			"credit": credit,
+			"pos": relay.global_position if relay is Node3D else Vector3.ZERO
+		}
+	)
+	if not credit:
+		return
+	add_style("relay", "RELAY DOWN")
+	player.heal(25.0)
+	_quip("relay")
+	# stagger nearby bots (EMP burst)
+	for b in squad.alive_bots():
+		if b.global_position.distance_to(relay.global_position) < 14.0:
+			b.stagger_timer = maxf(b.stagger_timer, 1.6)
+	hud.update_relays(relays_destroyed, ArenaLayout.relays.size())
 
 
 func _on_menu_action(action: String) -> void:
 	match action:
 		"deploy":
 			if state == St.TITLE:
-				start_game()
+				if _unlocked_chapter() <= 1 and Game.has_ng_plus():
+					start_ng_plus()
+				else:
+					start_game()
 		"new_run":
 			if state == St.TITLE:
 				Game.save_game({"chapter": 1, "planet": "arc9"}, 0)
 				start_game(1)
+		"endless":
+			if state == St.TITLE:
+				start_endless()
+		"training":
+			if state == St.TITLE or state == St.PLAYING:
+				paused = false
+				get_tree().paused = false
+				start_training()
 		"resume":
 			_set_pause(false)
 		"restart":
@@ -689,6 +1048,48 @@ func _on_menu_action(action: String) -> void:
 			go_title()
 		"quit":
 			get_tree().quit()
+
+
+func on_boss_shield_broken() -> void:
+	if hud != null:
+		hud.banner("SHIELD DOWN", "CORE EXPOSED — BURN IT", 1.3, Hud.COL_CYAN)
+	Dev.log_event("boss_shield_broken", {})
+
+
+func on_boss_phase(p: int) -> void:
+	_quip_force("boss_phase" if p < 3 else "boss_intro")
+	if hud != null:
+		hud.banner(
+			"PHASE %d" % p,
+			"LASER SWEEP" if p == 2 else "MELTDOWN — RIDE THE WAVES",
+			1.5,
+			Hud.COL_RED if p == 3 else Hud.COL_ACCENT
+		)
+	Dev.log_event("boss_phase", {"phase": p})
+
+
+## Finale world change: the reactor collapses, remaining adds are purged, the district goes dark.
+func on_boss_defeated() -> void:
+	arena.set_meltdown_off(true)
+	slowmo(0.25, 1.1)
+	_quip_force("boss_dead")
+	hud.banner("CORE PURGED", "OVERPRESSURE OFFLINE", 3.2, Hud.COL_ACCENT)
+	for b in squad.alive_bots():
+		if b.kind != "overpressure_core":
+			(
+				b
+				. take_damage(
+					99999.0,
+					{
+						"weapon_kind": "core_purge",
+						"kind": "weapon",
+						"source": player,
+						"player_credit": true,
+						"point": b.blast_center(),
+					}
+				)
+			)
+	Dev.log_event("boss_defeated", {"time": run_time, "kills": kills})
 
 
 func on_bot_killed(bot: Node, info: Dictionary) -> void:
@@ -718,10 +1119,16 @@ func on_bot_killed(bot: Node, info: Dictionary) -> void:
 			add_style("kill", "SAPPER DOWN")
 		"bulwark":
 			add_style("kill_heavy", "BULWARK DESTROYED")
+			_quip("bulwark", 18.0)
 		"warden":
 			add_style("kill", "WARDEN DOWN")
+		"overpressure_core":
+			add_style("boss_kill", "OVERPRESSURE PURGED")
+			_quip("boss_dead", 99.0)
 		_:
 			add_style("kill", "KILL")
+	if bool(bot.get("elite")):
+		add_style("kill_elite", "ELITE DESTROYED")
 	var wk := str(info.get("weapon_kind", ""))
 	if wk == "parry_bolt" or wk == "parry" or wk == "parry_blade":
 		add_style("parry_kill", "PARRY KILL")
@@ -757,6 +1164,8 @@ func on_core_detonated(_at: Vector3, airburst: bool, owner: Node) -> void:
 
 # ------------------------------------------------------------------ time effects
 func slowmo(scale: float, real_dur: float) -> void:
+	if not bool(Game.settings.get("slowmo", true)):
+		return
 	_slowmo_token += 1
 	var tok := _slowmo_token
 	Engine.time_scale = scale
@@ -766,6 +1175,8 @@ func slowmo(scale: float, real_dur: float) -> void:
 
 
 func hitstop(real_dur: float) -> void:
+	if not bool(Game.settings.get("slowmo", true)):
+		return
 	_slowmo_token += 1
 	var tok := _slowmo_token
 	Engine.time_scale = 0.04
@@ -789,9 +1200,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _left_click(event):
 			start_game()
 			return
-	# Click on empty results space advances to the next chapter.
-	if state == St.VICTORY and chapter_complete and hud != null and hud._results_lock_t <= 0.0:
-		if _left_click(event):
+	# Click on empty results space advances to the next chapter (or starts NG+ after the ending).
+	if state == St.VICTORY and hud != null and hud._results_lock_t <= 0.0:
+		if campaign_finished and _left_click(event):
+			start_ng_plus()
+			return
+		if chapter_complete and _left_click(event):
 			_advance_chapter()
 			return
 	if (
@@ -814,10 +1228,17 @@ func _set_pause(on: bool) -> void:
 
 
 func _restart() -> void:
-	if state == St.DEFEATED:
-		_start_chapter_run(chapter_idx + 1)
+	if _mode == "training":
+		start_training()
+	elif state == St.DEFEATED:
+		if _mode == "endless":
+			start_endless()
+		else:
+			_start_chapter_run(chapter_idx + 1)
 	elif state == St.VICTORY:
-		if campaign_finished or chapter_complete:
+		if campaign_finished:
+			start_ng_plus()
+		elif chapter_complete:
 			start_game(1)
 	else:
 		Engine.time_scale = 1.0
@@ -883,11 +1304,19 @@ func _process(delta: float) -> void:
 				var line: Dictionary = _subtitle_queue.pop_front()
 				hud.show_subtitle(str(line.speaker), str(line.text), 3.4)
 				_story_delay = 3.8
+		if run_time > 9.0:
+			_tip("relay")
+			var ch_tip := str(_chapter().get("tip", ""))
+			if ch_tip != "":
+				_tip(ch_tip)
 		_style_idle += delta
 		if _style_idle > 2.6 and style_points > 0.0:
 			style_points = maxf(0.0, style_points - 34.0 * delta)
 			_update_rank()
-		_update_wave(delta)
+		if _mode == "training":
+			_update_training(delta)
+		else:
+			_update_wave(delta)
 		_hud_update()
 		return
 	# VICTORY / DEFEATED screens
@@ -899,12 +1328,12 @@ func _process(delta: float) -> void:
 			_advance_chapter()
 			return
 	elif state == St.VICTORY and campaign_finished:
-		if Input.is_action_just_pressed("restart"):
-			start_game(1)
+		if Input.is_action_just_pressed("restart") or Input.is_action_just_pressed("ui_accept"):
+			start_ng_plus()
 			return
 	elif state == St.DEFEATED:
 		if Input.is_action_just_pressed("restart"):
-			_start_chapter_run(chapter_idx + 1)
+			_restart()
 			return
 	if Input.is_action_just_pressed("weapon_next"):
 		go_title()
@@ -912,6 +1341,23 @@ func _process(delta: float) -> void:
 
 func _hud_update() -> void:
 	var ws: Dictionary = player.weapons.get_hud_state()
+	var boss: OverpressureCore = null
+	for b in squad.alive_bots():
+		if b is OverpressureCore:
+			boss = b as OverpressureCore
+			break
+	if boss != null:
+		var bf := boss.hp / maxf(boss.max_hp, 1.0)
+		var ptext := "PHASE %d / 3" % boss.phase
+		if boss.shield_hp > 0.0:
+			ptext += "  ·  SHIELD %d%%" % int(round(100.0 * boss.shield_hp / boss.shield_max))
+		elif boss.stagger_timer > 0.0:
+			ptext += "  ·  SHIELD BROKEN"
+		else:
+			ptext += "  ·  SHIELD REBOOTING"
+		hud.update_boss(str(boss.display_name), bf, ptext)
+	else:
+		hud.hide_boss()
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var spread := 7.0 + clampf(speed * 0.8, 0.0, 16.0)
 	if player._sliding:
@@ -941,6 +1387,10 @@ func _hud_update() -> void:
 				"alive": squad.alive_count(),
 				"intermission_text": "",
 				"crosshair_spread": spread,
+				"mode": _mode,
+				"ng_plus": ng_plus,
+				"endless_best":
+				int(Game.get_best(0, "endless").get("waves", 0)) if _mode == "endless" else 0,
 			}
 		)
 	)
@@ -986,6 +1436,13 @@ func get_state() -> Dictionary:
 		"debris": get_tree().get_nodes_in_group("physics_debris").size(),
 		"transit_active": transit != null and transit.active,
 		"transit_progress": transit.progress() if transit != null else 0.0,
+		"relays_destroyed": relays_destroyed,
+		"relays_total": ArenaLayout.relays.size(),
+		"difficulty": Game.difficulty(),
+		"mode": _mode,
+		"ng_plus": ng_plus,
+		"best_chapter": Game.get_best(chapter_idx + 1, "campaign"),
+		"best_endless": Game.get_best(0, "endless"),
 	}
 
 
@@ -1018,7 +1475,75 @@ func debug_start_wave(n: int) -> void:
 
 
 func debug_start_chapter(n: int) -> void:
+	_mode = "campaign"
+	ng_plus = false
 	_start_chapter_run(clampi(n, 1, Campaign.CHAPTER_COUNT))
+
+
+func debug_start_endless() -> void:
+	start_endless()
+
+
+func debug_start_training() -> void:
+	start_training()
+
+
+func debug_relays() -> int:
+	return get_tree().get_nodes_in_group("relays").size()
+
+
+func debug_boss_hp() -> float:
+	for b in squad.alive_bots():
+		if b is OverpressureCore:
+			return (b as OverpressureCore).hp
+	return -1.0
+
+
+func debug_boss_shield() -> float:
+	for b in squad.alive_bots():
+		if b is OverpressureCore:
+			return (b as OverpressureCore).shield_hp
+	return -1.0
+
+
+func debug_mode() -> String:
+	return _mode
+
+
+func debug_weather() -> String:
+	return arena.debug_weather()
+
+
+func debug_draw_calls() -> int:
+	return arena.debug_draw_calls()
+
+
+func debug_hazard() -> String:
+	return arena.debug_hazard()
+
+
+func debug_grip() -> float:
+	return Arena.floor_grip
+
+
+func debug_best_score(chapter: int) -> int:
+	return int(Game.get_best(chapter, "campaign").get("score", -1))
+
+
+func debug_destroy_relay(index: int = 0) -> void:
+	var relays := get_tree().get_nodes_in_group("relays")
+	if index >= 0 and index < relays.size():
+		var r := relays[index] as Relay
+		if r != null and r.alive:
+			r._take_hit(999.0, player, true)
+
+
+func debug_set_ng_plus(on: bool) -> void:
+	ng_plus = on
+
+
+func debug_training_count() -> int:
+	return squad.alive_count() if _mode == "training" else -1
 
 
 ## Starts the interplanetary / dropship transit cutscene toward chapter n (always plays).

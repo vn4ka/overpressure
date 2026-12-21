@@ -1,49 +1,462 @@
 {
   "name": "title_ui",
   "steps": [
-    {"type": "wait", "seconds": 1.0},
-    {"type": "shot", "name": "00_title"},
-    {"type": "press", "action": "fire", "seconds": 0.25},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "check", "node": "/root/Main", "property": "state", "op": "==", "value": 0},
-    {"type": "call", "node": "/root/Main", "method": "debug_settings_open", "expect": false},
-    {"type": "call", "node": "/root/Main/Hud", "method": "debug_cursor_click", "args": ["settings"]},
-    {"type": "wait", "seconds": 0.4},
-    {"type": "call", "node": "/root/Main", "method": "debug_settings_open", "expect": true},
-    {"type": "check", "node": "/root/Main", "property": "state", "op": "==", "value": 0},
-    {"type": "shot", "name": "01_settings_via_real_click"},
-    {"type": "call", "node": "/root/Main/Hud", "method": "close_settings"},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "call", "node": "/root/Main", "method": "debug_settings_open", "expect": false},
-    {"type": "check", "node": "/root/Main", "property": "state", "op": "==", "value": 0},
-    {"type": "call", "node": "/root/Main/Hud", "method": "debug_cursor_click", "args": ["deploy"]},
-    {"type": "wait", "seconds": 0.4},
-    {"type": "check", "node": "/root/Main", "property": "state", "op": "==", "value": 1},
-    {"type": "call", "node": "/root/Main", "method": "go_title"},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main/Hud", "method": "debug_cursor_click", "args": ["settings"]},
-    {"type": "wait", "seconds": 0.4},
-    {"type": "call", "node": "/root/Main", "method": "debug_settings_open", "expect": true},
-    {"type": "check", "node": "/root/Main", "property": "state", "op": "==", "value": 0},
-    {"type": "call", "node": "/root/Main/Hud", "method": "close_settings"},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "shot", "name": "02_title_after_settings"},
-    {"type": "call", "node": "/root/Main", "method": "debug_simulate_title_click"},
-    {"type": "wait", "seconds": 0.4},
-    {"type": "check", "node": "/root/Main", "property": "state", "op": "==", "value": 1},
-    {"type": "call", "node": "/root/Main", "method": "_set_pause", "args": [true]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "call", "node": "/root/Main/Hud", "method": "open_settings", "args": ["controls"]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "call", "node": "/root/Main", "method": "debug_settings_open", "expect": true},
-    {"type": "shot", "name": "03_pause_settings"},
-    {"type": "call", "node": "/root/Main/Hud", "method": "close_settings"},
-    {"type": "wait", "seconds": 0.2},
-    {"type": "call", "node": "/root/Main", "method": "debug_settings_open", "expect": false},
-    {"type": "check", "node": "/root/Main", "property": "paused", "op": "==", "value": true},
-    {"type": "call", "node": "/root/Main", "method": "_set_pause", "args": [false]},
-    {"type": "wait", "seconds": 0.2},
-    {"type": "check", "node": "/root/Main", "property": "paused", "op": "==", "value": false},
-    {"type": "log", "message": "title/UI/settings flow verified"}
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "shot",
+      "name": "00_title"
+    },
+    {
+      "type": "press",
+      "action": "fire",
+      "seconds": 0.25
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": false
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "settings"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": true
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "type": "shot",
+      "name": "01_settings_via_real_click"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "close_settings"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": false
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "deploy"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "go_title"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "settings"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": true
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "close_settings"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "02_title_after_settings"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "how_to_play"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "02b_how_to_play"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "close_settings"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": false
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "training"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_training_count",
+      "op": ">=",
+      "expect": 4
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_mode",
+      "expect": "training"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "shot",
+      "name": "02c_training_range"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "go_title"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "endless"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_mode",
+      "expect": "endless"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "wait",
+      "seconds": 0.6
+    },
+    {
+      "type": "wait",
+      "seconds": 2.6
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "wave",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_alive",
+      "op": ">=",
+      "expect": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weather",
+      "expect": "rain"
+    },
+    {
+      "type": "shot",
+      "name": "02d_endless_wave"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "go_title"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_simulate_title_click"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "_set_pause",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "open_settings",
+      "args": [
+        "controls"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": true
+    },
+    {
+      "type": "shot",
+      "name": "03_pause_settings"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "close_settings"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_settings_open",
+      "expect": false
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "paused",
+      "op": "==",
+      "value": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "_set_pause",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "paused",
+      "op": "==",
+      "value": false
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "_set_pause",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "04_pause_menu"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_cursor_click",
+      "args": [
+        "pause_training"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_mode",
+      "expect": "training"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "state",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "paused",
+      "op": "==",
+      "value": false
+    },
+    {
+      "type": "shot",
+      "name": "05_training_from_pause"
+    },
+    {
+      "type": "log",
+      "message": "title/UI/settings flow verified"
+    }
   ]
 }

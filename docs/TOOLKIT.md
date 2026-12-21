@@ -122,3 +122,12 @@ no key), OpenGameArt (check each license), Quaternius.
   add-on sidebar (`N → MCP for Blender`).
 - AI music generation / voice cloning services.
 - human ears, hands-on playtesting and taste.
+
+
+## v2.2 tooling notes
+
+- `tools/audio/synth_audio.py`: `_combat_track(name, bpm, bars, bass_pat, arp_notes, seed, lead_from, double_kick, bright, arp_gain, lead_wave)` generates seamless combat loops; `_loudness_norm()` normalises stereo loops to −16 LUFS with a ≤0.82 sample-peak ceiling (`write_stereo_wav(..., normalize=False)`). Run `--only combat_arc9,combat_kepler,combat_vesta,boss_loop` to regenerate the v2.2 tracks. Verify with `python3 tools/audio/measure.py assets/audio/music/*.ogg --target -16`.
+- `tools/audio/make_voices.sh`: generates 41 lines (intro/outro, `vo_wave_01..18`, `vo_q_*` quips, clear/defeat) with Piper TTS + radio FX; no legacy "operator"/`vo_wave_1..10` files.
+- `tools/blender/layout.py`: `_zone_cover(cx, cz, theme, kind, zi, rng, out)` (stack/street/arena/vertical), `_zone_gates(..., kind)`, 3 relays per world, setpiece transforms in `zones[]`; prints per-world validation (must be 0 problems) then emits `scripts/data/layout_data.gd`. Rebuild worlds with `blender --background --python tools/blender/build_arena.py`.
+- Playtests: `tests/playtest_{features,title_ui,systems}.json` extended for settings isolation, HOW TO PLAY, Training/Endless, weather/hazard/grip debug calls, relay destruction and the 48 dmg parry slash; `waves` covers the boss wave & ending.
+- `dev/previews/` keeps renders of shipped models only (removed Breacher/Lance/Tremor previews); `.blend1` backup files and `__pycache__` are git-ignored.

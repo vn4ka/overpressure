@@ -34,6 +34,9 @@ const POINTS := {
 	"slam_aerial": 90.0,
 	"blade_kill": 50.0,
 	"thump_kill": 35.0,
+	"relay": 150.0,
+	"kill_elite": 180.0,
+	"boss_kill": 800.0,
 }
 
 

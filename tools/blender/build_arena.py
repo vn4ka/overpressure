@@ -73,7 +73,10 @@ def build_materials(wd, wid):
     M["cont_rust"] = C.tex_mat("ContainerRust", "env/container_orange_albedo.png", "env/container_orange_normal.png", roughness=0.6, metallic=0.35, tint=(1.1, 0.55, 0.45))
     # facades (albedo + emissive windows)
     fac = {}
-    for name in set(wd["facades"]) | {"arc9_dark", "arc9_teal", "kepler_pearl", "vesta_ice"}:
+    for name in set(wd["facades"]) | {
+        "arc9_dark", "arc9_teal", "arc9_glass", "arc9_steel",
+        "kepler_pearl", "kepler_coral", "vesta_ice", "vesta_frost",
+    }:
         fac[name] = C.tex_mat("Facade_" + name, f"env/facade_{name}_albedo.png", None, roughness=0.5, metallic=0.25, emission_rel=f"env/facade_{name}_emissive.png", emission_strength=2.3)
     M["facades"] = fac
     M["warehouse"] = C.tex_mat("WarehouseMetal", "env/metal_panel_albedo.png", "env/metal_panel_normal.png", roughness=0.55, metallic=0.45, tint=(0.85, 0.8, 0.72))
@@ -195,7 +198,8 @@ def build_plaza(w, wd, M):
 
 # ----------------------------------------------------------------------------- zones
 def build_zone_accents(z, M, wd):
-    cx, cz = z["cx"], z["cz"]
+    cx, cz = z["setpiece_x"], z["setpiece_z"]
+    zx, zz = z["cx"], z["cz"]
     x0, z0, x1, z1 = z["x0"], z["z0"], z["x1"], z["z1"]
     theme = z["theme"]
     glow = {"dock": M["hazard"], "foundry": M["orange_glow"], "reef": M["cyan_glow"], "spire": M["violet_glow"], "cryo": M["frost_dim"], "core": M["red_glow"]}[theme]
@@ -203,24 +207,36 @@ def build_zone_accents(z, M, wd):
     for i, (px, pz, sx, sz) in enumerate(((cx, cz - 13.4, 26.8, 0.24), (cx, cz + 13.4, 26.8, 0.24), (cx - 13.4, cz, 0.24, 26.8), (cx + 13.4, cz, 0.24, 26.8))):
         gbox(f"ZoneGlow_{z['id']}_border{i}", px, pz, sx, sz, 0.014, y0=0.02, material=glow)
     # ring around the set piece
+    rr = float(z.get("setpiece_r", 2.35)) + 1.25
     for i in range(20):
         a = 2 * math.pi * i / 20
-        gbox(f"ZoneGlow_{z['id']}_ring{i}", cx + 3.6 * math.sin(a), cz - 3.6 * math.cos(a), 0.95, 0.18, 0.014, y0=0.02, yaw=-math.degrees(a), material=glow)
+        gbox(f"ZoneGlow_{z['id']}_ring{i}", cx + rr * math.sin(a), cz - rr * math.cos(a), 0.95, 0.18, 0.014, y0=0.02, yaw=-math.degrees(a), material=glow)
     if theme == "spire":
         for i in range(2):
-            gbox(f"ZoneGlow_{z['id']}_grid{i}", cx, cz, 26.0 if i == 0 else 0.18, 0.18 if i == 0 else 26.0, 0.012, y0=0.019, material=M["accent_dim"])
-    if theme == "foundry":
+            gbox(f"ZoneGlow_{z['id']}_grid{i}", zx, zz, 26.0 if i == 0 else 0.18, 0.18 if i == 0 else 26.0, 0.012, y0=0.019, material=M["accent_dim"])
+    if theme == "foundry" and z.get("kind") != "street":
         for i in range(4):
             a = math.pi * 0.5 * i + math.pi * 0.25
             gbox(f"ZoneGlow_{z['id']}_ray{i}", cx + 2.2 * math.sin(a), cz - 2.2 * math.cos(a), 0.4, 6.6, 0.016, y0=0.02, yaw=-math.degrees(a), material=M["orange_glow"])
+    if theme == "foundry" and z.get("kind") == "street":
+        # molten gutter strips along both sides of the corridor
+        for sx in (-1, 1):
+            gbox(f"ZoneGlow_{z['id']}_gutter{sx}", zx, zz + sx * 3.9, 24.0, 0.2, 0.014, y0=0.02, material=M["orange_glow"])
     if theme == "reef":
         for sx in (-1, 1):
             for sz in (-1, 1):
-                gbox(f"ZoneGlow_{z['id']}_tile{sx}{sz}", cx + sx * 4.4, cz + sz * 4.4 + 0.0, 2.6, 2.6, 0.012, y0=0.019, material=M["crystal"])
+                gbox(f"ZoneGlow_{z['id']}_tile{sx}{sz}", zx + sx * 4.4, zz + sz * 4.4 + 0.0, 2.6, 2.6, 0.012, y0=0.019, material=M["crystal"])
+    if z.get("kind") == "street":
+        # corridor centre line + icy lane edge strips
+        gbox(f"ZoneGlow_{z['id']}_lane", zx + 1.0, zz, 0.16, 7.5, 0.012, y0=0.019, material=M["accent_dim"])
+        gbox(f"ZoneGlow_{z['id']}_lane2", zx - 3.2, zz, 0.16, 7.5, 0.012, y0=0.019, material=M["accent_dim"])
 
 
 def build_setpiece(z, M):
-    cx, cz = z["cx"], z["cz"]
+    cx, cz = z["setpiece_x"], z["setpiece_z"]
+    zx, zz = z["cx"], z["cz"]
+    r0 = float(z.get("setpiece_r", 2.35))
+    k = r0 / 2.35
     sp = z["setpiece"]
     if sp == "crate_stack":
         gcyl(f"SetBase_{z['id']}", cx, cz, 2.35, 0.35, 0.0, M["tread"], verts=32, uv_tile=2.0)
@@ -230,22 +246,28 @@ def build_setpiece(z, M):
         gbox(f"SetCrateCorner2_{z['id']}", cx + 1.75, cz + 1.0, 0.32, 0.32, 2.5, y0=0.35, material=M["rust"], uv_tile=0.8, bevel=0.03, segments=1)
         gbox(f"NeonSet_{z['id']}", cx, cz - 1.53, 2.2, 0.05, 0.2, y0=2.62, material=M["accent"])
     elif sp == "furnace":
-        gcyl(f"SetBase_{z['id']}", cx, cz, 2.35, 0.5, 0.0, M["dark"], verts=32)
+        gcyl(f"SetBase_{z['id']}", cx, cz, 2.35 * k, 0.5 * k, 0.0, M["dark"], verts=32)
         H.loft(f"SetFurnace_{z['id']}", [
-            H.zring(0.5, 2.15, 2.15, 2.2, x=cx, y=-cz), H.zring(1.2, 2.25, 2.25, 2.2, x=cx, y=-cz),
-            H.zring(2.2, 2.05, 2.05, 2.2, x=cx, y=-cz), H.zring(2.85, 1.75, 1.75, 2.2, x=cx, y=-cz),
-            H.zring(3.0, 1.45, 1.45, 2.2, x=cx, y=-cz),
+            H.zring(0.5 * k, 2.15 * k, 2.15 * k, 2.2, x=cx, y=-cz), H.zring(1.2 * k, 2.25 * k, 2.25 * k, 2.2, x=cx, y=-cz),
+            H.zring(2.2 * k, 2.05 * k, 2.05 * k, 2.2, x=cx, y=-cz), H.zring(2.85 * k, 1.75 * k, 1.75 * k, 2.2, x=cx, y=-cz),
+            H.zring(3.0 * k, 1.45 * k, 1.45 * k, 2.2, x=cx, y=-cz),
         ], seg=36, material=M["dark"], uv_tile=2.2, subsurf=0)
-        for i, (zz, rr) in enumerate(((0.95, 2.27), (1.65, 2.22), (2.34, 2.03))):
+        for i, (zz_, rr) in enumerate(((0.95, 2.27), (1.65, 2.22), (2.34, 2.03))):
             H.loft(f"SetFurnaceGlow{i}_{z['id']}", [
-                H.zring(zz, rr, rr, 2.2, x=cx, y=-cz), H.zring(zz + 0.16, rr, rr, 2.2, x=cx, y=-cz),
+                H.zring(zz_ * k, rr * k, rr * k, 2.2, x=cx, y=-cz), H.zring((zz_ + 0.16) * k, rr * k, rr * k, 2.2, x=cx, y=-cz),
             ], seg=36, material=M["orange_glow"], cap_start=False, cap_end=False)
-        gcyl(f"SetFurnaceCore_{z['id']}", cx, cz, 1.25, 0.1, 2.98, M["orange_glow"], verts=28)
-        # smokestacks at the east/west edges
-        for sx in (-1, 1):
-            gcyl(f"DecoStack{sx}_{z['id']}", cx + sx * 12.8, cz, 0.5, 9.5, 0.0, M["dark"], verts=20, uv_tile=2.0)
-            gcyl(f"NeonStack{sx}_{z['id']}", cx + sx * 12.8, cz, 0.56, 0.3, 8.4, M["orange_glow"], verts=20)
-            gcyl(f"NeonStackTop{sx}_{z['id']}", cx + sx * 12.8, cz, 0.42, 0.08, 9.5, M["orange_glow"], verts=18)
+        gcyl(f"SetFurnaceCore_{z['id']}", cx, cz, 1.25 * k, 0.1 * k, 2.98 * k, M["orange_glow"], verts=28)
+        # smokestacks: zone-corner pair for the arena, flanking pair for the street corridor
+        if k > 0.9:
+            stack_pos = [(zx + sx * 12.8, zz) for sx in (-1, 1)]
+            sh = 9.5
+        else:
+            stack_pos = [(cx, cz + 2.35), (cx, cz - 2.35)]
+            sh = 7.5
+        for si, (sx_, sz_) in enumerate(stack_pos):
+            gcyl(f"DecoStack{si}_{z['id']}", sx_, sz_, 0.46, sh, 0.0, M["dark"], verts=20, uv_tile=2.0)
+            gcyl(f"NeonStack{si}_{z['id']}", sx_, sz_, 0.52, 0.3, sh - 1.0, M["orange_glow"], verts=20)
+            gcyl(f"NeonStackTop{si}_{z['id']}", sx_, sz_, 0.38, 0.08, sh, M["orange_glow"], verts=18)
     elif sp == "crystal":
         gcyl(f"SetBase_{z['id']}", cx, cz, 2.35, 0.35, 0.0, M["dark"], verts=28)
         clusters = [(0.0, 0.0, 3.0, 1.05, 0.0, 0.0), (-1.2, 0.5, 2.1, 0.6, 10.0, -18.0), (1.1, 0.6, 1.8, 0.55, 12.0, 20.0),
@@ -253,37 +275,36 @@ def build_setpiece(z, M):
         for i, (dx, dz, h, r, rx, rz) in enumerate(clusters):
             rings = [H.zring(0.0, r, r, 5.0), H.zring(h * 0.55, r * 0.88, r * 0.88, 5.0), H.zring(h * 0.86, r * 0.5, r * 0.5, 5.0), H.zring(h, 0.03, 0.03, 5.0)]
             H.loft(f"SetCrystal{i}_{z['id']}", rings, seg=12, material=M["crystal"], loc=(cx + dx, -(cz + dz), 0.3 + (0.35 if i == 0 else 0.0)), rot=(math.radians(rx), math.radians(rz), 0.3 * i), cap_start=True, cap_end=True)
-        # glowing heart column visible between the crystals
         gcyl(f"SetCrystalCore_{z['id']}", cx, cz, 0.42, 2.85, 0.35, M["cyan_glow"], verts=10, r2=0.16)
     elif sp == "obelisk":
-        gcyl(f"SetBase_{z['id']}", cx, cz, 2.35, 0.4, 0.0, M["obsidian"], verts=8, yaw=22.5)
+        gcyl(f"SetBase_{z['id']}", cx, cz, 2.35 * k, 0.4 * k, 0.0, M["obsidian"], verts=8, yaw=22.5)
         H.loft(f"SetObelisk_{z['id']}", [
-            H.zring(0.4, 1.55, 1.55, 4.0, x=cx, y=-cz, twist=math.radians(45)),
-            H.zring(1.4, 1.35, 1.35, 4.0, x=cx, y=-cz, twist=math.radians(45)),
-            H.zring(2.85, 1.0, 1.0, 4.0, x=cx, y=-cz, twist=math.radians(45)),
-            H.zring(3.0, 0.82, 0.82, 4.0, x=cx, y=-cz, twist=math.radians(45)),
+            H.zring(0.4 * k, 1.55 * k, 1.55 * k, 4.0, x=cx, y=-cz, twist=math.radians(45)),
+            H.zring(1.4 * k, 1.35 * k, 1.35 * k, 4.0, x=cx, y=-cz, twist=math.radians(45)),
+            H.zring(2.85 * k, 1.0 * k, 1.0 * k, 4.0, x=cx, y=-cz, twist=math.radians(45)),
+            H.zring(3.0 * k, 0.82 * k, 0.82 * k, 4.0, x=cx, y=-cz, twist=math.radians(45)),
         ], seg=4, material=M["obsidian"], cap_end=True)
         for i in range(4):
             a = math.radians(45 + i * 90)
-            gbox(f"NeonObelisk{i}_{z['id']}", cx + 1.5 * math.sin(a), cz + 1.5 * math.cos(a), 0.14, 0.06, 2.1, y0=0.75, yaw=math.degrees(a), material=M["violet_glow"])
-        gcyl(f"NeonObeliskTop_{z['id']}", cx, cz, 0.55, 0.12, 3.0, M["violet_glow"], verts=20)
-        C.sphere(f"DecoOrb_{z['id']}", 0.38, loc=(cx, -cz, 3.75), material=M["violet_glow"], segments=20, rings=12)
-        C.torus(f"DecoOrbRing_{z['id']}", 0.72, 0.05, loc=(cx, -cz, 3.75), rot=(math.radians(70), 0.2, 0.0), material=M["accent_dim"], seg=28, ring=8)
+            gbox(f"NeonObelisk{i}_{z['id']}", cx + 1.5 * k * math.sin(a), cz + 1.5 * k * math.cos(a), 0.14, 0.06, 2.1 * k, y0=0.75 * k, yaw=math.degrees(a), material=M["violet_glow"])
+        gcyl(f"NeonObeliskTop_{z['id']}", cx, cz, 0.55 * k, 0.12 * k, 3.0 * k, M["violet_glow"], verts=20)
+        C.sphere(f"DecoOrb_{z['id']}", 0.38 * k, loc=(cx, -cz, 3.75 * k), material=M["violet_glow"], segments=20, rings=12)
+        C.torus(f"DecoOrbRing_{z['id']}", 0.72 * k, 0.05 * k, loc=(cx, -cz, 3.75 * k), rot=(math.radians(70), 0.2, 0.0), material=M["accent_dim"], seg=28, ring=8)
     elif sp == "cryotank":
-        gcyl(f"SetBase_{z['id']}", cx, cz, 2.35, 0.45, 0.0, M["dark"], verts=32)
+        gcyl(f"SetBase_{z['id']}", cx, cz, 2.35 * k, 0.45 * k, 0.0, M["dark"], verts=32)
         H.loft(f"SetCryoTank_{z['id']}", [
-            H.zring(0.45, 1.85, 1.85, 2.0, x=cx, y=-cz), H.zring(1.1, 2.05, 2.05, 2.0, x=cx, y=-cz),
-            H.zring(2.45, 2.05, 2.05, 2.0, x=cx, y=-cz), H.zring(2.82, 1.55, 1.55, 2.0, x=cx, y=-cz),
-            H.zring(3.0, 1.1, 1.1, 2.0, x=cx, y=-cz),
+            H.zring(0.45 * k, 1.85 * k, 1.85 * k, 2.0, x=cx, y=-cz), H.zring(1.1 * k, 2.05 * k, 2.05 * k, 2.0, x=cx, y=-cz),
+            H.zring(2.45 * k, 2.05 * k, 2.05 * k, 2.0, x=cx, y=-cz), H.zring(2.82 * k, 1.55 * k, 1.55 * k, 2.0, x=cx, y=-cz),
+            H.zring(3.0 * k, 1.1 * k, 1.1 * k, 2.0, x=cx, y=-cz),
         ], seg=32, material=M["ice_steel"], uv_tile=2.4)
-        for i, zz in enumerate((0.8, 1.75, 2.6)):
-            rr = 2.06 if i < 2 else 1.9
-            H.loft(f"SetCryoBand{i}_{z['id']}", [H.zring(zz, rr, rr, 2.0, x=cx, y=-cz), H.zring(zz + 0.18, rr, rr, 2.0, x=cx, y=-cz)], seg=32, material=M["dark"], cap_start=False, cap_end=False)
+        for i, zz_ in enumerate((0.8, 1.75, 2.6)):
+            rr = (2.06 if i < 2 else 1.9) * k
+            H.loft(f"SetCryoBand{i}_{z['id']}", [H.zring(zz_ * k, rr, rr, 2.0, x=cx, y=-cz), H.zring((zz_ + 0.18) * k, rr, rr, 2.0, x=cx, y=-cz)], seg=32, material=M["dark"], cap_start=False, cap_end=False)
         for i in range(4):
             a = math.radians(45 + i * 90)
-            gbox(f"NeonCryo{i}_{z['id']}", cx + 2.02 * math.sin(a), cz + 2.02 * math.cos(a), 0.26, 0.08, 1.5, y0=1.05, yaw=math.degrees(a), material=M["frost"])
-        gcyl(f"NeonCryoTop_{z['id']}", cx, cz, 0.45, 0.08, 2.98, M["frost"], verts=24)
-        C.cyl(f"SetCryoValve_{z['id']}", 0.22, 0.5, loc=(cx + 1.2, -cz, 3.1), material=M["dark"], verts=18)
+            gbox(f"NeonCryo{i}_{z['id']}", cx + 2.02 * k * math.sin(a), cz + 2.02 * k * math.cos(a), 0.26, 0.08, 1.5 * k, y0=1.05 * k, yaw=math.degrees(a), material=M["frost"])
+        gcyl(f"NeonCryoTop_{z['id']}", cx, cz, 0.45 * k, 0.08 * k, 2.98 * k, M["frost"], verts=24)
+        C.cyl(f"SetCryoValve_{z['id']}", 0.22 * k, 0.5 * k, loc=(cx + 1.2 * k, -cz, 3.1 * k), material=M["dark"], verts=18)
     elif sp == "reactor":
         gcyl(f"SetBase_{z['id']}", cx, cz, 2.35, 0.5, 0.0, M["dark"], verts=10, yaw=18.0)
         H.loft(f"SetReactorCore_{z['id']}", [
@@ -298,8 +319,8 @@ def build_setpiece(z, M):
                 H.zring(2.6, 0.2, 0.2, 3.0, x=cx + 1.22 * math.sin(a), y=-(cz + 1.22 * math.cos(a))),
                 H.zring(3.0, 0.12, 0.12, 3.0, x=cx + 1.0 * math.sin(a), y=-(cz + 1.0 * math.cos(a))),
             ], seg=10, material=M["dark"], uv_tile=1.5)
-        for i, zz in enumerate((1.1, 1.9, 2.6)):
-            C.torus(f"SetReactorRing{i}_{z['id']}", 1.02 - i * 0.08, 0.085, loc=(cx, -cz, zz), material=M["dark"], seg=26, ring=8, rot=(0, 0, 0))
+        for i, zz_ in enumerate((1.1, 1.9, 2.6)):
+            C.torus(f"SetReactorRing{i}_{z['id']}", 1.02 - i * 0.08, 0.085, loc=(cx, -cz, zz_), material=M["dark"], seg=26, ring=8, rot=(0, 0, 0))
         gcyl(f"NeonReactorTop_{z['id']}", cx, cz, 0.5, 0.08, 3.0, M["red_glow"], verts=20)
 
 

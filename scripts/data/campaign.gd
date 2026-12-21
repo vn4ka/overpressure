@@ -89,6 +89,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"zone": 0,
 		"title": "DOCKLANDS // NIGHT RAIN",
 		"place": "ARC-9 · PERIMETER DOCKS",
+		"holo": "DOCKLANDS NODE 01 // ALL RUNNERS WILL BE ARCHIVED",
 		"intro":
 		[
 			[
@@ -97,6 +98,7 @@ const CHAPTERS: Array[Dictionary] = [
 			],
 			["RUNNER", "Just here to pull your plug."],
 		],
+		"modifier": "SQUALL",
 		"outro": "Uplink severed. Impressive. The foundry floor is already waiting for you.",
 		"voice_in": "vo_ch1_intro",
 		"voice_out": "vo_ch1_outro",
@@ -113,6 +115,10 @@ const CHAPTERS: Array[Dictionary] = [
 			"lamp_color": Color(1.0, 0.56, 0.26),
 			"wall_color": Color(0.25, 0.75, 0.95),
 			"accent_color": Color(0.25, 0.8, 0.95),
+			"sky_stars": 0.65,
+			"sky_clouds": 0.85,
+			"cloud_color": Color(0.3, 0.36, 0.48),
+			"weather": "rain",
 		},
 		"waves":
 		[
@@ -131,6 +137,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"zone": 1,
 		"title": "FOUNDRY // MOLTEN",
 		"place": "ARC-9 · SMELTER LEVEL",
+		"holo": "SMELTER CONTROL // TEMPERATURE: LETHAL",
 		"intro":
 		[
 			[
@@ -139,6 +146,8 @@ const CHAPTERS: Array[Dictionary] = [
 			],
 			["RUNNER", "I like it warm."],
 		],
+		"modifier": "FLAME VENTS",
+		"tip": "vent",
 		"outro": "Foundry sealed. You are persistent. Let us see how you handle a colder world.",
 		"voice_in": "vo_ch2_intro",
 		"voice_out": "vo_ch2_outro",
@@ -155,6 +164,12 @@ const CHAPTERS: Array[Dictionary] = [
 			"lamp_color": Color(1.0, 0.42, 0.16),
 			"wall_color": Color(1.0, 0.34, 0.12),
 			"accent_color": Color(1.0, 0.42, 0.12),
+			"sky_stars": 0.35,
+			"sky_clouds": 0.9,
+			"cloud_color": Color(0.48, 0.24, 0.14),
+			"weather": "embers",
+			"hazard": "vents",
+			"hazard_zone": 1,
 		},
 		"waves":
 		[
@@ -178,6 +193,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"zone": 0,
 		"title": "TIDAL SHELF // GLASS REEF",
 		"place": "KEPLER-442b · GLASS REEF",
+		"holo": "REEF RELAY 7 // SONAR LOCK: RUNNER",
 		"intro":
 		[
 			[
@@ -186,6 +202,7 @@ const CHAPTERS: Array[Dictionary] = [
 			],
 			["RUNNER", "Plenty of room to bury you."],
 		],
+		"modifier": "CRYSTAL TIDE",
 		"outro": "Reef relay broken. My spire still sees you from orbit. Climb, little runner.",
 		"voice_in": "vo_ch3_intro",
 		"voice_out": "vo_ch3_outro",
@@ -202,6 +219,10 @@ const CHAPTERS: Array[Dictionary] = [
 			"lamp_color": Color(0.65, 0.9, 0.95),
 			"wall_color": Color(0.22, 0.8, 0.95),
 			"accent_color": Color(0.2, 0.9, 0.85),
+			"sky_stars": 0.9,
+			"sky_clouds": 0.6,
+			"cloud_color": Color(0.22, 0.46, 0.5),
+			"weather": "spores",
 		},
 		"waves":
 		[
@@ -231,6 +252,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"zone": 1,
 		"title": "DATA SPIRE // VIOLET GRID",
 		"place": "KEPLER-442b · UPPER SPIRE",
+		"holo": "DATA SPIRE // ARCHIVE TARGET: RUNNER",
 		"intro":
 		[
 			[
@@ -255,27 +277,35 @@ const CHAPTERS: Array[Dictionary] = [
 			"lamp_color": Color(0.95, 0.32, 0.82),
 			"wall_color": Color(0.6, 0.4, 1.0),
 			"accent_color": Color(0.72, 0.3, 1.0),
+			"sky_stars": 1.0,
+			"sky_clouds": 0.55,
+			"cloud_color": Color(0.36, 0.22, 0.55),
+			"weather": "motes",
+			"hazard": "lasers",
+			"hazard_zone": 1,
 		},
+		"modifier": "LASER GRID",
+		"tip": "laser",
 		"waves":
 		[
 			[
-				{"t": 0.0, "trooper": 4, "stinger": 2},
+				{"t": 0.0, "trooper": 3, "trooper_elite": 1, "stinger": 2},
 				{"t": 5.0, "sapper": 2},
 				{"t": 8.0, "warden": 1},
 				{"t": 10.0, "bulwark": 1}
 			],
 			[
-				{"t": 0.0, "bulwark": 2, "trooper": 2},
-				{"t": 6.0, "sapper": 3},
+				{"t": 0.0, "bulwark": 1, "bulwark_elite": 1, "trooper": 2},
+				{"t": 6.0, "sapper": 2, "sapper_elite": 1},
 				{"t": 8.0, "warden": 2},
-				{"t": 11.0, "stinger": 3}
+				{"t": 11.0, "stinger": 2, "stinger_elite": 2}
 			],
 			[
-				{"t": 0.0, "trooper": 4, "stinger": 3},
-				{"t": 5.0, "bulwark": 2},
-				{"t": 8.0, "warden": 2},
-				{"t": 10.0, "sapper": 4},
-				{"t": 15.0, "trooper": 2}
+				{"t": 0.0, "trooper": 3, "stinger": 3, "stinger_elite": 2},
+				{"t": 5.0, "bulwark_elite": 2},
+				{"t": 8.0, "warden": 1, "warden_elite": 1},
+				{"t": 10.0, "sapper": 3},
+				{"t": 15.0, "trooper_elite": 2}
 			]
 		],
 	},
@@ -285,6 +315,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"zone": 0,
 		"title": "CRYO VAULT // WHITEOUT",
 		"place": "VESTA-9 · CRYO VAULT",
+		"holo": "CRYO BAY 9 // CONTAINMENT: BREACHED",
 		"intro":
 		[
 			[
@@ -309,26 +340,33 @@ const CHAPTERS: Array[Dictionary] = [
 			"lamp_color": Color(0.5, 0.8, 1.0),
 			"wall_color": Color(0.28, 0.62, 0.9),
 			"accent_color": Color(0.35, 0.75, 1.0),
+			"sky_stars": 0.75,
+			"sky_clouds": 0.95,
+			"cloud_color": Color(0.42, 0.5, 0.62),
+			"weather": "snow",
+			"grip": 0.42,
 		},
+		"modifier": "BLACK ICE",
+		"tip": "ice",
 		"waves":
 		[
 			[
-				{"t": 0.0, "trooper": 3, "stinger": 3},
-				{"t": 6.0, "sapper": 2},
+				{"t": 0.0, "trooper": 2, "trooper_elite": 2, "stinger": 3},
+				{"t": 6.0, "sapper": 1, "sapper_elite": 1},
 				{"t": 8.0, "warden": 1}
 			],
 			[
-				{"t": 0.0, "bulwark": 1, "trooper": 3},
+				{"t": 0.0, "bulwark": 1, "bulwark_elite": 1, "trooper": 2},
 				{"t": 5.0, "sapper": 3},
-				{"t": 8.0, "warden": 2},
+				{"t": 8.0, "warden": 1, "warden_elite": 1},
 				{"t": 10.0, "stinger": 2}
 			],
 			[
-				{"t": 0.0, "bulwark": 2, "trooper": 2},
-				{"t": 5.0, "stinger": 3},
-				{"t": 8.0, "warden": 2},
-				{"t": 10.0, "sapper": 4},
-				{"t": 15.0, "trooper": 2}
+				{"t": 0.0, "bulwark_elite": 2, "trooper": 2},
+				{"t": 5.0, "stinger": 1, "stinger_elite": 2},
+				{"t": 8.0, "warden_elite": 2},
+				{"t": 10.0, "sapper": 2, "sapper_elite": 2},
+				{"t": 15.0, "trooper_elite": 2}
 			]
 		],
 	},
@@ -338,6 +376,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"zone": 1,
 		"title": "CORE // MELTDOWN",
 		"place": "VESTA-9 · REACTOR CORE",
+		"holo": "OVERPRESSURE CORE // MELTDOWN IN PROGRESS",
 		"intro":
 		[
 			["OVERPRESSURE", "Chapter six. Core reactor. Let us end this with a bang, runner."],
@@ -348,41 +387,42 @@ const CHAPTERS: Array[Dictionary] = [
 		"voice_out": "vo_ch6_outro",
 		"theme":
 		{
-			"sky_top": Color(0.087, 0.015, 0.015),
-			"sky_horizon": Color(0.418, 0.073, 0.049),
-			"ambient": Color(0.68, 0.34, 0.26),
-			"ambient_energy": 1.5,
-			"fog_color": Color(0.2, 0.035, 0.025),
-			"fog_density": 0.0037,
-			"moon_color": Color(0.95, 0.28, 0.22),
-			"moon_energy": 0.94,
-			"lamp_color": Color(1.0, 0.26, 0.12),
-			"wall_color": Color(1.0, 0.3, 0.2),
-			"accent_color": Color(1.0, 0.25, 0.1),
+			"sky_top": Color(0.045, 0.022, 0.04),
+			"sky_horizon": Color(0.26, 0.085, 0.1),
+			"ambient": Color(0.54, 0.42, 0.5),
+			"ambient_energy": 1.55,
+			"fog_color": Color(0.12, 0.05, 0.065),
+			"fog_density": 0.0034,
+			"moon_color": Color(0.82, 0.52, 0.62),
+			"moon_energy": 1.0,
+			"lamp_color": Color(1.0, 0.45, 0.3),
+			"wall_color": Color(0.9, 0.42, 0.48),
+			"accent_color": Color(1.0, 0.3, 0.18),
+			"sky_stars": 0.3,
+			"sky_clouds": 0.95,
+			"cloud_color": Color(0.34, 0.18, 0.24),
+			"weather": "ash",
+			"saturation": 0.86,
+			"contrast": 1.1,
 		},
+		"modifier": "FINAL PROTOCOL",
+		"tip": "boss",
 		"waves":
 		[
 			[
-				{"t": 0.0, "bulwark": 2, "trooper": 3},
-				{"t": 6.0, "stinger": 3},
-				{"t": 8.0, "warden": 2},
-				{"t": 11.0, "sapper": 4}
+				{"t": 0.0, "bulwark": 1, "bulwark_elite": 1, "trooper_elite": 2, "stinger": 2},
+				{"t": 6.0, "stinger": 1, "stinger_elite": 2},
+				{"t": 8.0, "warden_elite": 1, "warden": 1},
+				{"t": 11.0, "sapper": 3}
 			],
 			[
-				{"t": 0.0, "bulwark": 2, "trooper": 2, "stinger": 2},
-				{"t": 6.0, "sapper": 4},
-				{"t": 8.0, "warden": 2},
-				{"t": 11.0, "trooper": 2},
-				{"t": 15.0, "stinger": 2}
+				{"t": 0.0, "bulwark": 1, "bulwark_elite": 2, "trooper": 2, "stinger": 2},
+				{"t": 6.0, "sapper": 2, "sapper_elite": 2},
+				{"t": 8.0, "warden": 1, "warden_elite": 1},
+				{"t": 11.0, "trooper_elite": 2},
+				{"t": 15.0, "stinger_elite": 2}
 			],
-			[
-				{"t": 0.0, "bulwark": 3},
-				{"t": 1.0, "trooper": 4, "stinger": 2},
-				{"t": 6.0, "sapper": 4},
-				{"t": 8.0, "warden": 2},
-				{"t": 11.0, "trooper": 2, "stinger": 2},
-				{"t": 16.0, "bulwark": 1}
-			]
+			[{"t": 0.0, "overpressure_core": 1}]
 		],
 	},
 ]
@@ -392,6 +432,34 @@ const ENDING_LINES: Array[String] = [
 	"The frigate climbs out of the reactor's shadow. Somewhere below, a new signal blinks awake.",
 	"RUNNER // CAMPAIGN COMPLETE",
 ]
+
+## Short combat quips from OVERPRESSURE (voice files vo_q_<key>.wav). Throttled by GameFlow.
+const QUIPS := {
+	"parry": ["OVERPRESSURE", "Cute deflection. I have more bolts."],
+	"waverider": ["OVERPRESSURE", "Riding my shockwaves? Insolent."],
+	"lowhp": ["OVERPRESSURE", "Your integrity is failing, runner. Just lie down."],
+	"bulwark": ["OVERPRESSURE", "You broke a Bulwark? I will bill you for that."],
+	"relay": ["OVERPRESSURE", "That relay was expensive. I am adding it to your invoice."],
+	"slam": ["OVERPRESSURE", "Gravity is not your friend, runner."],
+	"boss_intro": ["OVERPRESSURE", "This core is my body, runner. Let us see if you can hurt me."],
+	"boss_phase": ["OVERPRESSURE", "Core integrity dropping. Engaging meltdown protocols."],
+	"boss_dead": ["OVERPRESSURE", "No. No, this is not how it ends. I am... the better machine..."],
+}
+
+## Contextual tutorial tips (shown once per run in the HUD tip line).
+const TIPS := {
+	"trooper": "F — PARRY BOLTS BACK AT TROOPERS",
+	"sapper": "PARRY OR RIDE THE WAVE — SPACE BEFORE IT HITS",
+	"stinger": "SHIFT DASH THROUGH STINGER RUSHES  ·  F STAGGER",
+	"bulwark": "HAVOC ROCKETS OR THUMPER STAGGER BREAK THE SHIELD",
+	"warden": "WARDENS HOVER — PARRY THEIR BOLTS OR RIP THEM WITH VULCAN",
+	"ledge": "HOLD SPACE TO BUNNY-HOP  ·  CTRL IN AIR = GROUND SLAM",
+	"relay": "SHOOT THE ORANGE RELAY PYLONS TO COLLAPSE THE GRID",
+	"ice": "CRYO FLOOR IS SLIPPERY — SLIDE (CTRL) KEEPS MOMENTUM",
+	"vent": "FOUNDRY VENTS ERUPT ON A TIMER — WATCH THE ORANGE RINGS",
+	"laser": "SPIRE LASER ROWS SWEEP THE FLOOR — JUMP OR DASH THROUGH",
+	"boss": "OVERPRESSURE CORE: BREAK THE SHIELD, DODGE THE SWEEP, STAY MOBILE",
+}
 
 
 static func planets() -> Dictionary:
@@ -428,6 +496,21 @@ static func flat_wave_to_chapter(flat: int) -> Dictionary:
 		n -= count
 	var last: int = CHAPTERS.size() - 1
 	return {"chapter": last + 1, "wave": (CHAPTERS[last].waves as Array).size()}
+
+
+## Announcer voice line for a chapter wave: 18 unique files vo_wave_01..vo_wave_18.
+static func wave_voice(chapter_index: int, wave: int) -> String:
+	var ci := clampi(chapter_index, 0, CHAPTERS.size() - 1)
+	var w := maxi(wave, 1)
+	var flat := w
+	for i in ci:
+		flat += (CHAPTERS[i].waves as Array).size()
+	flat = clampi(flat, 1, maxi(total_waves(), 1))
+	return "vo_wave_%02d" % flat
+
+
+static func quip_voice(key: String) -> String:
+	return "vo_q_%s" % key
 
 
 ## {from, to, interplanetary} describing the flight needed to go from chapter a to chapter b (1-based).

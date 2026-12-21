@@ -1,19 +1,29 @@
 class_name BotFactory
 extends RefCounted
 ## Creates bots by kind name (used by the wave spawner and debug helpers).
+## `<kind>_elite` spawns the base archetype with the elite modifier (gold trim, 1.6x HP,
+## 1.25x damage, longer bursts).
 
 
 static func create(kind: String) -> BotBase:
-	match kind:
+	var elite := kind.ends_with("_elite")
+	var base_kind := kind.trim_suffix("_elite") if elite else kind
+	var bot: BotBase = null
+	match base_kind:
 		"trooper":
-			return Trooper.new()
+			bot = Trooper.new()
 		"stinger":
-			return Stinger.new()
+			bot = Stinger.new()
 		"sapper":
-			return Sapper.new()
+			bot = Sapper.new()
 		"bulwark":
-			return Bulwark.new()
+			bot = Bulwark.new()
 		"warden":
-			return Warden.new()
-	push_error("BotFactory: unknown bot kind '%s'" % kind)
-	return Trooper.new()
+			bot = Warden.new()
+		"overpressure_core":
+			bot = OverpressureCore.new()
+		_:
+			push_error("BotFactory: unknown bot kind '%s'" % kind)
+			bot = Trooper.new()
+	bot.elite = elite
+	return bot

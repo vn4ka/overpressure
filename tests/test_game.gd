@@ -82,25 +82,76 @@ func test_load_missing_slot_returns_empty() -> Array:
 	return [loaded.is_empty(), "missing slot should load as {}"]
 
 
+func _has_key_event(action: String, key: int) -> bool:
+	for ev: InputEvent in InputMap.action_get_events(action):
+		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == key:
+			return true
+	return false
+
+
 func test_rebind_action_changes_input_map_and_restores() -> Array:
 	var orig := Game.get_action_bindings("jump")
 	var ev := InputEventKey.new()
 	ev.physical_keycode = KEY_J
 	Game.rebind_action("jump", 0, ev)
-	var now_ok: bool = (
-		InputMap.action_get_events("jump").size() == orig.size()
-		and InputMap.action_get_events("jump")[0] is InputEventKey
-		and (InputMap.action_get_events("jump")[0] as InputEventKey).physical_keycode == KEY_J
-	)
+	var now_ok: bool = _has_key_event("jump", KEY_J)
 	Game.bindings["jump"] = orig
 	Game._apply_all_bindings()
 	Game.save_settings()
 	if not now_ok:
 		return [false, "rebind did not update InputMap: %s" % str(Game.get_action_bindings("jump"))]
-	return [
-		(InputMap.action_get_events("jump")[0] as InputEventKey).physical_keycode == KEY_SPACE,
-		"restore failed"
-	]
+	return [_has_key_event("jump", KEY_SPACE), "restore failed"]
+
+
+## Gamepad support: action map must include joypad buttons / triggers for every core action.
+func test_joypad_bindings_installed() -> Array:
+	var missing: Array[String] = []
+	for action: String in [
+		"jump", "dash", "slide", "slam", "parry", "reload", "fire", "alt_fire", "pause"
+	]:
+		var has_pad := false
+		for ev: InputEvent in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				has_pad = true
+		if not has_pad:
+			missing.append(action)
+	return [missing.is_empty(), "actions without joypad bindings: %s" % str(missing)]
+
+
+## PC-shooter settings: defaults, clamping and difficulty scaling helpers.
+func test_shooter_settings_and_difficulty() -> Array:
+	for k: String in [
+		"mouse_sens", "fov", "invert_y", "screen_shake", "fov_kick", "slowmo", "difficulty"
+	]:
+		if not Game.DEFAULT_SETTINGS.has(k):
+			return [false, "DEFAULT_SETTINGS missing %s" % k]
+	var saved := Game.settings.duplicate()
+	for pair: Array in [["mouse_sens", 0.2], ["mouse_sens", 3.0]]:
+		Game.settings[pair[0]] = pair[1]
+		var base := Game.look_sensitivity()
+		if absf(base - 0.0022 * float(pair[1])) > 0.00001:
+			Game.settings = saved
+			return [false, "look_sensitivity wrong for multiplier %s" % str(pair[1])]
+	Game.settings["mouse_sens"] = 1.0
+	Game.settings["fov"] = 118.0
+	var fov_ok := absf(Game.view_fov() - 118.0) < 0.01
+	Game.settings["difficulty"] = "easy"
+	var easy_hp := Game.diff_enemy_hp()
+	var easy_dmg := Game.diff_player_damage()
+	Game.settings["difficulty"] = "hard"
+	var hard_hp := Game.diff_enemy_hp()
+	var hard_dmg := Game.diff_player_damage()
+	Game.settings["difficulty"] = "normal"
+	var norm_ok: bool = (
+		is_equal_approx(Game.diff_enemy_hp(), 1.0)
+		and is_equal_approx(Game.diff_player_damage(), 1.0)
+		and is_equal_approx(Game.diff_aggression(), 1.0)
+	)
+	Game.settings = saved
+	var ok: bool = (
+		fov_ok and easy_hp < 1.0 and hard_hp > 1.0 and easy_dmg < 1.0 and hard_dmg > 1.0 and norm_ok
+	)
+	return [ok, "shooter settings/difficulty helpers wrong"]
 
 
 func test_binding_labels() -> Array:
@@ -181,3 +232,48 @@ func test_weapon_table_and_constants() -> Array:
 	if InputMap.has_action("weapon_5"):
 		return [false, "removed weapon_5 action still present"]
 	return [true, ""]
+
+
+## Meta progression: per-chapter bests (higher score wins), endless bests (wave then score),
+## NG+ unlock flag, all independent from the campaign save slot.
+func test_bests_and_ng_plus_meta() -> Array:
+	var path := ProjectSettings.globalize_path(Game.BESTS_PATH)
+	var backup := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var r1 := Game.record_best(2, 5000, "A", 95.4, "normal")
+	var low := Game.record_best(2, 4000, "B", 120.0, "easy")
+	var high := Game.record_best(2, 6500, "S", 80.2, "hard")
+	var best := Game.get_best(2, "campaign")
+	var e1 := Game.record_best(0, 3000, "C", 61.0, "normal", "endless", 4)
+	var e2 := Game.record_best(0, 2500, "C", 50.0, "normal", "endless", 6)
+	var e3 := Game.record_best(0, 9000, "S", 140.0, "hard", "endless", 6)
+	var ebest := Game.get_best(0, "endless")
+	var ng_before := Game.has_ng_plus()
+	Game.unlock_ng_plus()
+	var ng_after := Game.has_ng_plus()
+	# restore prior state
+	if backup != "":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(backup)
+		f = null
+	elif FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var ok: bool = (
+		bool(r1.get("new", false))
+		and not bool(low.get("new", true))
+		and bool(high.get("new", false))
+		and int(best.get("score", 0)) == 6500
+		and str(best.get("rank", "")) == "S"
+		and absf(float(best.get("time", 0.0)) - 80.2) < 0.05
+		and bool(e1.get("new", false))
+		and bool(e2.get("new", false))
+		and bool(e3.get("new", false))
+		and int(ebest.get("waves", 0)) == 6
+		and int(ebest.get("score", 0)) == 9000
+		and not ng_before
+		and ng_after
+	)
+	return [ok, "bests/NG+ meta mismatch"]

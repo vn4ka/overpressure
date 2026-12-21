@@ -54,3 +54,24 @@ masts + 4 cool wall lights (no shadows) + gate alert lights + per-shot/explosion
 ## 7. Sources allowed
 
 Original Blender scripts, procedural textures/audio, Piper TTS, OFL fonts. See `ASSET_REGISTRY.md`.
+
+
+## 8. v2.2 additions
+
+- **Sky & weather**: each chapter has a custom sky (gradient, stars, moon + halo, cloud noise) and
+  camera-following particles — rain streaks (ARC-9 docks), orange embers + grey ash (Foundry),
+  teal floating spores (Tidal Shelf), violet data motes (Data Spire), white snow (Cryo Vault),
+  ash + embers under a desaturated crimson-slate sky (Core; saturation 0.86 for clearer enemy
+  silhouettes and orange/cyan telegraphs).
+- **Hazards**: Foundry vents glow orange on the floor (idle ember → pulsing warning ring → white-orange
+  burn flash); Spire laser rows are thin red-magenta lines above a soft floor strip that slam bright
+  white-pink when firing; Cryo Vault reads cold with blue-white lamps and slippery ice.
+- **Elites**: same silhouettes + gold emissive trim, 1.13× scale — read instantly as "dangerous".
+- **Overpressure Core**: dark armour cage around a white-orange reactor sphere, three counter-rotating
+  orange rings, a translucent cyan shield bubble (bright when full, flickers when weak), red floor
+  telegraph decal and rotating white-hot laser lines.
+- **Holograms & street life**: floating additive billboards with orange Bebas headline
+  ("DOCKLANDS NODE 01 // ALL RUNNERS WILL BE ARCHIVED", per-chapter taunts), mono sub-line and a
+  spinning ring emblem; small cyan/amber/red patrol drones orbit the roads.
+- **UI**: dark translucent plates behind all readable text; cyan tip strip; red boss bar with phase /
+  shield text; accent-coloured relay counter; transit lower-third panel with chapter/planet info.

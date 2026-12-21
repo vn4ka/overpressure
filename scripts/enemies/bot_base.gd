@@ -42,6 +42,7 @@ const PART_NAMES := [
 # --- identity / stats (subclass sets these in _init) ---
 var kind := "bot"
 var display_name := "BOT"
+var elite := false
 var max_hp := 60.0
 var move_speed := 5.0
 var model_path := ""
@@ -92,15 +93,22 @@ func _ready() -> void:
 	floor_max_angle = deg_to_rad(55.0)
 	add_to_group("bots")
 	add_to_group("blast_targets")
+	if elite:
+		max_hp *= 1.62
+		display_name = "ELITE " + display_name
+		score_value *= 1.5
 	hp = max_hp
 	_build_collider()
-	model = (load(model_path) as PackedScene).instantiate()
-	add_child(model)
-	for pn: String in PART_NAMES:
-		var n := model.find_child(pn, true, false) as Node3D
-		if n != null:
-			_parts[pn] = n
-			_part_base_rot[pn] = n.rotation
+	if model_path != "":
+		model = (load(model_path) as PackedScene).instantiate()
+		add_child(model)
+		if elite:
+			_tint_elite(model)
+		for pn: String in PART_NAMES:
+			var n := model.find_child(pn, true, false) as Node3D
+			if n != null:
+				_parts[pn] = n
+				_part_base_rot[pn] = n.rotation
 	if player == null:
 		player = get_tree().get_first_node_in_group("player") as Player
 	if squad == null:
@@ -111,6 +119,24 @@ func _ready() -> void:
 			nav = squad.nav
 	desired_pos = global_position
 	_setup()
+
+
+## Gold-trimmed elite variants: emissive gold tint + slightly larger silhouette.
+func _tint_elite(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for si in mi.mesh.get_surface_count():
+				var src := mi.get_active_material(si)
+				if src is StandardMaterial3D:
+					var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+					m.albedo_color = m.albedo_color.lerp(Color(0.95, 0.66, 0.2), 0.35)
+					m.emission_enabled = true
+					m.emission = Color(1.0, 0.62, 0.12)
+					m.emission_energy_multiplier = maxf(m.emission_energy_multiplier, 0.35) + 0.45
+					mi.set_surface_override_material(si, m)
+	for c in node.get_children():
+		_tint_elite(c)
 
 
 func _build_collider() -> void:
@@ -531,5 +557,5 @@ func _animate(delta: float, moving: float) -> void:
 	_anim_t += delta * (2.0 + moving * 7.0)
 	if model != null:
 		var s := 1.0 + 0.06 * clampf(_flash_t / 0.12, 0.0, 1.0)
-		model.scale = Vector3.ONE * s
+		model.scale = Vector3.ONE * s * (1.13 if elite else 1.0)
 	_anim_parts(delta, moving)

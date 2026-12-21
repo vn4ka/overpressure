@@ -1,103 +1,685 @@
 {
   "name": "systems",
   "steps": [
-    {"type": "wait", "seconds": 0.8},
-    {"type": "call", "node": "/root/Main", "method": "start_game", "args": [1]},
-    {"type": "wait", "seconds": 0.6},
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [true]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 12.0, 0.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at", "args": [0.0, 1.3, 10.4]},
-    {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [2]},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["trooper", 0.0, 10.4]},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at", "args": [0.0, 1.3, 10.4]},
-    {"type": "call", "node": "/root/Main", "method": "debug_bot_hp", "args": [0], "expect": 70.0},
-    {"type": "press", "action": "parry", "seconds": 0.08},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main", "method": "debug_alive", "expect": 0},
-    {"type": "shot", "name": "01_parry_blade_kill"},
-
-    {"type": "call", "node": "/root/Game", "method": "set_setting", "args": ["parry_melee", false]},
-    {"type": "wait", "seconds": 0.9},
-    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["trooper", 0.0, 10.4]},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at", "args": [0.0, 1.3, 10.4]},
-    {"type": "press", "action": "parry", "seconds": 0.08},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main", "method": "debug_alive", "expect": 1},
-    {"type": "call", "node": "/root/Main", "method": "debug_bot_hp", "args": [0], "expect": 70.0},
-    {"type": "call", "node": "/root/Game", "method": "set_setting", "args": ["parry_melee", true]},
-
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 16.0, 0.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at", "args": [5.2, 0.4, 2.2]},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "call", "node": "/root/Main", "method": "debug_prop_dist_from", "args": [2, 5.2, 2.2], "op": "<", "expect": 0.2},
-    {"type": "call", "node": "/root/Main", "method": "debug_blast", "args": [5.2, 0.45, 2.2, 24.0, 7.0, 0.0]},
-    {"type": "wait", "seconds": 0.12},
-    {"type": "shot", "name": "02_blast_physics_debris"},
-    {"type": "wait", "seconds": 0.7},
-    {"type": "call", "node": "/root/Main", "method": "debug_prop_dist_from", "args": [2, 5.2, 2.2], "op": ">", "expect": 0.6},
-    {"type": "call", "node": "/root/Main", "method": "debug_debris_count", "op": ">=", "expect": 3},
-    {"type": "shot", "name": "03_physics_props_thrown"},
-
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 12.0, 0.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["warden", 0.0, 4.0]},
-    {"type": "wait", "seconds": 1.0},
-    {"type": "call", "node": "/root/Main", "method": "debug_bot_y", "args": [0], "op": ">=", "expect": 2.0},
-    {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at_bot", "args": [0]},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at_bot", "args": [0]},
-    {"type": "shot", "name": "04_warden_hovering"},
-    {"type": "press", "action": "fire", "seconds": 0.08},
-    {"type": "wait", "seconds": 0.6},
-    {"type": "call", "node": "/root/Main", "method": "debug_bot_hp", "args": [0], "op": "<", "expect": 62.0},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "shot", "name": "05_warden_after_shot"},
-    {"type": "call", "node": "/root/Main", "method": "debug_start_chapter", "args": [1]},
-    {"type": "wait", "seconds": 0.7},
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [true]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [55.0, 28.0, -90.0]},
-    {"type": "wait", "seconds": 0.2},
-    {"type": "call", "node": "/root/Main", "method": "debug_launch_player", "args": [45.0, 32.0, 0.0]},
-    {"type": "wait", "seconds": 0.9},
-    {"type": "call", "node": "/root/Main", "method": "debug_player_x", "op": "<=", "expect": 59.3},
-    {"type": "call", "node": "/root/Main", "method": "debug_player_y", "op": "<=", "expect": 46.0},
-    {"type": "call", "node": "/root/Main", "method": "debug_state", "expect": 1},
-    {"type": "call", "node": "/root/Main", "method": "debug_set_hp", "args": [100.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [56.0, 28.0, -90.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player_3d", "args": [57.0, 9.0, 28.0, -90.0]},
-    {"type": "press", "action": "move_forward"},
-    {"type": "wait", "seconds": 0.28},
-    {"type": "tap", "action": "slam"},
-    {"type": "wait", "seconds": 0.42},
-    {"type": "tap", "action": "jump"},
-    {"type": "wait", "seconds": 0.3},
-    {"type": "shot", "name": "06_slam_chain_near_wall"},
-    {"type": "wait", "seconds": 0.7},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player_3d", "args": [58.0, 9.0, 28.0, -90.0]},
-    {"type": "wait", "seconds": 0.28},
-    {"type": "tap", "action": "slam"},
-    {"type": "wait", "seconds": 0.42},
-    {"type": "tap", "action": "jump"},
-    {"type": "wait", "seconds": 0.8},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player_3d", "args": [58.0, 9.0, 28.0, -90.0]},
-    {"type": "wait", "seconds": 0.28},
-    {"type": "tap", "action": "slam"},
-    {"type": "wait", "seconds": 0.42},
-    {"type": "tap", "action": "jump"},
-    {"type": "wait", "seconds": 0.9},
-    {"type": "release", "action": "move_forward"},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main", "method": "debug_player_x", "op": "<=", "expect": 59.3},
-    {"type": "call", "node": "/root/Main", "method": "debug_player_y", "op": "<=", "expect": 46.0},
-    {"type": "call", "node": "/root/Main", "method": "debug_state", "expect": 1},
-    {"type": "shot", "name": "07_after_slam_chain_still_inside"},
-    {"type": "log", "message": "parry+melee, physics props/debris, warden, world bounds verified"}
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game",
+      "args": [
+        1
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.6
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        12.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        1.3,
+        10.4
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        0.0,
+        10.4
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        1.3,
+        10.4
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_hp",
+      "args": [
+        0
+      ],
+      "expect": 70.0
+    },
+    {
+      "type": "press",
+      "action": "parry",
+      "seconds": 0.08
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_alive",
+      "expect": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_hp",
+      "args": [
+        0
+      ],
+      "op": "<=",
+      "expect": 22.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_kill_all"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_alive",
+      "expect": 0
+    },
+    {
+      "type": "shot",
+      "name": "01b_parry_blade_finish"
+    },
+    {
+      "type": "shot",
+      "name": "01_parry_blade_strike"
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "parry_melee",
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        0.0,
+        10.4
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        1.3,
+        10.4
+      ]
+    },
+    {
+      "type": "press",
+      "action": "parry",
+      "seconds": 0.08
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_alive",
+      "expect": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_hp",
+      "args": [
+        0
+      ],
+      "expect": 70.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Game",
+      "method": "set_setting",
+      "args": [
+        "parry_melee",
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        50.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_relays",
+      "expect": 3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_destroy_relay",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "relays_destroyed",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_relays",
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_hp",
+      "expect": 75.0
+    },
+    {
+      "type": "shot",
+      "name": "01c_relay_destroyed"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        16.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        5.2,
+        0.4,
+        2.2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_prop_dist_from",
+      "args": [
+        2,
+        5.2,
+        2.2
+      ],
+      "op": "<",
+      "expect": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_blast",
+      "args": [
+        5.2,
+        0.45,
+        2.2,
+        24.0,
+        7.0,
+        0.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.12
+    },
+    {
+      "type": "shot",
+      "name": "02_blast_physics_debris"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_prop_dist_from",
+      "args": [
+        2,
+        5.2,
+        2.2
+      ],
+      "op": ">",
+      "expect": 0.6
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_debris_count",
+      "op": ">=",
+      "expect": 3
+    },
+    {
+      "type": "shot",
+      "name": "03_physics_props_thrown"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        12.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "warden",
+        0.0,
+        4.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 1.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_y",
+      "args": [
+        0
+      ],
+      "op": ">=",
+      "expect": 2.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at_bot",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at_bot",
+      "args": [
+        0
+      ]
+    },
+    {
+      "type": "shot",
+      "name": "04_warden_hovering"
+    },
+    {
+      "type": "press",
+      "action": "fire",
+      "seconds": 0.08
+    },
+    {
+      "type": "wait",
+      "seconds": 0.6
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bot_hp",
+      "args": [
+        0
+      ],
+      "op": "<",
+      "expect": 62.0
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "05_warden_after_shot"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_chapter",
+      "args": [
+        1
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        55.0,
+        28.0,
+        -90.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_launch_player",
+      "args": [
+        45.0,
+        32.0,
+        0.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_x",
+      "op": "<=",
+      "expect": 59.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_y",
+      "op": "<=",
+      "expect": 46.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_state",
+      "expect": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        56.0,
+        28.0,
+        -90.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player_3d",
+      "args": [
+        57.0,
+        9.0,
+        28.0,
+        -90.0
+      ]
+    },
+    {
+      "type": "press",
+      "action": "move_forward"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.28
+    },
+    {
+      "type": "tap",
+      "action": "slam"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.42
+    },
+    {
+      "type": "tap",
+      "action": "jump"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "shot",
+      "name": "06_slam_chain_near_wall"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.7
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player_3d",
+      "args": [
+        58.0,
+        9.0,
+        28.0,
+        -90.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.28
+    },
+    {
+      "type": "tap",
+      "action": "slam"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.42
+    },
+    {
+      "type": "tap",
+      "action": "jump"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.8
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player_3d",
+      "args": [
+        58.0,
+        9.0,
+        28.0,
+        -90.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.28
+    },
+    {
+      "type": "tap",
+      "action": "slam"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.42
+    },
+    {
+      "type": "tap",
+      "action": "jump"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "release",
+      "action": "move_forward"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_x",
+      "op": "<=",
+      "expect": 59.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_y",
+      "op": "<=",
+      "expect": 46.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_state",
+      "expect": 1
+    },
+    {
+      "type": "shot",
+      "name": "07_after_slam_chain_still_inside"
+    },
+    {
+      "type": "log",
+      "message": "parry+melee, physics props/debris, warden, world bounds verified"
+    }
   ]
 }

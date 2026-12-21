@@ -131,9 +131,12 @@ func _steer(delta: float, horiz: Vector3) -> Vector3:
 	):
 		if squad.try_begin_attack(self):
 			attack_active = true
-			burst_left = 3
+			burst_left = 5 if elite else 3
 			burst_t = 0.0
-			fire_cd = _rng.randf_range(1.9, 2.7) / maxf(squad.difficulty, 0.5)
+			fire_cd = (
+				(_rng.randf_range(1.4, 2.0) if elite else _rng.randf_range(1.9, 2.7))
+				/ maxf(squad.difficulty, 0.5)
+			)
 		else:
 			fire_cd = 0.25
 	_try_aimed_dodge(delta)

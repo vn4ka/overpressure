@@ -8,18 +8,19 @@ machine (Kenney CC0, Poly Haven, Google Fonts) are listed at the bottom for refe
 
 | Asset | Type | Generator | Notes |
 | --- | --- | --- | --- |
-| `assets/models/worlds/world_{arc9,kepler,vesta}.glb` (+ `art/blender/worlds/*.blend`) | 3 open worlds | `tools/blender/build_arena.py` from `layout.py` | 120 × 120 m districts, merged into 8 static chunks + ~20–24 material surfaces each, 27–30k tris, 9.5–9.8 MB |
+| `assets/models/worlds/world_{arc9,kepler,vesta}.glb` (+ `art/blender/worlds/*.blend`) | 3 open worlds | `tools/blender/build_arena.py` from `layout.py` | 120 × 120 m districts, merged into 8 static chunks + ~20–24 material surfaces each, 27–30k tris, 10.5–10.9 MB |
 | `assets/models/weapons/viewmodel_{vulcan,havoc,reaver,thumper}.glb` | viewmodels | `tools/blender/build_weapons.py` (`hires.py` lofts/tubes/shells) | 8k–19k tris each, PBR armor textures, emissive cells/coils/plasma edge, `Muzzle` node; VULCAN plasma rifle, HAVOC rapid rocket launcher, REAVER plasma cleaver, THUMPER kinetic projector |
 | `assets/models/ships/frigate.glb` | transit ship | `tools/blender/build_ship.py` | 12.8k tris, 48 m frigate with bridge, engine cluster, turrets, hangar pods |
 | `assets/models/props/barrel.glb` | prop | `tools/blender/build_props.py` | 1.4k tris, barrel_red/rusty textures |
-| `assets/textures/env/*.png` (28 files) | PBR-ish maps | `tools/textures/gen_textures.py` | concrete floor, asphalt, metal panels, 2 container skins, hazard stripes, crate, barrel, rusty steel, tread plate, bot armor (tintable albedo+normal), 4 lit-window facades (albedo+emissive), (albedo/normal/rough, tileable) |
+| `assets/textures/env/*.png` (36 files) | PBR-ish maps | `tools/textures/gen_textures.py` | concrete floor, asphalt, metal panels, 2 container skins, hazard stripes, crate, barrel, rusty steel, tread plate, bot armor (tintable albedo+normal), 8 lit-window facade palettes (albedo+emissive; 4 base + 4 v2.2 variants with different window grids: arc9_glass, arc9_steel, kepler_coral, vesta_frost), tileable |
 | `assets/textures/fx/*` (6 files) | sprites | `gen_textures.py` | glow, spark, smoke, flash, tracer, ring |
 | `assets/textures/decals/scorch.png` | decal | `gen_textures.py` | explosion scorch + bullet holes |
 | `assets/audio/sfx/*.wav` (75 files) | SFX | `tools/audio/synth_audio.py` | vulcan/havoc/blade/slam/thumper, explosions, shockwave, parry, UI, bots, movement — all synthesised |
 | `shaders/swarm_compute.glsl`, `shaders/swarm_draw.gdshader` | GPU compute + draw shaders | original | 8192-particle ember field on RenderingDevice compute + MultiMesh/Texture2DRD |
-| `shaders/planet.gdshader`, `shaders/space_sky.gdshader` | transit shaders | original | procedural planet (oceans, continents, ice, clouds, night lights, atmosphere rim) + deep-space sky (nebula, 3 star layers, warp streaks, sun) |
-| `assets/audio/music/{combat_loop,amb_loop}.ogg` | music/ambience | `tools/audio/synth_audio.py` | 20.57 s seamless 140 BPM industrial loop, 24 s ambience bed |
-| `assets/audio/voice/announcer/*.wav` (27 lines) | VO | `tools/audio/make_voices.sh` | Piper TTS announcer (`en_US-ryan-high`) + OVERPRESSURE antagonist (`en_US-lessac-high`, pitched + echo) for 6 chapters (intro/outro) |
+| `shaders/planet.gdshader`, `shaders/planet_ring.gdshader`, `shaders/space_sky.gdshader` | transit shaders | original | procedural planet (analytic smooth noise: oceans, continents, ice, clouds, night lights, atmosphere rim), banded ring quad with gaps, deep-space sky (nebula, 3 star layers, warp streaks, sun) |
+| `shaders/city_sky.gdshader` | city sky shader | original | per-chapter gradient, twinkling stars, moon disc + halo, drifting cloud noise |
+| `assets/audio/music/{combat_loop,combat_arc9,combat_kepler,combat_vesta,boss_loop,amb_loop}.ogg` | music/ambience | `tools/audio/synth_audio.py` | 6 seamless loops, all loudness-normalized (−16 LUFS, peak ≤ −1 dBTP): default combat 140 BPM; ARC-9 132 BPM D minor; KEPLER-442b 124 BPM A minor bell arp; VESTA-9 138 BPM C minor saw; boss 164 BPM E minor double-kick; 24 s ambience bed |
+| `assets/audio/voice/announcer/*.wav` (41 lines) | VO | `tools/audio/make_voices.sh` | Piper TTS OVERPRESSURE (`en_US-lessac-high`, radio FX, "runner"): 12 chapter intro/outro lines, 18 unique wave lines (`vo_wave_01..18`), 9 reactive quips (`vo_q_*`), `vo_clear`, `vo_defeat` |
 | `assets/fonts/` | fonts | Google Fonts | **Bebas Neue**, **Inter**, **JetBrains Mono** — SIL OFL 1.1 (`OFL-*.txt` alongside) |
 | `icon.svg` | icon | original | |
 

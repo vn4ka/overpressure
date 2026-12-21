@@ -1,7 +1,9 @@
 # AGENTS.md — working agreement for AI agents in this repository
 
-**OVERPRESSURE** is a Godot 4.8 (Forward+, GDScript-only) arena FPS: shockwave physics, shotgun /
-railgun / rocket launcher, parry, wave jumps, dashes, 10 waves, four smart bot archetypes.
+**OVERPRESSURE** is a Godot 4.8 (Forward+, GDScript-only) open-world arena FPS: shockwave physics,
+4 weapons (VULCAN / HAVOC / REAVER / THUMPER), parry, wave jumps, dashes, a 6-chapter / 3-planet
+campaign (open districts, 4 zone archetypes, relays, weather, hazards, elites, OVERPRESSURE CORE
+boss), Training Range, Endless mode, NG+, 3 difficulties, keyboard+mouse+gamepad, saved bests.
 Pipeline: Blender scripts → glTF → Godot; procedural textures & audio; scripted playtests for
 visual verification. Read `README.md` (mechanics), `docs/ARCHITECTURE.md` (internals) and the
 relevant `docs/` files before changing things.
@@ -36,19 +38,21 @@ relevant `docs/` files before changing things.
 | SFX + music loops | `~/.local/share/game-dev/venv/bin/python tools/audio/synth_audio.py` (`--only name1,name2`) |
 | Announcer voices | `bash tools/audio/make_voices.sh` (Piper TTS + radio FX) |
 | Validate a .glb | `~/.local/share/game-dev/venv/bin/python tools/validate_glb.py FILE [--max-tris N]` |
-| Loudness check | `python3 tools/audio/measure.py FILE... --target -16` |
+| Loudness check | `python3 tools/audio/measure.py assets/audio/music/*.ogg --target -16` |
 | Lint / format | `~/.local/share/game-dev/venv/bin/gdlint addons scripts tests` / `gdformat` |
 
-Playtest scenarios: `combat` (VULCAN auto-fire kill), `arsenal` (VULCAN auto fire + Overcharge Burst, HAVOC rocket-jump wave rider, remote-detonate airburst, barrel chain, dash+slide), `waves` (wave spawn, clears, final wave,
-ending), `features` (bhop on held jump, ground slam kill, REAVER combo kill, THUMPER self-launch
-with zero self-damage + wave jump, settings screens), `title_ui` (real GUI clicks on title buttons:
-SETTINGS opens the menu without starting the game, DEPLOY/empty-click start it, pause menu +
-settings), `campaign` (3-planet story flow: interplanetary transit cutscene → plan
-skip → Kepler chapter 3 → clears → results → save/continue → sub-orbital transit → title CONTINUE →
-Kepler→Vesta transit → ending), `systems` (parry+blade strike on/off via setting, rigid-body prop
-thrown by a blast + physical debris, WARDEN hover & kill, world-bounds regression: launch +
-repeated slam chains near the wall stay inside the district), `ai` (troopers & stinger actually hurt
-the player), `showcase` (title + gallery of all bot types + fight screenshots).
+Playtest scenarios: `combat` (VULCAN auto-fire kill), `arsenal` (VULCAN auto fire + Overcharge Burst,
+HAVOC rocket-jump wave rider, remote-detonate airburst, barrel chain, dash+slide), `waves` (wave spawn,
+clears, chapter 2, chapter 6 boss wave → CORE PURGED ending), `features` (bhop on held jump, ground slam
+kill, REAVER combo kill, THUMPER self-launch with zero self-damage + wave jump, settings tabs + HOW TO
+PLAY guide with HUD hidden/restored, per-chapter weather/hazard/grip checks), `title_ui` (real GUI clicks:
+SETTINGS opens menu without deploying, HOW TO PLAY guide, TRAINING and ENDLESS start their modes, DEPLOY/
+empty-click start campaign, pause menu + settings), `campaign` (3-planet story flow: interplanetary transit
+cutscene → plan skip → Kepler chapter 3 → clears → results with saved best → save/continue → sub-orbital
+transit → title CONTINUE → Kepler→Vesta transit → ending), `systems` (parry+blade strike on/off via setting:
+48 dmg leaves Trooper at 22 HP then kill; relay pylon destruction EMP/heal/counter; rigid-body prop + debris;
+WARDEN hover & kill; world-bounds regression), `ai` (troopers & stinger actually hurt the player),
+`showcase` (title + gallery of all bot types + fight screenshots).
 `playtest.py` passes `--no-mouselook --skip-transit --fresh-save` automatically (Dev flags): input
 injection is deterministic, `start_game()` jumps straight into the chapter and the save slot is
 cleared; the `campaign` scenario drives the transit explicitly via `debug_begin_transit`.
@@ -69,6 +73,39 @@ Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
   `blast_enabled()`, `apply_blast(dict)`. Blasts are expanding fronts (`Shockwave`), never instant.
 - Freed-instance safety: never test `obj is X` on a possibly-freed object; capture RIDs / booleans
   at creation (e.g. Shockwave stores `_source_rid`, `_source_is_player`).
+
+## v2.2 subsystem notes
+
+- Voices: `Campaign.wave_voice(chapter_idx, wave)` → `vo_wave_01..18` (never clamp flat waves to 10);
+  `Campaign.QUIPS`/`TIPS`, `GameFlow._quip/_quip_force/_tip`. 41 wavs in `assets/audio/voice/announcer/`.
+- Settings: `Game.DEFAULT_SETTINGS` includes `mouse_sens`, `fov`, `invert_y`, `screen_shake`,
+  `fov_kick`, `slowmo`, `difficulty`; helpers `view_fov()/look_sensitivity()/diff_*()`. `Game._apply_joypad()`
+  runs after every rebind. Player/GameFlow must respect these toggles (shake, FOV kick, slow-mo, difficulty).
+- HUD: `open_settings()` hides title/pause/play/results/transit and `close_settings()` restores the
+  saved snapshot; `show_play()`/`show_results()`/`show_title()` reset roots; text on dark plates.
+  Boss bar (`update_boss/hide_boss`), relay counter (`update_relays`), tips (`tip`).
+- Worlds: zones are `stack` / `street` / `arena` / `vertical` (camel: `_zone_cover(cx, cz, theme,
+  kind, zi, rng, out)`), each has `setpiece_x/z/r`; 3 `relays` per world; `Relay` = StaticBody layer 8
+  in groups relays/shootable/blast_targets. `Arena.apply_theme` also sets `floor_grip`, weather
+  (`rain/embers/spores/motes/snow/ash` via CPUParticles3D following the camera) and hazards
+  (`vents`, `lasers` in `hazard_zone`). `Arena.set_meltdown_off(true)` = finale blackout.
+- Modes: `GameFlow._mode` = `campaign` / `endless` / `training`, `ng_plus` flag. Endless generates waves
+  via `_endless_wave_events` and spawns at all gates; Training respawns dummies; bests persist in
+  `user://saves/bests.json` (`Game.record_best/get_best/unlock_ng_plus/has_ng_plus`).
+- Bots: `BotFactory.create("<kind>_elite")` sets `BotBase.elite` (gold trim, ×1.62 HP, ×1.25 bolt dmg,
+  larger bursts); `BotBase._ready` supports `model_path == ""` for the script-built `OverpressureCore`
+  (`bot_overpressure.gd`, 3 phases, shield absorption/break, laser sweep, meltdown rings, summons).
+  Campaign ch6 wave 3 is the boss wave; `GameFlow.on_boss_phase/on_boss_shield_broken/on_boss_defeated`.
+- Balance v2.2: VULCAN 13 dmg / 0.078 s / 65 m, Overcharge 8 rds → 5×20 dmg 1.1 s cd; THUMPER LMB
+  power 22 r 6.0 dmg 38 + explicit stagger, RMB 12 dmg 5.4 m 1.5 s cd zero self-damage; REAVER parry
+  blade 48 dmg. Keep playtest expectations (`arsenal` ammo 37 after Overcharge, `systems` Trooper 22 HP
+  after parry slash) in sync.
+- Music: `combat_arc9/kepler/vesta.ogg` + `boss_loop.ogg` + `combat_loop.ogg` (all −16 LUFS via
+  `_loudness_norm` in `synth_audio.py`); `measure.py --target -16` must stay green.
+- Shaders: `planet.gdshader` uses analytic sine-warped noise (NOT cell-hash noise: it produced a
+  seam/rectangle artifact on the transit planet); `planet_ring.gdshader` draws the banded ring on a
+  depth-tested quad; `city_sky.gdshader` = per-chapter sky (stars/moon/clouds).
+- Ignore scratch: `.gitignore` covers `__pycache__/`, `*.pyc`, `*.blend1`.
 
 ## GDScript conventions
 

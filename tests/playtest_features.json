@@ -1,85 +1,625 @@
 {
   "name": "features",
   "steps": [
-    {"type": "call", "node": "/root/Main", "method": "start_game"},
-    {"type": "wait", "seconds": 0.5},
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 18.0, 0.0]},
-    {"type": "wait", "seconds": 0.2},
-    {"type": "press", "action": "move_forward"},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "press", "action": "jump"},
-    {"type": "wait", "seconds": 2.25},
-    {"type": "call", "node": "/root/Main", "method": "debug_bhop_count", "op": ">=", "expect": 2},
-    {"type": "call", "node": "/root/Main", "method": "debug_player_z", "op": "<", "expect": 0.5},
-    {"type": "shot", "name": "01_bhop"},
-    {"type": "release", "action": "jump"},
-    {"type": "release", "action": "move_forward"},
-    {"type": "wait", "seconds": 0.3},
-
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_set_hp", "args": [100.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [true]},
-    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["sapper", 0.7, 9.4]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player_3d", "args": [0.0, 7.5, 10.0, 0.0]},
-    {"type": "tap", "action": "slam"},
-    {"type": "wait", "seconds": 0.1},
-    {"type": "shot", "name": "02_slam_fall"},
-    {"type": "wait", "seconds": 0.35},
-    {"type": "shot", "name": "03_slam_impact"},
-    {"type": "check", "node": "/root/Main", "property": "slams", "op": ">=", "value": 1},
-    {"type": "check", "node": "/root/Main", "property": "kills", "op": ">=", "value": 1},
-    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [false]},
-    {"type": "wait", "seconds": 0.4},
-
-    {"type": "call", "node": "/root/Main", "method": "start_game"},
-    {"type": "wait", "seconds": 0.4},
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [true]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 12.0, 0.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_spawn", "args": ["trooper", 0.0, 10.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [2]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "call", "node": "/root/Main", "method": "debug_aim_at", "args": [0.0, 1.0, 10.0]},
-    {"type": "wait", "seconds": 0.05},
-    {"type": "shot", "name": "04_reaver_ready"},
-    {"type": "tap", "action": "fire"},
-    {"type": "wait", "seconds": 0.4},
-    {"type": "tap", "action": "fire"},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "shot", "name": "05_reaver_slash"},
-    {"type": "wait", "seconds": 0.35},
-    {"type": "check", "node": "/root/Main", "property": "kills", "op": ">=", "value": 1},
-    {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [false]},
-    {"type": "wait", "seconds": 0.3},
-
-    {"type": "call", "node": "/root/Main", "method": "debug_reset_arena"},
-    {"type": "call", "node": "/root/Main", "method": "debug_set_hp", "args": [100.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_place_player", "args": [0.0, 20.5, 0.0]},
-    {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [3]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "shot", "name": "06_thumper_ready"},
-    {"type": "tap", "action": "alt_fire"},
-    {"type": "wait", "seconds": 0.09},
-    {"type": "tap", "action": "jump"},
-    {"type": "wait", "seconds": 0.12},
-    {"type": "shot", "name": "07_thumper_launch"},
-    {"type": "call", "node": "/root/Main", "method": "debug_hp", "op": "==", "expect": 100.0},
-    {"type": "call", "node": "/root/Main", "method": "debug_player_y", "op": ">", "expect": 1.0},
-    {"type": "check", "node": "/root/Main", "property": "wave_jumps", "op": ">=", "value": 1},
-    {"type": "wait", "seconds": 0.9},
-
-    {"type": "call", "node": "/root/Main", "method": "debug_open_settings", "args": ["graphics"]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "shot", "name": "08_settings_graphics"},
-    {"type": "call", "node": "/root/Main", "method": "debug_open_settings", "args": ["controls"]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "shot", "name": "09_settings_controls"},
-    {"type": "call", "node": "/root/Main", "method": "debug_open_settings", "args": ["audio"]},
-    {"type": "wait", "seconds": 0.25},
-    {"type": "shot", "name": "10_settings_audio"},
-    {"type": "call", "node": "/root/Main", "method": "debug_close_settings"},
-    {"type": "wait", "seconds": 0.15},
-    {"type": "log", "message": "features verified"}
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        18.0,
+        0.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "press",
+      "action": "move_forward"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "press",
+      "action": "jump"
+    },
+    {
+      "type": "wait",
+      "seconds": 2.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_bhop_count",
+      "op": ">=",
+      "expect": 2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_z",
+      "op": "<",
+      "expect": 0.5
+    },
+    {
+      "type": "shot",
+      "name": "01_bhop"
+    },
+    {
+      "type": "release",
+      "action": "jump"
+    },
+    {
+      "type": "release",
+      "action": "move_forward"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "sapper",
+        0.7,
+        9.4
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player_3d",
+      "args": [
+        0.0,
+        7.5,
+        10.0,
+        0.0
+      ]
+    },
+    {
+      "type": "tap",
+      "action": "slam"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.1
+    },
+    {
+      "type": "shot",
+      "name": "02_slam_fall"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.35
+    },
+    {
+      "type": "shot",
+      "name": "03_slam_impact"
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "slams",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "kills",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "start_game"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        12.0,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_spawn",
+      "args": [
+        "trooper",
+        0.0,
+        10.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_aim_at",
+      "args": [
+        0.0,
+        1.0,
+        10.0
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.05
+    },
+    {
+      "type": "shot",
+      "name": "04_reaver_ready"
+    },
+    {
+      "type": "tap",
+      "action": "fire"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.4
+    },
+    {
+      "type": "tap",
+      "action": "fire"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "05_reaver_slash"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.35
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "kills",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.3
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_reset_arena"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_set_hp",
+      "args": [
+        100.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_place_player",
+      "args": [
+        0.0,
+        20.5,
+        0.0
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weapon",
+      "args": [
+        3
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "06_thumper_ready"
+    },
+    {
+      "type": "tap",
+      "action": "alt_fire"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.09
+    },
+    {
+      "type": "tap",
+      "action": "jump"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.12
+    },
+    {
+      "type": "shot",
+      "name": "07_thumper_launch"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_hp",
+      "op": "==",
+      "expect": 100.0
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_player_y",
+      "op": ">",
+      "expect": 1.0
+    },
+    {
+      "type": "check",
+      "node": "/root/Main",
+      "property": "wave_jumps",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "type": "wait",
+      "seconds": 0.9
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_open_settings",
+      "args": [
+        "graphics"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_play_visible",
+      "expect": false
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_title_visible",
+      "expect": false
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_transit_visible",
+      "expect": false
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "08_settings_graphics"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_open_settings",
+      "args": [
+        "controls"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "09_settings_controls"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_open_settings",
+      "args": [
+        "audio"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_open_settings",
+      "args": [
+        "guide"
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "10b_how_to_play"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_play_visible",
+      "expect": false
+    },
+    {
+      "type": "wait",
+      "seconds": 0.25
+    },
+    {
+      "type": "shot",
+      "name": "10_settings_audio"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_close_settings"
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "call",
+      "node": "/root/Main/Hud",
+      "method": "debug_play_visible",
+      "expect": true
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_chapter",
+      "args": [
+        2
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_hazard",
+      "expect": "vents"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weather",
+      "expect": "embers"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_chapter",
+      "args": [
+        4
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_hazard",
+      "expect": "lasers"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weather",
+      "expect": "motes"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "shot",
+      "name": "11_chapter4_spire_lasers"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_chapter",
+      "args": [
+        5
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weather",
+      "expect": "snow"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_grip",
+      "args": [],
+      "expect": 0.5,
+      "op": "<"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_start_chapter",
+      "args": [
+        6
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.5
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_weather",
+      "expect": "ash"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        true
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.2
+    },
+    {
+      "type": "shot",
+      "name": "12_chapter6_core_ash"
+    },
+    {
+      "type": "call",
+      "node": "/root/Main",
+      "method": "debug_freeze",
+      "args": [
+        false
+      ]
+    },
+    {
+      "type": "wait",
+      "seconds": 0.15
+    },
+    {
+      "type": "log",
+      "message": "features verified"
+    }
   ]
 }

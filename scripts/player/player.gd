@@ -64,6 +64,7 @@ var max_hp := 100.0
 var hp := 100.0
 var alive := true
 var active := false
+var training_mode := false
 var camera: Camera3D
 var head: Node3D
 var weapons: Weapons
@@ -87,7 +88,7 @@ var _parry_time := 0.0
 var _parry_cd := 0.0
 var _speed_mult := 1.0
 var _style_boost := false
-var _fov_cur := BASE_FOV
+var _fov_cur := 92.0
 var _trauma := 0.0
 var _land_dip := 0.0
 var _step_dist := 0.0
@@ -125,7 +126,7 @@ func _ready() -> void:
 	add_child(head)
 	camera = Camera3D.new()
 	camera.name = "Camera"
-	camera.fov = BASE_FOV
+	camera.fov = Game.view_fov()
 	camera.near = 0.03
 	camera.far = 480.0
 	camera.current = true
@@ -150,8 +151,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = (event as InputEventMouseMotion).relative
-		_yaw -= rel.x * MOUSE_SENS
-		_pitch = clampf(_pitch - rel.y * MOUSE_SENS, -1.52, 1.52)
+		var sens := Game.look_sensitivity()
+		var inv := -1.0 if bool(Game.settings.get("invert_y", false)) else 1.0
+		_yaw -= rel.x * sens
+		_pitch = clampf(_pitch - rel.y * sens * inv, -1.52, 1.52)
 
 
 func _process(delta: float) -> void:
@@ -182,17 +185,27 @@ func _process(delta: float) -> void:
 	head.position.y = lerpf(
 		head.position.y, 0.86 if _sliding else EYE_HEIGHT, 1.0 - exp(-16.0 * delta)
 	)
-	# FOV: base + speed + dash + zoom
+	# FOV: user setting + optional speed / dash kick + zoom
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var target_fov := BASE_FOV
+	var base_fov := Game.view_fov()
+	var target_fov := base_fov
 	if weapons != null and weapons.is_zooming():
-		target_fov = ZOOM_FOV
-	else:
+		target_fov = maxf(base_fov - 34.0, 50.0)
+	elif bool(Game.settings.get("fov_kick", true)):
 		target_fov += clampf((speed - 10.0) * 0.45, -2.0, 4.5)
-	if _dash_time > 0.0:
-		target_fov += 10.0
+		if _dash_time > 0.0:
+			target_fov += 10.0
 	_fov_cur = lerpf(_fov_cur, target_fov, 1.0 - exp(-10.0 * delta))
 	camera.fov = _fov_cur
+	# gamepad right-stick look (mouse look stays in _unhandled_input)
+	if active and alive and not Dev.no_mouselook:
+		var lx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+		var ly := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		if absf(lx) > 0.16 or absf(ly) > 0.16:
+			var pad_rate := 0.0038 * clampf(float(Game.settings.get("mouse_sens", 1.0)), 0.2, 3.0)
+			var inv_pad := -1.0 if bool(Game.settings.get("invert_y", false)) else 1.0
+			_yaw -= lx * pad_rate * delta * 60.0
+			_pitch = clampf(_pitch - ly * pad_rate * delta * 60.0 * inv_pad, -1.52, 1.52)
 	# camera tilt + shake
 	var strafe := Input.get_axis("move_left", "move_right") if (active and alive) else 0.0
 	_tilt = lerpf(_tilt, -strafe * 1.8, 1.0 - exp(-8.0 * delta))
@@ -386,7 +399,9 @@ func _physics_process(delta: float) -> void:
 			):
 				_sliding = false
 			else:
-				horizontal = horizontal.move_toward(Vector3.ZERO, SLIDE_FRICTION * delta)
+				horizontal = horizontal.move_toward(
+					Vector3.ZERO, SLIDE_FRICTION * Arena.floor_grip * delta
+				)
 				if has_input:
 					horizontal += wish_n * 5.0 * delta
 				if _slide_puff_cd <= 0.0:
@@ -417,10 +432,12 @@ func _physics_process(delta: float) -> void:
 			if on_floor and not bhop_jump:
 				if has_input:
 					horizontal = horizontal.move_toward(
-						wish_n * WALK_SPEED * _speed_mult, GROUND_ACCEL * delta
+						wish_n * WALK_SPEED * _speed_mult, GROUND_ACCEL * Arena.floor_grip * delta
 					)
 				else:
-					horizontal = horizontal.move_toward(Vector3.ZERO, GROUND_FRICTION * delta)
+					horizontal = horizontal.move_toward(
+						Vector3.ZERO, GROUND_FRICTION * Arena.floor_grip * delta
+					)
 			elif has_input:
 				var cur_along := horizontal.dot(wish_n)
 				var cap := (AIR_SPEED_CAP + (1.6 if jump_held else 0.0)) * maxf(_speed_mult, 1.0)
@@ -635,7 +652,14 @@ func take_damage(amount: float, info: Dictionary = {}) -> void:
 		return
 	if _iframe_time > 0.0:
 		return
-	hp = maxf(0.0, hp - amount)
+	# difficulty scales damage taken (easy 0.6x, hard 1.35x)
+	if not bool(info.get("no_difficulty_scale", false)):
+		amount *= Game.diff_player_damage()
+	if training_mode:
+		# Training Range: take feedback (flash/sound/shake) without losing HP
+		hp = maxf(1.0, hp)
+	else:
+		hp = maxf(0.0, hp - amount)
 	health_changed.emit(hp, max_hp)
 	damaged.emit(amount, info)
 	add_trauma(clampf(amount / 45.0, 0.12, 0.55))
@@ -675,6 +699,9 @@ func _die() -> void:
 
 
 func add_trauma(amount: float) -> void:
+	if not bool(Game.settings.get("screen_shake", true)):
+		_trauma = 0.0
+		return
 	_trauma = clampf(_trauma + amount, 0.0, 1.0)
 
 

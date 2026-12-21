@@ -31,7 +31,16 @@ const DEFAULT_SETTINGS := {
 	"shadows": true,
 	"particle_density": 1.0,
 	"parry_melee": true,
+	# gameplay / feel (PC-shooter essentials)
+	"mouse_sens": 1.0,  # 0.2 .. 3.0 multiplier on the base look sensitivity
+	"fov": 92.0,  # 80 .. 120 vertical field of view
+	"invert_y": false,
+	"screen_shake": true,
+	"fov_kick": true,
+	"slowmo": true,
+	"difficulty": "normal",  # easy / normal / hard
 }
+const DIFFICULTY_NAMES: Array[String] = ["easy", "normal", "hard"]
 
 ## Built-in quality presets (tuned so "ultra" uses the RTX 5060 Ti Blackwall to the fullest).
 const PRESETS := {
@@ -263,10 +272,53 @@ static func binding_label(d: Dictionary) -> String:
 	return s.to_upper() if s != "" else "KEY %d" % c
 
 
+## Default gamepad layout (xbox-style): RT fire, LT alt-fire, A jump/bhop, B slide/slam, X reload,
+## Y parry, RB dash, LB next weapon, D-pad cycles weapons, Start pause, Back restart.
+const JOYPAD_BUTTONS := {
+	"jump": [JOY_BUTTON_A],
+	"slide": [JOY_BUTTON_B],
+	"slam": [JOY_BUTTON_B],
+	"reload": [JOY_BUTTON_X],
+	"interact": [JOY_BUTTON_X],
+	"parry": [JOY_BUTTON_Y],
+	"dash": [JOY_BUTTON_RIGHT_SHOULDER],
+	"weapon_next": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_RIGHT],
+	"weapon_prev": [JOY_BUTTON_DPAD_LEFT],
+	"pause": [JOY_BUTTON_START],
+	"restart": [JOY_BUTTON_BACK],
+}
+const JOYPAD_AXES := {
+	"fire": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+	"alt_fire": [[JOY_AXIS_TRIGGER_LEFT, 1.0]],
+}
+const PAD_DEADZONE := 0.25
+
+
+func _apply_joypad() -> void:
+	for action: String in JOYPAD_BUTTONS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, PAD_DEADZONE)
+		for btn: int in JOYPAD_BUTTONS[action]:
+			var ev := InputEventJoypadButton.new()
+			ev.button_index = btn
+			ev.pressed = true
+			if not InputMap.action_has_event(action, ev):
+				InputMap.action_add_event(action, ev)
+	for action: String in JOYPAD_AXES:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, PAD_DEADZONE)
+		for pair: Array in JOYPAD_AXES[action]:
+			var ev := InputEventJoypadMotion.new()
+			ev.axis = int(pair[0])
+			ev.axis_value = float(pair[1])
+			if not InputMap.action_has_event(action, ev):
+				InputMap.action_add_event(action, ev)
+
+
 func _apply_all_bindings() -> void:
 	for action: String in ALL_ACTIONS:
 		if not InputMap.has_action(action):
-			InputMap.add_action(action)
+			InputMap.add_action(action, PAD_DEADZONE)
 		InputMap.action_erase_events(action)
 		var list: Array = bindings.get(action, [])
 		for d: Variant in list:
@@ -274,6 +326,50 @@ func _apply_all_bindings() -> void:
 				var ev := deserialize_event(d)
 				if ev != null and not InputMap.action_has_event(action, ev):
 					InputMap.action_add_event(action, ev)
+	_apply_joypad()
+
+
+## Gameplay tuning helpers driven by Game.settings.difficulty.
+func difficulty() -> String:
+	var d := str(settings.get("difficulty", "normal"))
+	return d if d in DIFFICULTY_NAMES else "normal"
+
+
+func diff_enemy_hp() -> float:
+	match difficulty():
+		"easy":
+			return 0.82
+		"hard":
+			return 1.22
+	return 1.0
+
+
+func diff_player_damage() -> float:
+	match difficulty():
+		"easy":
+			return 0.6
+		"hard":
+			return 1.35
+	return 1.0
+
+
+func diff_aggression() -> float:
+	# scales enemy fire-rate / cooldown pressure (higher = more aggressive)
+	match difficulty():
+		"easy":
+			return 0.8
+		"hard":
+			return 1.15
+	return 1.0
+
+
+## Mouse look sensitivity in radians per pixel (already includes the user multiplier).
+func look_sensitivity() -> float:
+	return 0.0022 * clampf(float(settings.get("mouse_sens", 1.0)), 0.2, 3.0)
+
+
+func view_fov() -> float:
+	return clampf(float(settings.get("fov", 92.0)), 80.0, 120.0)
 
 
 ## Serialized binding list for an action (for the controls UI).
@@ -328,6 +424,10 @@ func load_settings() -> void:
 	settings.msaa = clampi(int(settings.msaa), 0, 3)
 	settings.particle_density = clampf(float(settings.particle_density), 0.25, 2.0)
 	settings.fps_limit = int(settings.fps_limit)
+	settings.mouse_sens = clampf(float(settings.mouse_sens), 0.2, 3.0)
+	settings.fov = clampf(float(settings.fov), 80.0, 120.0)
+	if not (str(settings.difficulty) in DIFFICULTY_NAMES):
+		settings.difficulty = "normal"
 
 
 func save_settings() -> void:
@@ -442,6 +542,89 @@ func load_game(slot: int = 0) -> Dictionary:
 
 func has_save(slot: int = 0) -> bool:
 	return FileAccess.file_exists("%s/slot_%d.json" % [SAVE_DIR, slot])
+
+
+# ------------------------------------------------------------------ bests / progression meta
+const BESTS_PATH := "user://saves/bests.json"
+
+
+func _load_bests() -> Dictionary:
+	if not FileAccess.file_exists(BESTS_PATH):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BESTS_PATH))
+	return parsed if parsed is Dictionary else {}
+
+
+func _save_bests(d: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute("user://saves")
+	var f := FileAccess.open(BESTS_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d, "\t"))
+
+
+## Stored best for a chapter (1..6) in campaign mode, or chapter=0 for endless.
+## Returns {} when no record exists. Keys: score, rank, time, difficulty, waves (endless).
+func get_best(chapter: int, mode: String = "campaign") -> Dictionary:
+	var all := _load_bests()
+	var key := "%s_%d" % [mode, chapter]
+	return (all.get(key, {}) as Dictionary) if all.get(key) is Dictionary else {}
+
+
+## Records a run; keeps the higher score (endless: higher wave, then score).
+## Returns the stored best plus "new": true when this run improved it.
+func record_best(
+	chapter: int,
+	score: int,
+	rank: String,
+	time_s: float,
+	difficulty: String,
+	mode: String = "campaign",
+	waves: int = 0
+) -> Dictionary:
+	var all := _load_bests()
+	var key := "%s_%d" % [mode, chapter]
+	var prev: Dictionary = all.get(key, {}) if all.get(key) is Dictionary else {}
+	var improved := false
+	if prev.is_empty():
+		improved = true
+	elif mode == "endless":
+		improved = (
+			waves > int(prev.get("waves", 0))
+			or (waves == int(prev.get("waves", 0)) and score > int(prev.get("score", 0)))
+		)
+	else:
+		improved = score > int(prev.get("score", 0))
+	if improved:
+		prev = {
+			"score": score,
+			"rank": rank,
+			"time": snappedf(time_s, 0.1),
+			"difficulty": difficulty,
+			"waves": waves,
+			"date": Time.get_datetime_string_from_system().substr(0, 10),
+		}
+		all[key] = prev
+		_save_bests(all)
+	var out := prev.duplicate()
+	out["new"] = improved
+	return out
+
+
+## Clears saved bests / NG+ unlock (used by playtest --fresh-save for deterministic runs).
+func clear_bests() -> void:
+	var path := ProjectSettings.globalize_path(BESTS_PATH)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+
+
+func unlock_ng_plus() -> void:
+	var all := _load_bests()
+	all["ng_plus"] = true
+	_save_bests(all)
+
+
+func has_ng_plus() -> bool:
+	return bool(_load_bests().get("ng_plus", false))
 
 
 ## Deletes a save slot (used when the campaign is finished).

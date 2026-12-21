@@ -180,7 +180,7 @@ func _steer(delta: float, horiz: Vector3) -> Vector3:
 			_face_dir(flat, delta, 1.0)
 			if st_t <= 0.0:
 				st = St.CHASE
-				cooldown = COOLDOWN
+				cooldown = COOLDOWN * (0.65 if elite else 1.0)
 			return horiz.move_toward(_separation() - flat.normalized() * 2.0, 20.0 * delta)
 	return horiz
 
