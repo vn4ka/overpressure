@@ -35,13 +35,16 @@ Shockwaves are added to `tree.current_scene` (Main). Autoloads: `Audio`, `Game`,
 - Blast targets: `Player`, `BotBase` subclasses, `ExplosiveBarrel`.
 
 ### Player (`scripts/player/player.gd`)
-- Movement/dash/slide/jump/wave-jump/parry/health/camera FOV/shake/recoil; latches just-pressed
+- Movement/dash/slide/jump/slam/bunny-hop/wave-jump/parry/health/camera FOV/shake/recoil; `_clamp_to_world()` bounds safety net; latches just-pressed
   actions in `_process` for `_physics_process` (also makes playtest input deterministic).
 - `aim_at(point)`, `get_state()`, `teleport()`, `parry_check()` used by projectiles and bots.
 
-### Weapons (`scripts/player/weapons.gd` + `scripts/weapons/*.gd`)
-- 3 weapon state machines, viewmodel container `_vm_root` under the camera (base offset, sway, bob,
-  recoil spring, reload dip, switch raise, dash/slide tilt), muzzle flash quad + light, parry arc.
+### Weapons (`scripts/player/weapons.gd` + `scripts/weapons/rocket.gd`)
+- 4 weapon slots: VULCAN (auto hitscan pulses + RMB piercing Overcharge Burst), HAVOC (rapid
+  `RocketProjectile`s, custom blast cfg, RMB remote detonate → airburst), REAVER (melee combo +
+  parry blade strike), THUMPER (shock blast + self-launch). Viewmodel container `_vm_root` under the
+  camera (per-weapon `base_pos/base_rot/scale`, sway, bob, recoil spring, reload dip, switch raise,
+  dash/slide tilt, 3 Reaver slash arcs), muzzle flash quad + light, parry arc.
 - `_hitscan(origin, dir, length, info)`: analytic ray-sphere test against group `shootable`
   non-physics nodes (rockets/cores) + physics raycast (mask 1|4|8) against world/bots/barrels;
   colliders with `on_hitscan(info)` return `{handled, hit, kill, weakpoint, blocked, detonated}`;
@@ -51,7 +54,7 @@ Shockwaves are added to `tree.current_scene` (Main). Autoloads: `Audio`, `Game`,
 
 ### Worlds, campaign & transit (`scripts/data/layout_data.gd`, `arena_layout.gd`, `arena.gd`, `campaign.gd`, `transit.gd`)
 - `tools/blender/layout.py` builds 3 districts (arc9, kepler, vesta) → `layout_data.gd`; `ArenaLayout.use_world(id)` switches static fields (`world, half, obstacles, buildings, zones, gates, barrels, lamps, wall_lights, phys_props, model_path`).
-- `Arena.load_world(id)` reloads model, trimesh colliders (prefix skip list), lights, gate lights, barrels, `PhysicsProp`s; `set_render_enabled(false)` hides the district and releases its `WorldEnvironment` while transit plays.
+- `Arena.load_world(id)` swaps the merged-chunk world model (`Chunk_*`), frees all old lights (`_extra_lights`), builds box/cylinder colliders from `ArenaLayout.obstacles/platforms` + floor + 48 m perimeter walls/ceiling, lights, gate lights, barrels and `PhysicsProp`s; `set_render_enabled(false)` hides the district and releases its `WorldEnvironment` while transit plays. `apply_theme()` recolours sky/ambient/fog/moon/lamps/wall lights and the `AccentGlow`/`AccentDim` neon materials; `apply_graphics()` toggles SSAO/glow/volumetric fog/shadows.
 - `Campaign`: 3 `PLANETS` (visual palettes for the planet/space shaders), 6 `CHAPTERS` (zone, waves, intro/outro, voice ids, theme), `flat_wave_to_chapter`, `transit_between`, `ENDING_LINES`.
 - `GameFlow` states: TITLE → TRANSIT → PLAYING → VICTORY / DEFEATED (+ TRANSIT between chapters). `_begin_transit_to(n)` configures `TransitScene` + HUD overlay; `_finish_transit()` → `_start_chapter_run(n)` swaps world, rebuilds `NavGrid`, teleports to the zone spawn, resets stats, starts wave intermission. `Dev.skip_transit` (`--skip-transit`) bypasses transit for most playtests; `debug_begin_transit` always plays it.
 - `TransitScene`: frigate (48 m, `frigate.glb`), planet sphere (`planet.gdshader`), space sky (`space_sky.gdshader`), 64 additive warp streaks parented to the camera, engine/sun lights, eased camera from a wide chase to a planet reveal.

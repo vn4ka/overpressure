@@ -1,13 +1,13 @@
 # Game Design Document — OVERPRESSURE
 
-- Version: 2.0 — 2026-12-20 (Three Worlds campaign)
+- Version: 2.1 — 2026-12-20 (Three Worlds campaign)
 
 ## 1. Pitch
 
 A 6-chapter open-world campaign across three planets: every explosion is a physically modelled
 expanding shockwave you can ride, you travel between worlds on an interplanetary frigate, drop
 into neon industrial districts, and fight five kinds of coordinated Halo-like robots with a
-shotgun, railgun, rocket launcher, plasma cleaver and kinetic shock launcher. Parry everything,
+plasma assault rifle, rapid rocket launcher, plasma cleaver and kinetic shock launcher. Parry everything,
 bunny-hop, ground-slam and out-style the rogue AI OVERPRESSURE from rank D to SSS.
 
 ### Campaign structure
@@ -37,9 +37,10 @@ core to finish the campaign.
 
 ## 4. Controls
 
-See README table: WASD + mouse, LMB fire, RMB alt-fire (core eject / scope / detonate /
-self-launch), Space jump (hold = bunny-hop, wave jump), Shift dash, Ctrl slide / air ground slam,
-F parry (with REAVER + parry_melee setting also a blade strike), R reload, 1–5/Q weapons, Esc pause.
+See README table: WASD + mouse, LMB fire (VULCAN auto, HAVOC rapid rockets, REAVER combo,
+THUMPER blast), RMB alt-fire (Overcharge Burst / remote-detonate airburst / self-launch),
+Space jump (hold = bunny-hop, wave jump), Shift dash, Ctrl slide / air ground slam, F parry
+(with REAVER + parry_melee setting also a blade strike), R reload, 1–4/Q weapons, Esc pause.
 
 ## 5. Systems
 
@@ -55,9 +56,11 @@ F parry (with REAVER + parry_melee setting also a blade strike), R reload, 1–5
 ### 5.2 Weapons
 | Weapon | Mag / reload | Damage | Notes |
 | --- | --- | --- | --- |
-| BREACHER shotgun | 8 / 1.55 s | 12×9 pellets, falloff 12→30 m | alt: Core Eject (1 shell, 1.45 s cd); core power 16.5 r 6.6 dmg 72, airburst ×1.15 |
-| LANCE railgun | charge 0.7 s | 48 → 185, piercing | RMB scope (FOV 58), recoil 0.5–2.4 m/s push |
-| TREMOR rocket launcher | 4 / 2.25 s | blast power 19.5 r 8.5 dmg 112 | rocket 40 m/s, 4 s fuse, shootable, RMB remote detonate |
+| 1 VULCAN plasma rifle | 45 / 1.35 s | 15 per pulse, 13 rps hitscan (range 75 m, 1.3° spread) | hold LMB auto fire; RMB Overcharge Burst: 5 rounds → 5 piercing shots × 26 dmg (0.85 s cd) |
+| 2 HAVOC rocket launcher | 6 / 1.35 s | blast power 21 r 8.8 dmg 118 | hold LMB streams 62 m/s rockets (0.5 s interval, shootable, rocket jumps ×0.24 self dmg); RMB remote detonate mid-air → AIRBURST |
+| 3 REAVER plasma cleaver | melee (no ammo) | 3-hit combo 55 / 60 / 95, range 3.0–3.5 m, 55°/72° arcs | deflects enemy bolts; finisher launches bots; parry with REAVER + parry_melee setting adds a 78 dmg / 3.4 m / 76° parry slash |
+| 4 THUMPER shock projector | 3 cells / 1.9 s regen | LMB blast power 16.5 r 5.5 dmg 44 | RMB self-launch: power 19.5 r 6.4, 22 dmg to enemies, ZERO self-damage, launches the player; WAVE JUMP window |
+The earlier Breacher / Lance / Tremor weapons (shotgun + core eject, charge railgun, slow rocket launcher) were removed in v2.1 in favour of VULCAN + HAVOC.
 
 Weak points: Trooper head ×2.0, Stinger head ×1.5, Sapper core ×1.4, Bulwark back core ×2.2
 (front tower shield blocks weapon fire entirely; explosives ×1.15 on Bulwark).
@@ -69,7 +72,7 @@ Weak points: Trooper head ×2.0, Stinger head ×1.5, Sapper core ×1.4, Bulwark 
 - Occlusion: ray origin→target vs world; blocked ⇒ impulse ×0.2, damage ×0.25+0.75·los = 0.4.
 - Damage = dmg · (1−d/R)^1.1 · occl.; same-team ×0.27–0.30 (player self), enemies take ×0.75–1.25
   by archetype (blast_resist: Bulwark 0.32 then ×1.15, Sapper 0.75 then ×1.25, Trooper 0.85, Stinger 0.9).
-- Detonation sources: rocket (power 19.5 r 8.5 dmg 112), core (16.5 / 6.6 / 72), barrel (21 / 8.0 / 95),
+- Detonation sources: HAVOC rocket (power 21 r 8.8 dmg 118, airburst ×1.1), THUMPER blast (16.5 / 5.5 / 44), THUMPER launch (19.5 / 6.4 / 22, self ×0), ground slam (up to 60 / r ~7, self ×0), barrel (21 / 8.0 / 95),
   Sapper (20 / 6.8 / 56), Bulwark stomp (15 / 5.6 / 34), Bulwark death (16 / 6.5 / 0 — free wave jump),
   bot death puff (7 / 3.0 / 0).
 - Rocket jump at feet: Δv ≈ 9–10 m/s vertical, apex ≈ 2 m at standing chest height, higher when

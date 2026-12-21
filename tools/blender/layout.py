@@ -222,22 +222,16 @@ def build_world(world_id):
         _zone_cover(cx, cz, theme, rng, out)
         # set piece central obstacle
         out["tanks"].append({"x": cx, "z": cz, "r": 2.35, "h": 3.0, "theme": th["setpiece"], "kind": "setpiece"})
-        # zone lamps (one shadowed per zone) + accent lights at corners
-        for k, (dx, dz, sh) in enumerate(((-12.6, -12.6, True), (12.6, 12.6, False), (-12.6, 12.6, False), (12.6, -12.6, False))):
-            out["lamps"].append({"x": cx + dx, "z": cz + dz, "y": 6.9, "color": lc, "energy": 3.8, "range": 22.0, "shadows": sh})
+        # two zone lamps (one shadowed) keep light count / GPU cost low
+        for k, (dx, dz, sh) in enumerate(((-12.6, -12.6, True), (12.6, 12.6, False))):
+            out["lamps"].append({"x": cx + dx, "z": cz + dz, "y": 6.9, "color": lc, "energy": 4.6, "range": 30.0, "shadows": sh})
         for (dx, dz) in ((-11.0, 0.0), (11.0, 0.0)):
             out["wall_lights"].append({"x": cx + dx, "z": cz + dz, "y": 4.4, "color": ac, "energy": 2.2, "range": 13.0})
         # corner banners/signs (decorative geometry)
         out["signs"].append({"x": cx, "z": z0 + 0.35, "theme": theme, "text": name + " // " + th["sub"]})
-    # street lamps along the four roads + a few physics props
-    for k, t in enumerate((-20.0, 0.0, 20.0)):
-        for side in (-1, 1):
-            x, z = 30.8 * side, t
-            out["lamps"].append({"x": x, "z": z, "y": 6.6, "color": lc, "energy": 3.0, "range": 20.0, "shadows": False})
-        for side in (-1, 1):
-            x, z = t, 30.8 * side
-            if abs(t) > 1.0:
-                out["lamps"].append({"x": x, "z": z, "y": 6.6, "color": lc, "energy": 3.0, "range": 20.0, "shadows": False})
+    # four street lamps at the plaza ring-road corners (wide radius, no shadows)
+    for (x, z) in ((-30.8, -30.8), (30.8, 30.8), (-30.8, 30.8), (30.8, -30.8)):
+        out["lamps"].append({"x": x, "z": z, "y": 6.8, "color": lc, "energy": 3.6, "range": 28.0, "shadows": False})
     # ---- building blocks ----
     blocks = {
         "NW": (-60.0, -60.0, -32.0, -32.0), "N": (-24.0, -60.0, 24.0, -32.0), "W": (-60.0, -24.0, -32.0, 24.0),

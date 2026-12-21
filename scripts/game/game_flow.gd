@@ -916,10 +916,10 @@ func _hud_update() -> void:
 	var spread := 7.0 + clampf(speed * 0.8, 0.0, 16.0)
 	if player._sliding:
 		spread += 5.0
-	if bool(ws.charging):
-		spread = 2.0
+	if int(ws.index) == 0:
+		spread = 5.5 + clampf(speed * 0.35, 0.0, 5.0) + (4.0 if not player.is_on_floor() else 0.0)
 	elif int(ws.index) == 1:
-		spread = 3.0
+		spread = 8.0
 	(
 		hud
 		. update_play(
@@ -1054,8 +1054,8 @@ func debug_force_wave_clear() -> void:
 		b.take_damage(
 			99999.0,
 			{
-				"weapon_kind": "railgun",
-				"weapon": "lance",
+				"weapon_kind": "pulse",
+				"weapon": "vulcan",
 				"kind": "weapon",
 				"source": player,
 				"player_credit": true,
@@ -1072,8 +1072,8 @@ func debug_kill_all() -> void:
 		b.take_damage(
 			99999.0,
 			{
-				"weapon_kind": "railgun",
-				"weapon": "lance",
+				"weapon_kind": "pulse",
+				"weapon": "vulcan",
 				"kind": "weapon",
 				"source": player,
 				"player_credit": true,
@@ -1247,13 +1247,6 @@ func debug_entities() -> String:
 					)
 				)
 			)
-		elif c is CoreProjectile:
-			names.append(
-				(
-					"CORE pos=%s"
-					% str((c as CoreProjectile).global_position.snapped(Vector3.ONE * 0.01))
-				)
-			)
 		elif c is Shockwave:
 			names.append("WAVE front=%.1f" % (c as Shockwave).front)
 		elif c is BotBase:
@@ -1321,6 +1314,10 @@ func debug_weapon(index: int) -> void:
 	player.weapons._raise = 1.0
 
 
+func debug_lights() -> String:
+	return arena.debug_light_info()
+
+
 func debug_chapter() -> int:
 	return chapter_idx + 1
 
@@ -1360,6 +1357,11 @@ func debug_prop_pos(index: int = 0) -> Vector3:
 	if index >= 0 and index < props.size():
 		return (props[index] as Node3D).global_position
 	return Vector3.ZERO
+
+
+## Test hook: launches the player with an exact velocity (used by the world-bounds regression).
+func debug_launch_player(vx: float, vy: float, vz: float) -> void:
+	player.velocity = Vector3(vx, vy, vz)
 
 
 func debug_bot_y(index: int = 0) -> float:

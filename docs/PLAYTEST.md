@@ -57,3 +57,14 @@ The 150 ms max spike in every run is the first rendered frame (texture/asset upl
 | 2026-12-20 | `features` / `title_ui` / `combat` / `arsenal` / `ai` / `showcase` | PASS | re-run on the open-world build (`showcase` gallery shows Troopers, Stinger, Sapper, Bulwark, GPU embers and the new Breacher viewmodel) |
 | 2026-12-20 | `tools/kit/check.sh --full --exports` | PASS | 47 unit tests, 15 GLBs, 9 playtests, Linux/Windows/Web exports (Linux 201 MB, Windows 228 MB, Web 78 MB) |
 | 2026-12-20 | exported Linux build + `campaign` | PASS | 104 steps, 13 screenshots, 7/7 checks, 172 FPS avg, 0 script errors — transit shaders, planet, worlds, bots and campaign run in the release binary |
+
+## v2.1 verification log — feedback pass (2026-12-20)
+
+| Date | Scenario / artifact | Result | Notes |
+| --- | --- | --- | --- |
+| 2026-12-20 | `arsenal` (rewritten for VULCAN + HAVOC) | PASS | VULCAN auto fire kills Trooper; Overcharge Burst spends 5 rounds and kills; HAVOC rocket jump → WAVE RIDER + self-damage > 30 HP left; remote detonate → AIRBURST; barrel chain kill; dash + slide travel check |
+| 2026-12-20 | `combat` (VULCAN) | PASS | hold-to-fire kills Trooper, ammo ≤ 42 |
+| 2026-12-20 | `systems` (+ bounds regression) | PASS | parry/blade on-off, rigid prop + debris, WARDEN, plus launch (45, 32, 0) at the map edge and 3 slam + wave-jump chains into the wall: player stays at x ≤ 59.3, y ≤ 46, still PLAYING |
+| 2026-12-20 | `campaign` / `waves` / `features` / `title_ui` / `ai` / `showcase` | PASS | all 9 playtests green; screenshots reviewed for all 6 chapters (Docklands warm night, Tidal Shelf teal crystals, Cryo Vault icy blue, Core crimson reactor), transit shots (ship nose-forward, ringed planet), title screen, VULCAN/HAVOC/REAVER/THUMPER viewmodels |
+| 2026-12-20 | performance / lighting | PASS | draw calls in gameplay ~400–850 (was 2500–4500), campaign avg ~188 FPS (was 172), showcase ~330 FPS; root cause of over-bright scenes fixed (old world lights were never freed across `load_world`) |
+| 2026-12-20 | `tools/kit/check.sh --full --exports` | PASS | 47 unit tests, 14 GLBs, 9 playtests, Linux/Windows/Web exports |

@@ -52,6 +52,7 @@ var _base_lamp_color := Color(1.0, 0.58, 0.26)
 var _dyn_root: Node3D
 var _we: WorldEnvironment
 var _accent_mats: Array = []
+var _extra_lights: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -71,6 +72,12 @@ func load_world(id: String) -> void:
 		_model = null
 	for c in _dyn_root.get_children():
 		c.queue_free()
+	# free every light created for the previous world (otherwise old lamp/wall/gate lights
+	# would accumulate across chapter transitions: over-bright scenes + GPU light cost)
+	for l in _extra_lights:
+		if is_instance_valid(l):
+			l.queue_free()
+	_extra_lights.clear()
 	gate_lights.clear()
 	_gate_glow_mats.clear()
 	_lamp_lights.clear()
@@ -80,8 +87,13 @@ func load_world(id: String) -> void:
 	_model = (load(ArenaLayout.model_path) as PackedScene).instantiate()
 	_model.name = "Model"
 	add_child(_model)
+	for c in _model.get_children():
+		if c is MeshInstance3D:
+			var mi := c as MeshInstance3D
+			if mi.name == "Chunk_Ground" or mi.name == "Chunk_Skyline":
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_collect_accent_materials()
-	_build_colliders(_model)
+	_build_layout_colliders()
 	_build_lights()
 	_build_gate_glow()
 	_build_barrels()
@@ -93,48 +105,48 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.02, 0.035, 0.07)
-	sky_mat.sky_horizon_color = Color(0.11, 0.15, 0.22)
+	sky_mat.sky_top_color = Color(0.03, 0.048, 0.085)
+	sky_mat.sky_horizon_color = Color(0.09, 0.13, 0.19)
 	sky_mat.ground_bottom_color = Color(0.02, 0.022, 0.03)
 	sky_mat.ground_horizon_color = Color(0.09, 0.11, 0.15)
 	sky_mat.sky_curve = 0.12
 	sky_mat.sun_angle_max = 0.0
-	sky_mat.sky_energy_multiplier = 0.9
+	sky_mat.sky_energy_multiplier = 0.85
 	_sky_mat = sky_mat
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.15
-	env.ambient_light_color = Color(0.6, 0.7, 0.95)
-	env.ambient_light_sky_contribution = 0.55
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_energy = 1.5
+	env.ambient_light_color = Color(0.42, 0.5, 0.72)
+	env.ambient_light_sky_contribution = 0.22
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.25
+	env.tonemap_exposure = 1.14
 	env.tonemap_white = 4.2
 	env.ssao_enabled = true
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 2.2
 	env.ssao_power = 1.6
 	env.glow_enabled = true
-	env.glow_intensity = 0.85
+	env.glow_intensity = 0.6
 	env.glow_strength = 1.05
-	env.glow_bloom = 0.12
-	env.glow_hdr_threshold = 1.0
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.05
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.16, 0.21, 0.3)
-	env.fog_light_energy = 0.7
-	env.fog_density = 0.0032
+	env.fog_light_energy = 0.6
+	env.fog_density = 0.0022
 	env.fog_sky_affect = 0.5
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.007
+	env.volumetric_fog_density = 0.005
 	env.volumetric_fog_albedo = Color(0.65, 0.72, 0.85)
 	env.volumetric_fog_anisotropy = 0.35
 	env.volumetric_fog_length = 130.0
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 1.04
 	env.adjustment_brightness = 1.0
 	_env = env
 	var we := WorldEnvironment.new()
@@ -156,27 +168,68 @@ func _build_environment() -> void:
 	add_child(moon)
 
 
-func _build_colliders(node: Node) -> void:
-	for child in node.get_children():
-		if child is MeshInstance3D:
-			var mi := child as MeshInstance3D
-			var skip := false
-			for p: String in SKIP_COLLIDE_PREFIXES:
-				if mi.name.begins_with(p):
-					skip = true
-					break
-			if not skip and mi.mesh != null:
-				var shape := mi.mesh.create_trimesh_shape()
-				if shape != null:
-					var body := StaticBody3D.new()
-					body.name = "Col"
-					body.collision_layer = 1
-					body.collision_mask = 0
-					var cs := CollisionShape3D.new()
-					cs.shape = shape
-					body.add_child(cs)
-					mi.add_child(body)
-		_build_colliders(child)
+func _add_box(body_pos: Vector3, size: Vector3, yaw: float = 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = body_pos
+	body.rotation.y = yaw
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	return body
+
+
+## World collision built from the layout data (OBB boxes per obstacle) instead of per-mesh
+## trimeshes: ~100 cheap box shapes, near-instant load, exact match with NavGrid obstacles.
+## Perimeter walls are raised to 48 m (invisible) plus a ceiling so shockwave chains / ground
+## slams can never launch the player out of the district.
+func _build_layout_colliders() -> void:
+	var half := ArenaLayout.half
+	_add_box(Vector3(0.0, -0.3, 0.0), Vector3(2.0 * half + 8.0, 0.6, 2.0 * half + 8.0))
+	var top := 48.0
+	var wall_h := top + 2.0
+	_add_box(
+		Vector3(0.0, wall_h * 0.5 - 0.5, -(half + 0.7)), Vector3(2.0 * half + 4.0, wall_h, 1.4)
+	)
+	_add_box(Vector3(0.0, wall_h * 0.5 - 0.5, half + 0.7), Vector3(2.0 * half + 4.0, wall_h, 1.4))
+	_add_box(Vector3(half + 0.7, wall_h * 0.5 - 0.5, 0.0), Vector3(1.4, wall_h, 2.0 * half + 4.0))
+	_add_box(
+		Vector3(-(half + 0.7), wall_h * 0.5 - 0.5, 0.0), Vector3(1.4, wall_h, 2.0 * half + 4.0)
+	)
+	# invisible ceiling
+	_add_box(Vector3(0.0, top + 1.0, 0.0), Vector3(2.0 * half + 4.0, 2.0, 2.0 * half + 4.0))
+	# central round platform
+	var cp := StaticBody3D.new()
+	cp.collision_layer = 1
+	cp.collision_mask = 0
+	cp.position = Vector3(0.0, float(ArenaLayout.center_height) * 0.5, 0.0)
+	var csh := CylinderShape3D.new()
+	csh.radius = float(ArenaLayout.center_radius)
+	csh.height = float(ArenaLayout.center_height)
+	var ccs := CollisionShape3D.new()
+	ccs.shape = csh
+	cp.add_child(ccs)
+	add_child(cp)
+	# obstacles (containers, barriers, crates, pillars, columns, set pieces, buildings)
+	for o: Dictionary in ArenaLayout.obstacles:
+		var h := float(o.h)
+		if h <= 0.01:
+			continue
+		_add_box(
+			Vector3(float(o.x), h * 0.5, float(o.z)),
+			Vector3(float(o.sx), h, float(o.sz)),
+			deg_to_rad(float(o.yaw))
+		)
+	# platform decks (so players / debris can stand on the catwalks)
+	for p: Dictionary in ArenaLayout.platforms:
+		var top_y := float(p.top)
+		_add_box(
+			Vector3(float(p.x), top_y - 0.11, float(p.z)), Vector3(float(p.sx), 0.22, float(p.sz))
+		)
 
 
 func _build_lights() -> void:
@@ -187,24 +240,27 @@ func _build_lights() -> void:
 		var light := OmniLight3D.new()
 		light.position = Vector3(lx + dir.x, float(l.y) - 0.6, lz + dir.z)
 		light.light_color = l.color
-		light.light_energy = float(l.energy) * 2.2
+		light.light_energy = float(l.energy) * 2.6
 		light.omni_range = float(l.range) * 1.3
 		light.omni_attenuation = 0.95
-		light.shadow_enabled = bool(l.shadows)
-		if bool(l.shadows):
+		var use_shadow: bool = bool(l.shadows) and _shadow_lamps.size() < 2
+		light.shadow_enabled = use_shadow
+		if use_shadow:
 			_shadow_lamps.append(light)
 		light.shadow_bias = 0.06
 		add_child(light)
+		_extra_lights.append(light)
 		_lamp_lights.append(light)
 	for wl: Dictionary in ArenaLayout.wall_lights:
 		var w := OmniLight3D.new()
 		w.position = Vector3(float(wl.x), float(wl.y), float(wl.z))
 		w.light_color = wl.color
 		w.light_energy = float(wl.energy) * 1.3
-		w.omni_range = float(wl.range) * 1.25
+		w.omni_range = float(wl.range) * 1.2
 		w.omni_attenuation = 1.2
 		w.shadow_enabled = false
 		add_child(w)
+		_extra_lights.append(w)
 		_wall_lights_arr.append(w)
 
 
@@ -231,10 +287,11 @@ func _build_gate_glow() -> void:
 		var inward := Vector3(cx - gx, 0.0, cz - gz).normalized()
 		light.position = Vector3(gx + inward.x * 1.2, 3.4, gz + inward.z * 1.2)
 		light.light_color = Color(1.0, 0.45, 0.12)
-		light.light_energy = 0.5
-		light.omni_range = 9.0
+		light.light_energy = 0.3
+		light.omni_range = 8.0
 		light.shadow_enabled = false
 		add_child(light)
+		_extra_lights.append(light)
 		gate_lights.append(light)
 
 
@@ -287,6 +344,29 @@ func _collect_accent_rec(node: Node, seen: Dictionary) -> void:
 		_collect_accent_rec(c, seen)
 
 
+func debug_light_info() -> String:
+	var lamp_c := _lamp_lights[0].light_color if not _lamp_lights.is_empty() else Color.BLACK
+	var wall_c := (
+		_wall_lights_arr[0].light_color if not _wall_lights_arr.is_empty() else Color.BLACK
+	)
+	return (
+		"world=%s amb=%s/%.2f moon=%s/%.2f lamp=%s/%.1f wall=%s/%.1f exp=%.2f glow=%.2f"
+		% [
+			world_id,
+			str(_env.ambient_light_color),
+			_env.ambient_light_energy,
+			str(_moon.light_color),
+			_moon.light_energy,
+			str(lamp_c),
+			_lamp_lights[0].light_energy if not _lamp_lights.is_empty() else 0.0,
+			str(wall_c),
+			_wall_lights_arr[0].light_energy if not _wall_lights_arr.is_empty() else 0.0,
+			_env.tonemap_exposure,
+			_env.glow_intensity
+		]
+	)
+
+
 ## Hides the district and releases the WorldEnvironment (used by the transit cutscene so the
 ## space sky / planet are not blended with the city). Physics colliders stay intact.
 func set_render_enabled(on: bool) -> void:
@@ -310,7 +390,8 @@ func apply_theme(theme: Dictionary) -> void:
 		var fc: Color = theme.get("fog_color", _env.fog_light_color)
 		_env.fog_light_color = fc
 		_env.fog_density = float(theme.get("fog_density", _env.fog_density))
-		_env.volumetric_fog_albedo = fc.lightened(0.4)
+		_env.volumetric_fog_albedo = fc.darkened(0.2)
+		_env.ambient_light_energy = float(theme.get("ambient_energy", 1.5))
 	if _moon != null:
 		_moon.light_color = theme.get("moon_color", _moon.light_color)
 		_moon.light_energy = float(theme.get("moon_energy", _moon.light_energy))

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bn3h5yyk0jct2"
-path="res://.godot/imported/viewmodel_breacher.glb-eab36cb7f1dc6a795463200f8b079d7c.scn"
+uid="uid://bj57mxca1e6ak"
+path="res://.godot/imported/viewmodel_vulcan.glb-f680c2003d27d015a229bc64143b4392.scn"
 
 [deps]
 
-source_file="res://assets/models/weapons/viewmodel_breacher.glb"
-dest_files=["res://.godot/imported/viewmodel_breacher.glb-eab36cb7f1dc6a795463200f8b079d7c.scn"]
+source_file="res://assets/models/weapons/viewmodel_vulcan.glb"
+dest_files=["res://.godot/imported/viewmodel_vulcan.glb-f680c2003d27d015a229bc64143b4392.scn"]
 
 [params]
 

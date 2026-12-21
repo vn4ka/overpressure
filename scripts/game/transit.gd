@@ -52,15 +52,15 @@ func _build() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.32, 0.38, 0.55)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 5.0
 	env.glow_enabled = true
-	env.glow_intensity = 1.0
-	env.glow_strength = 1.15
-	env.glow_bloom = 0.08
+	env.glow_intensity = 0.75
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.05
 	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	_env = env
@@ -75,20 +75,27 @@ func _build() -> void:
 	add_child(_cam)
 
 	_ship = (load(SHIP_PATH) as PackedScene).instantiate()
-	_ship.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	# the model faces -Z (its nose points along the flight path), engines at +Z
 	add_child(_ship)
 
 	_engine_light = OmniLight3D.new()
-	_engine_light.light_color = Color(0.3, 0.8, 1.0)
+	_engine_light.light_color = Color(0.3, 0.75, 1.0)
 	_engine_light.light_energy = 16.0
 	_engine_light.omni_range = 110.0
-	_engine_light.position = Vector3(0.0, 1.5, -27.0)
+	_engine_light.position = Vector3(0.0, 1.6, 27.0)
 	_ship.add_child(_engine_light)
+	var rim := OmniLight3D.new()
+	rim.light_color = Color(0.45, 0.55, 0.85)
+	rim.light_energy = 5.0
+	rim.omni_range = 90.0
+	rim.position = Vector3(-26.0, -6.0, 20.0)
+	_ship.add_child(rim)
 	_sun_light = OmniLight3D.new()
 	_sun_light.light_color = Color(1.0, 0.9, 0.8)
-	_sun_light.light_energy = 4.5
-	_sun_light.omni_range = 180.0
-	_sun_light.position = Vector3(38.0, 34.0, -30.0)
+	_sun_light.light_energy = 3.6
+	_sun_light.omni_range = 260.0
+	_sun_light.omni_attenuation = 0.25
+	_sun_light.position = Vector3(30.0, 24.0, 40.0)
 	add_child(_sun_light)
 
 	# destination planet
@@ -106,22 +113,22 @@ func _build() -> void:
 	add_child(_planet)
 	# planetary ring (Kepler-442b)
 	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 1.55
-	ring_mesh.outer_radius = 2.65
+	ring_mesh.inner_radius = 1.6
+	ring_mesh.outer_radius = 2.35
 	ring_mesh.rings = 96
 	ring_mesh.ring_segments = 4
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.albedo_color = Color(0.72, 0.86, 0.92, 0.3)
+	ring_mat.albedo_color = Color(0.58, 0.74, 0.85, 0.15)
 	ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ring = MeshInstance3D.new()
 	_ring.mesh = ring_mesh
 	_ring.material_override = ring_mat
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_planet.add_child(_ring)
-	_ring.scale = Vector3(1.0, 0.018, 1.0)
-	_ring.rotation_degrees = Vector3(18.0, 0.0, 24.0)
+	_ring.scale = Vector3(1.0, 0.008, 1.0)
+	_ring.rotation_degrees = Vector3(27.0, 0.0, 17.0)
 
 	# warp star streaks around the camera
 	_streak_root = Node3D.new()
@@ -185,7 +192,7 @@ func begin(from_id: String, to_id: String, interplanetary_flight: bool) -> void:
 	)
 	_sky_mat.set_shader_parameter("star_density", 1.0)
 	_sun_light.light_color = p.get("star_color", Color(1.0, 0.9, 0.8))
-	_sun_light.light_energy = float(p.get("star_energy", 4.5))
+	_sun_light.light_energy = float(p.get("star_energy", 8.0)) * 0.45
 	_cam.current = true
 	_update_scene(0.0)
 
@@ -220,46 +227,44 @@ func _process(delta: float) -> void:
 
 func _update_scene(delta: float) -> void:
 	var p := progress()
-	var e := ease(p, 0.45)
+	var e := ease(p, 0.4)
 	var warp_k := 0.0
 	var approach := 0.0
 	if interplanetary:
-		warp_k = smoothstep(0.0, 0.12, p) * (1.0 - smoothstep(0.36, 0.52, p))
-		approach = smoothstep(0.44, 1.0, p)
+		warp_k = smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.34, 0.5, p))
+		approach = smoothstep(0.42, 1.0, p)
 	else:
-		warp_k = (1.0 - smoothstep(0.0, 0.35, p)) * 0.8
-		approach = 0.6 + 0.4 * p
+		warp_k = (1.0 - smoothstep(0.0, 0.35, p)) * 0.7
+		approach = 0.55 + 0.45 * p
 	_sky_mat.set_shader_parameter("warp", warp_k)
 	_sky_mat.set_shader_parameter("drift", elapsed * 0.02)
 	if delta > 0.0:
-		_planet.rotation.y += delta * 0.035
-	# destination planet grows as we approach
-	var pz := lerpf(-620.0, -185.0, e) if interplanetary else lerpf(-190.0, -120.0, e)
-	var ps := lerpf(46.0, 96.0, e) if interplanetary else lerpf(104.0, 128.0, e)
-	_planet.position = Vector3(lerpf(16.0, 24.0, e), lerpf(4.0, -4.0, e), pz)
+		_planet.rotation.y += delta * 0.03
+	# destination planet looms ahead-right as the frigate closes in
+	var pz := lerpf(-640.0, -235.0, e) if interplanetary else lerpf(-260.0, -175.0, e)
+	var ps := lerpf(54.0, 108.0, e) if interplanetary else lerpf(118.0, 132.0, e)
+	_planet.position = Vector3(lerpf(30.0, 46.0, e), lerpf(8.0, 0.0, e), pz)
 	_planet.scale = Vector3.ONE * ps
-	# ship gentle flight motion
-	_ship.position = Vector3(lerpf(0.0, -3.0, e), sin(elapsed * 0.8) * 0.5, 0.0)
+	# frigate: steady cruise with a gentle bank / drift, dipping into a descent on sub-orbital drops
+	_ship.position = Vector3(lerpf(0.0, -4.0, e), sin(elapsed * 0.55) * 0.45, 0.0)
 	_ship.rotation_degrees = Vector3(
-		sin(elapsed * 0.55) * 1.6 + (4.0 if not interplanetary else 0.0),
-		180.0 + sin(elapsed * 0.35) * 2.5,
-		sin(elapsed * 0.7) * 5.5 + warp_k * 4.0
+		sin(elapsed * 0.4 + 0.6) * 1.3 + (-9.0 * e if not interplanetary else -1.5 * e),
+		sin(elapsed * 0.3) * 1.2,
+		sin(elapsed * 0.45) * 3.4 + (warp_k * 1.5)
 	)
-	_engine_light.light_energy = 14.0 + 26.0 * warp_k + sin(elapsed * 31.0) * 3.0
-	# camera: distant rear three-quarter chase, swinging around the frigate to reveal the planet
-	var ang := lerpf(-0.38, 0.55, e)
-	if not interplanetary:
-		ang = lerpf(0.1, 0.8, e)
-	var radius := lerpf(108.0, 78.0, e) if interplanetary else lerpf(86.0, 66.0, e)
+	_engine_light.light_energy = 14.0 + 24.0 * warp_k + sin(elapsed * 26.0) * 2.0
+	# camera: rear three-quarter chase that slowly pushes in and orbits to reveal the planet
+	var ang := lerpf(0.62, 0.34, e) if interplanetary else lerpf(0.5, 0.3, e)
+	var radius := lerpf(92.0, 68.0, e) if interplanetary else lerpf(80.0, 62.0, e)
 	_cam.position = Vector3(
-		sin(ang) * radius, lerpf(30.0, 16.0, e) + sin(elapsed * 0.45) * 0.8, cos(ang) * radius
+		sin(ang) * radius, lerpf(24.0, 12.5, e) + sin(elapsed * 0.35) * 0.45, cos(ang) * radius
 	)
 	var look := Vector3(
-		lerpf(0.0, 14.0, approach), lerpf(0.0, 4.0, approach), lerpf(-18.0, -120.0, approach)
+		lerpf(4.0, 18.0, approach), lerpf(1.5, 4.0, approach), lerpf(-32.0, -130.0, approach)
 	)
 	_cam.look_at(look, Vector3.UP)
-	# warp streaks
-	_streak_mat.albedo_color = Color(0.6, 0.82, 1.0, clampf(warp_k * 0.95, 0.0, 1.0))
+	# warp streaks (camera-local, streaming past the lens along +Z)
+	_streak_mat.albedo_color = Color(0.6, 0.82, 1.0, clampf(warp_k * 0.9, 0.0, 1.0))
 	for i in _streaks.size():
 		var pos := _st_pos[i]
 		if delta > 0.0:

@@ -333,7 +333,7 @@ func _build_play_hud() -> void:
 
 	# bottom-right: weapon
 	_weapon_list = _label(
-		"[1] BREACHER  [2] LANCE  [3] TREMOR  [4] REAVER  [5] THUMPER",
+		"[1] VULCAN  [2] HAVOC  [3] REAVER  [4] THUMPER",
 		_f_mono,
 		15,
 		COL_DIM,
@@ -342,7 +342,7 @@ func _build_play_hud() -> void:
 	_outline(_weapon_list, 4)
 	_place(_weapon_list, 3, 40.0, 190.0, 540.0, 22.0)
 	_play_root.add_child(_weapon_list)
-	_weapon_name = _label("BREACHER", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_weapon_name = _label("VULCAN", _f_bebas, 46, COL_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 	_outline(_weapon_name, 8)
 	_place(_weapon_name, 3, 40.0, 140.0, 420.0, 46.0)
 	_play_root.add_child(_weapon_name)
@@ -373,7 +373,7 @@ func _build_play_hud() -> void:
 	_play_root.add_child(_charge_label)
 
 	_hints_label = _label(
-		"WASD MOVE · SPACE JUMP (HOLD = BHOP) · SHIFT DASH · CTRL SLIDE / AIR = SLAM · F PARRY · R RELOAD · LMB FIRE · RMB ALT · 1-5 WEAPONS",
+		"WASD MOVE · SPACE JUMP (HOLD = BHOP) · SHIFT DASH · CTRL SLIDE / AIR = SLAM · F PARRY · R RELOAD · LMB FIRE · RMB ALT · 1-4 WEAPONS",
 		_f_mono,
 		14,
 		Color(0.62, 0.68, 0.76, 0.8),
@@ -458,10 +458,10 @@ func _build_overlays() -> void:
 	_dbg_buttons["settings"] = b_settings
 	_dbg_buttons["quit"] = b_quit
 	var controls_text := (
-		"WASD move · MOUSE aim · LMB fire · RMB alt-fire (core eject / scope / detonate / blade-guard / self-launch)\n"
+		"WASD move · MOUSE aim · LMB fire · RMB alt-fire (overcharge burst / rocket detonate / self-launch)\n"
 		+ "SPACE jump — HOLD for bunny-hop · SHIFT dash (i-frames) · CTRL slide on ground / GROUND SLAM in the air\n"
-		+ "F parry (reflect bolts, stagger rushers, defuse sappers) · R reload · 1-5 weapons · Q cycle · ESC pause\n\n"
-		+ "1 BREACHER shotgun + Core Eject  ·  2 LANCE railgun  ·  3 TREMOR rockets  ·  4 REAVER plasma cleaver  ·  5 THUMPER shock launcher\n"
+		+ "F parry (reflect bolts, stagger rushers, defuse sappers) · R reload · 1-4 weapons · Q cycle · ESC pause\n\n"
+		+ "1 VULCAN plasma rifle + Overcharge Burst  ·  2 HAVOC rapid rocket launcher  ·  3 REAVER plasma cleaver  ·  4 THUMPER shock launcher\n"
 		+ "Six chapters across three worlds — ARC-9, KEPLER-442b and VESTA-9. Fly between planets,\n"
 		+ 'drop into open districts. Break the rogue AI "OVERPRESSURE" zone by zone.'
 	)
@@ -1270,39 +1270,61 @@ func update_play(info: Dictionary) -> void:
 	var idx := int(ws.index)
 	var mag := int(ws.mag)
 	var ammo := int(ws.ammo)
-	if idx == 1:
-		_ammo_label.text = "CHARGE"
+	if idx == 0:
+		# VULCAN plasma rifle: ammo count + overcharge burst readiness
+		_ammo_label.text = (
+			"RELOADING" if float(ws.reload_frac) >= 0.0 else ("%d / %d" % [ammo, mag])
+		)
 		_ammo_label.add_theme_color_override(
-			"font_color", COL_CYAN if float(ws.charge) >= 0.999 else COL_TEXT
+			"font_color",
+			COL_ACCENT if float(ws.reload_frac) >= 0.0 else (COL_RED if ammo == 0 else COL_TEXT)
 		)
 		_ammo_pips_box.visible = false
 		_charge_bar.visible = true
 		_charge_fill.visible = true
 		_charge_label.visible = true
-		var ch := clampf(float(ws.charge), 0.0, 1.0)
-		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * ch
-		_charge_fill.color = COL_CYAN.lerp(Color(1, 1, 1), 0.5 if ch >= 0.999 else 0.0)
+		var alt_ready: bool = bool(ws.alt_ready) and ammo >= 5 and float(ws.reload_frac) < 0.0
+		var alt_k := 1.0 if alt_ready else clampf(1.0 - float(ws.alt_frac), 0.0, 1.0)
+		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * alt_k
+		_charge_fill.color = COL_CYAN if alt_ready else Color(0.25, 0.3, 0.36, 0.85)
+		_charge_label.add_theme_color_override("font_color", COL_CYAN if alt_ready else COL_DIM)
 		_charge_label.text = (
-			"COIL READY — RELEASE TO FIRE"
-			if ch >= 0.999
-			else (
-				"CHARGING %d%%" % int(ch * 100.0)
-				if bool(ws.charging)
-				else "HOLD LMB TO CHARGE · RMB SCOPE"
-			)
+			"RMB OVERCHARGE BURST READY  ·  HOLD LMB AUTO FIRE"
+			if alt_ready
+			else "HOLD LMB AUTO FIRE  ·  RMB OVERCHARGE RECHARGING"
 		)
-	elif idx == 3:
+	elif idx == 1:
+		# HAVOC rapid rocket launcher
+		_ammo_label.text = (
+			"RELOADING" if float(ws.reload_frac) >= 0.0 else ("%d / %d" % [ammo, mag])
+		)
+		_ammo_label.add_theme_color_override(
+			"font_color",
+			COL_ACCENT if float(ws.reload_frac) >= 0.0 else (COL_RED if ammo == 0 else COL_TEXT)
+		)
+		_ammo_pips_box.visible = true
+		for i in _ammo_pips.size():
+			_ammo_pips[i].visible = i < mag
+			_ammo_pips[i].color = COL_ACCENT if i < ammo else Color(0.18, 0.2, 0.24, 0.75)
+		_charge_bar.visible = false
+		_charge_fill.visible = false
+		_charge_label.visible = true
+		_charge_label.add_theme_color_override("font_color", COL_CYAN)
+		_charge_label.text = "HOLD LMB RAPID ROCKETS  ·  RMB REMOTE DETONATE (AIRBURST)"
+	elif idx == 2:
+		# REAVER plasma cleaver
 		_ammo_label.text = "MELEE"
 		_ammo_label.add_theme_color_override("font_color", COL_ACCENT)
 		_ammo_pips_box.visible = false
 		_charge_bar.visible = true
 		_charge_fill.visible = true
 		_charge_label.visible = true
-		var mcd := clampf(1.0 - float(ws.melee_cd), 0.0, 1.0)
-		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * mcd
 		_charge_fill.color = COL_ACCENT
+		_charge_label.add_theme_color_override("font_color", COL_ACCENT)
+		_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * float(ws.melee_cd)
 		_charge_label.text = "LMB 3-HIT SLASH COMBO · DEFLECTS BOLTS · FINISHER LAUNCHES"
-	elif idx == 4:
+	elif idx == 3:
+		# THUMPER kinetic projector
 		_ammo_label.text = "%d / %d" % [ammo, mag]
 		_ammo_label.add_theme_color_override("font_color", COL_ACCENT if ammo == 0 else COL_TEXT)
 		_ammo_pips_box.visible = true
@@ -1313,30 +1335,14 @@ func update_play(info: Dictionary) -> void:
 		_charge_bar.visible = regen >= 0.0
 		_charge_fill.visible = regen >= 0.0
 		_charge_label.visible = true
+		_charge_fill.color = COL_CYAN
+		_charge_label.add_theme_color_override("font_color", COL_CYAN)
 		_charge_label.text = (
 			"RMB SELF-LAUNCH (NO SELF DAMAGE) · LMB SHOCK BLAST"
 			+ ("  ·  RECHARGING..." if regen >= 0.0 else "")
 		)
 		if regen >= 0.0:
 			_charge_fill.offset_right = _charge_fill.offset_left + 280.0 * regen
-			_charge_fill.color = COL_CYAN
-	else:
-		_ammo_pips_box.visible = true
-		_charge_bar.visible = false
-		_charge_fill.visible = false
-		_charge_label.visible = false
-		_ammo_label.text = (
-			"RELOADING" if float(ws.reload_frac) >= 0.0 else ("%d / %d" % [ammo, mag])
-		)
-		_ammo_label.add_theme_color_override(
-			"font_color",
-			COL_ACCENT if float(ws.reload_frac) >= 0.0 else (COL_RED if ammo == 0 else COL_TEXT)
-		)
-		for i in _ammo_pips.size():
-			_ammo_pips[i].visible = i < mag
-			_ammo_pips[i].color = COL_ACCENT if i < ammo else Color(0.18, 0.2, 0.24, 0.75)
-	if _crosshair != null:
-		_crosshair.spread = float(info.crosshair_spread)
 	_hints_label.modulate.a = lerpf(
 		_hints_label.modulate.a,
 		0.75 if int(info.wave) <= 1 and float(info.alive) <= 0 else 0.0,

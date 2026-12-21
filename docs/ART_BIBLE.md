@@ -15,7 +15,7 @@ with rust streaks and hazard stripes, cold blue moonlight + warm sodium lamps + 
 | --- | --- | --- |
 | Night ambient | `#0c1224` → `#3a4660` sky, blue-grey fog | sky, moon light |
 | Sodium lamp | `#ff943f` | arena lamps, gate glow, HUD accent |
-| Teal tech | `#39d5ff` | wall strips, Lance coils/beam, shield, friendly (parried) bolts, HUD cyan |
+| Teal tech | `#39d5ff` | wall strips, VULCAN energy cells/beams, THUMPER emitter, shield, friendly (parried) bolts, HUD cyan |
 | Shockwave | `#ff9c47` → white-hot `#fff0d6` | explosion shell, fire flash, embers |
 | Enemy emissive | `#ff2a0d` / `#ff7410` | visors, cores, bolts, sapper beacon |
 | Hazard | `#d19a14` + near-black | stripes on barriers, gates, catwalk edges, barrels |
@@ -32,7 +32,7 @@ with rust streaks and hazard stripes, cold blue moonlight + warm sodium lamps + 
 
 | Asset class | Tris | Materials | Notes |
 | --- | --- | --- | --- |
-| Viewmodels | 1.5k–3.9k | 5–7 flat PBR + emissive | Breacher 1.5k, Lance 3.9k, Tremor 2.1k |
+| Viewmodels | 8k–19k | PBR armor textures + emissive accents | VULCAN 15k, HAVOC 14.5k, REAVER 8.3k, THUMPER 18.6k |
 | Trooper / Stinger / Sapper / Bulwark | 1.8k / 1.6k / 2.0k / 2.3k | 5–8 | parts animated by script |
 | Barrel | 1.4k | 4 (2 textured) | |
 | Arena | 8.7k total, 175 meshes | 12 (14 embedded textures) | 1k–2k textures, tileable |

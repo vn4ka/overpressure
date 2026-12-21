@@ -1,40 +1,34 @@
 class_name Weapons
 extends Node
-## Weapon controller + first-person viewmodels (5 weapons).
-##   1 BREACHER — pump shotgun (12 pellets). Alt: CORE EJECT (bouncy core, shoot it to airburst).
-##   2 LANCE    — railgun: hold LMB to charge, release for a piercing beam. RMB zooms.
-##   3 TREMOR   — rocket launcher: rockets explode on impact, can be shot mid-air (AIRBURST)
-##                or remote-detonated (RMB). Shockwaves launch you (rocket jumps).
-##   4 REAVER   — plasma cleaver: 3-hit slash combo, wide arcs, deflects enemy bolts,
-##                launches bots on the finisher.
-##   5 THUMPER  — kinetic shock projector: LMB forward concussive blast, RMB self-launch
-##                shockwave at your feet (NO self damage — ride the wave, press jump to WAVE JUMP).
+## Weapon controller + first-person viewmodels (4 weapons).
+##   1 VULCAN — plasma assault rifle: hold LMB for 13 rounds/s hitscan pulse fire (15 dmg);
+##              RMB OVERCHARGE BURST: 5 piercing high-energy shots (26 dmg each, 0.85 s cd).
+##   2 HAVOC  — rapid rocket launcher: hold LMB to stream 62 m/s rockets (6-round mag, big blast,
+##              rocket jumps); RMB REMOTE DETONATE rockets mid-air for AIRBURST.
+##   3 REAVER — plasma cleaver: 3-hit slash combo, wide arcs, deflects bolts, launches bots;
+##              parrying with it equipped adds a 78 dmg blade strike (setting: parry_melee).
+##   4 THUMPER — kinetic shock projector: LMB forward concussive blast, RMB SELF-LAUNCH
+##              shockwave at your feet (NO self damage — ride the wave, press jump to WAVE JUMP).
 
 const SFX := "res://assets/audio/sfx/"
 const WEAPON_DEFS: Array[Dictionary] = [
 	{
-		"id": "breacher",
-		"name": "BREACHER",
-		"model": "res://assets/models/weapons/viewmodel_breacher.glb",
-		"mag": 8,
-		"base_pos": Vector3(0.235, -0.225, -0.40),
-		"base_rot": Vector3(0.0, -1.5, 0.0)
+		"id": "vulcan",
+		"name": "VULCAN",
+		"model": "res://assets/models/weapons/viewmodel_vulcan.glb",
+		"mag": 45,
+		"base_pos": Vector3(0.24, -0.25, -0.48),
+		"base_rot": Vector3(0.0, -1.8, 0.0),
+		"scale": 0.8,
 	},
 	{
-		"id": "lance",
-		"name": "LANCE",
-		"model": "res://assets/models/weapons/viewmodel_lance.glb",
-		"mag": -1,
-		"base_pos": Vector3(0.225, -0.215, -0.36),
-		"base_rot": Vector3(0.0, -1.5, 0.0)
-	},
-	{
-		"id": "tremor",
-		"name": "TREMOR",
-		"model": "res://assets/models/weapons/viewmodel_tremor.glb",
-		"mag": 4,
-		"base_pos": Vector3(0.26, -0.235, -0.36),
-		"base_rot": Vector3(0.0, -1.5, 0.0)
+		"id": "havoc",
+		"name": "HAVOC",
+		"model": "res://assets/models/weapons/viewmodel_havoc.glb",
+		"mag": 6,
+		"base_pos": Vector3(0.31, -0.30, -0.66),
+		"base_rot": Vector3(0.0, -2.6, 0.0),
+		"scale": 0.68,
 	},
 	{
 		"id": "reaver",
@@ -42,37 +36,41 @@ const WEAPON_DEFS: Array[Dictionary] = [
 		"model": "res://assets/models/weapons/viewmodel_reaver.glb",
 		"mag": -1,
 		"base_pos": Vector3(0.285, -0.235, -0.40),
-		"base_rot": Vector3(-6.0, -9.0, 8.0)
+		"base_rot": Vector3(-6.0, -9.0, 8.0),
+		"scale": 1.0,
 	},
 	{
 		"id": "thumper",
 		"name": "THUMPER",
 		"model": "res://assets/models/weapons/viewmodel_thumper.glb",
 		"mag": 3,
-		"base_pos": Vector3(0.25, -0.235, -0.40),
-		"base_rot": Vector3(0.0, -1.5, 0.0)
+		"base_pos": Vector3(0.30, -0.29, -0.58),
+		"base_rot": Vector3(0.0, -2.2, 0.0),
+		"scale": 0.74,
 	},
 ]
-const PELLETS := 12
-const PELLET_DAMAGE := 9.0
-const PELLET_SPREAD_DEG := 5.2
-const PELLET_RANGE := 60.0
-const BREACHER_FIRE_INTERVAL := 0.56
-const BREACHER_RELOAD := 1.55
-const CORE_COOLDOWN := 1.45
-const RAIL_CHARGE_TIME := 0.7
-const RAIL_MIN_DAMAGE := 48.0
-const RAIL_MAX_DAMAGE := 185.0
-const RAIL_RANGE := 90.0
-const TREMOR_FIRE_INTERVAL := 0.82
-const TREMOR_RELOAD := 2.25
 const HITSCAN_MASK := 1 | 4 | 8
-const SFX_FIRE := [
-	"res://assets/audio/sfx/shotgun_fire_1.wav",
-	"res://assets/audio/sfx/shotgun_fire_2.wav",
-	"res://assets/audio/sfx/shotgun_fire_3.wav"
+# 1 VULCAN
+const VULCAN_FIRE_INTERVAL := 0.075
+const VULCAN_DAMAGE := 15.0
+const VULCAN_RANGE := 75.0
+const VULCAN_SPREAD_DEG := 1.3
+const VULCAN_RELOAD := 1.35
+const VULCAN_ALT_COST := 5
+const VULCAN_ALT_SHOTS := 5
+const VULCAN_ALT_DAMAGE := 26.0
+const VULCAN_ALT_CD := 0.85
+const SFX_VULCAN: Array[String] = [
+	"res://assets/audio/sfx/vulcan_fire_1.wav",
+	"res://assets/audio/sfx/vulcan_fire_2.wav",
+	"res://assets/audio/sfx/vulcan_fire_3.wav",
 ]
-# Reaver (melee)
+# 2 HAVOC
+const HAVOC_FIRE_INTERVAL := 0.5
+const HAVOC_RELOAD := 1.35
+const HAVOC_ROCKET_SPEED := 62.0
+const HAVOC_ALT_CD := 0.25
+# 3 REAVER (melee)
 const BLADE_SWING_TIME := 0.27
 const BLADE_DAMAGE: Array[float] = [55.0, 60.0, 95.0]
 const BLADE_RANGE: Array[float] = [3.0, 3.0, 3.5]
@@ -82,7 +80,7 @@ const BLADE_HIT_DELAY := 0.07
 const PARRY_STRIKE_DAMAGE := 78.0
 const PARRY_STRIKE_RANGE := 3.4
 const PARRY_STRIKE_HALF_ANGLE_DEG := 76.0
-# Thumper (kinetic projector)
+# 4 THUMPER (kinetic projector)
 const THUMPER_MAX_CHARGES := 3
 const THUMPER_REGEN := 1.9
 const THUMPER_FIRE_CD := 0.5
@@ -91,13 +89,11 @@ var player: Player = null
 var camera: Camera3D = null
 var enabled := false
 var current := 0
-var ammo: Array[int] = [8, -1, 4, -1, 3]
+var ammo: Array[int] = [45, 6, -1, 3]
 
 var _vm_root: Node3D
 var _models: Array[Node3D] = []
 var _muzzles: Array[Node3D] = []
-var _pump_node: Node3D = null
-var _pump_base := Vector3.ZERO
 var _flash_quad: MeshInstance3D
 var _flash_mat: StandardMaterial3D
 var _flash_light: OmniLight3D
@@ -110,16 +106,9 @@ var _alt_cd := 0.0
 var _switch_lock := 0.0
 var _reload_t := 0.0
 var _reload_total := 1.0
-var _pump_t := -1.0
-var _pump_stage := 0
-var _charging := false
-var _charge := 0.0
-var _full_played := false
-var _zooming := false
 var _rockets: Array = []
 var _raise := 1.0
-
-# reaver state
+# Reaver combo state
 var _melee_cd := 0.0
 var _combo_idx := 0
 var _combo_reset := 0.0
@@ -128,12 +117,10 @@ var _swing_idx := 0
 var _pending_hit := false
 var _pending_t := 0.0
 var _parry_strike := false
-
-# thumper state
+# Thumper state
 var _thumper_fire_cd := 0.0
 var _thumper_regen := 0.0
-
-# viewmodel animation state
+# Viewmodel springs
 var _cur_pos := Vector3.ZERO
 var _cur_rot := Vector3.ZERO
 var _kick_pos := Vector3.ZERO
@@ -155,13 +142,10 @@ func _ready() -> void:
 		# The container (_vm_root) carries the base offset/animation; models stay at local zero.
 		inst.position = Vector3.ZERO
 		inst.rotation_degrees = Vector3.ZERO
+		inst.scale = Vector3.ONE * float(def.get("scale", 1.0))
 		inst.visible = false
 		_models.append(inst)
 		_muzzles.append(inst.find_child("Muzzle", true, false) as Node3D)
-		if def.id == "breacher":
-			_pump_node = inst.find_child("Pump", true, false) as Node3D
-			if _pump_node != null:
-				_pump_base = _pump_node.position
 	_models[current].visible = true
 	_cur_pos = WEAPON_DEFS[current].base_pos
 	_cur_rot = WEAPON_DEFS[current].base_rot
@@ -219,7 +203,6 @@ func set_enabled(on: bool) -> void:
 	if _vm_root != null:
 		_vm_root.visible = on
 	if not on:
-		_cancel_charge()
 		_pending_hit = false
 		_parry_strike = false
 		_swing_t = 0.0
@@ -283,35 +266,22 @@ func _tick_timers(delta: float) -> void:
 			_pending_hit = false
 			_resolve_blade_hit(_swing_idx)
 	# thumper charges regenerate
-	if ammo[4] < THUMPER_MAX_CHARGES:
+	if ammo[3] < THUMPER_MAX_CHARGES:
 		_thumper_regen += delta
 		if _thumper_regen >= THUMPER_REGEN:
 			_thumper_regen = 0.0
-			ammo[4] = mini(THUMPER_MAX_CHARGES, ammo[4] + 1)
+			ammo[3] = mini(THUMPER_MAX_CHARGES, ammo[3] + 1)
 	_raise = minf(1.0, _raise + delta * 6.0)
 	if _reload_t > 0.0:
 		_reload_t -= delta
 		if _reload_t <= 0.0:
 			_reload_t = 0.0
 			var mag := int(WEAPON_DEFS[current].mag)
-			if mag > 0 and current != 4:
+			if mag > 0:
 				ammo[current] = mag
-	if _pump_t >= 0.0:
-		_pump_t += delta
-		if _pump_stage == 0 and _pump_t >= 0.2:
-			_pump_stage = 1
-			Audio.play_sfx("res://assets/audio/sfx/shotgun_pump.wav", -3.0, randf_range(0.96, 1.04))
-		if _pump_t >= 0.52:
-			_pump_t = -1.0
-			_pump_stage = 2
-	if _pump_node != null:
-		var slide := 0.0
-		if _pump_t >= 0.0:
-			slide = sin(clampf((_pump_t - 0.16) / 0.32, 0.0, 1.0) * PI) * 0.085
-		_pump_node.position = _pump_base + Vector3(0.0, 0.0, slide)
 
 
-func _handle_input(delta: float) -> void:
+func _handle_input(_delta: float) -> void:
 	if _switch_lock <= 0.0:
 		if Input.is_action_just_pressed("weapon_1"):
 			switch_to(0)
@@ -321,8 +291,6 @@ func _handle_input(delta: float) -> void:
 			switch_to(2)
 		elif Input.is_action_just_pressed("weapon_4"):
 			switch_to(3)
-		elif Input.is_action_just_pressed("weapon_5"):
-			switch_to(4)
 		elif Input.is_action_just_pressed("weapon_next"):
 			switch_to((current + 1) % WEAPON_DEFS.size())
 		elif Input.is_action_just_pressed("weapon_prev"):
@@ -331,22 +299,18 @@ func _handle_input(delta: float) -> void:
 		_start_reload()
 	match current:
 		0:
-			_tick_breacher()
+			_tick_vulcan()
 		1:
-			_tick_lance(delta)
+			_tick_havoc()
 		2:
-			_tick_tremor()
-		3:
 			_tick_reaver()
-		4:
+		3:
 			_tick_thumper()
 
 
 func switch_to(index: int) -> void:
 	if index == current or index < 0 or index >= WEAPON_DEFS.size():
 		return
-	if _charging:
-		_cancel_charge()
 	_reload_t = 0.0
 	_pending_hit = false
 	_parry_strike = false
@@ -361,67 +325,100 @@ func switch_to(index: int) -> void:
 	Audio.play_sfx("res://assets/audio/sfx/weapon_switch.wav", -8.0, randf_range(0.95, 1.05))
 
 
-func _cancel_charge() -> void:
-	if _charging:
-		_charging = false
-		if player != null:
-			player.set_speed_mult(1.0)
-
-
 func _start_reload() -> void:
-	if current == 3 or current == 4:
+	if current >= 2:
 		return
 	var mag := int(WEAPON_DEFS[current].mag)
 	if mag <= 0 or _reload_t > 0.0 or ammo[current] >= mag:
 		return
-	_cancel_charge()
-	_reload_total = BREACHER_RELOAD if current == 0 else TREMOR_RELOAD
+	_reload_total = VULCAN_RELOAD if current == 0 else HAVOC_RELOAD
 	_reload_t = _reload_total
 	if current == 0:
-		Audio.play_sfx("res://assets/audio/sfx/shotgun_reload.wav", -4.0)
+		Audio.play_sfx("res://assets/audio/sfx/shotgun_reload.wav", -4.0, 1.25)
 	else:
-		Audio.play_sfx("res://assets/audio/sfx/shotgun_reload.wav", -3.0, 0.78)
+		Audio.play_sfx("res://assets/audio/sfx/shotgun_reload.wav", -3.0, 0.82)
 
 
 func _can_fire() -> bool:
 	return _cooldown <= 0.0 and _reload_t <= 0.0 and _switch_lock <= 0.0
 
 
-# ------------------------------------------------------------------ 1 BREACHER
-func _tick_breacher() -> void:
+func _spread_dir(basis: Basis, forward: Vector3, deg: float) -> Vector3:
+	var ang := randf() * TAU
+	var rad := sqrt(randf()) * deg_to_rad(deg)
+	return (forward + (basis.x * cos(ang) + basis.y * sin(ang)) * tan(rad)).normalized()
+
+
+# ------------------------------------------------------------------ 1 VULCAN (plasma rifle)
+func _tick_vulcan() -> void:
 	if Input.is_action_just_pressed("alt_fire"):
-		_fire_core()
-	if Input.is_action_just_pressed("fire"):
-		if _can_fire() and _pump_t < 0.0:
-			if ammo[0] > 0:
-				_fire_breacher()
-			else:
-				Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
-				_start_reload()
+		_fire_vulcan_burst()
+	if Input.is_action_pressed("fire") and _can_fire():
+		if ammo[0] > 0:
+			_fire_vulcan_shot()
+		else:
+			Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
+			_cooldown = 0.2
+			_start_reload()
 
 
-func _fire_breacher() -> void:
+func _fire_vulcan_shot() -> void:
 	ammo[0] -= 1
-	_cooldown = BREACHER_FIRE_INTERVAL
-	_pump_t = 0.0
-	_pump_stage = 0
+	_cooldown = VULCAN_FIRE_INTERVAL
 	var origin := player.get_eye_pos()
 	var basis := camera.global_transform.basis
 	var forward := -basis.z
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var move_spread := clampf(speed * 0.12, 0.0, 1.4)
+	if not player.is_on_floor():
+		move_spread += 0.9
+	var dir := _spread_dir(basis, forward, VULCAN_SPREAD_DEG + move_spread)
+	var res := _hitscan(
+		origin, dir, VULCAN_RANGE, {"damage": VULCAN_DAMAGE, "kind": "pulse", "weapon": "vulcan"}
+	)
+	_report_hit(res.hit, res.kill, res.weakpoint, res.blocked)
+	var muzzle_pos := _muzzle_pos()
+	Fx.tracer(get_tree(), muzzle_pos, res.end, Color(0.6, 0.88, 1.0, 0.55), 0.016, 0.045)
+	player.add_recoil(randf_range(0.3, 0.48), randf_range(-0.22, 0.22))
+	player.add_trauma(0.03)
+	Audio.play_random(SFX_VULCAN, -3.0, randf_range(0.97, 1.03))
+	_kick_pos += Vector3(0.0, 0.004, 0.028)
+	_kick_rot += Vector3(-1.7, randf_range(-0.6, 0.6), 0.0)
+	_show_flash(muzzle_pos, 0.55, Color(0.62, 0.85, 1.0))
+	if ammo[0] == 0:
+		_start_reload()
+
+
+func _fire_vulcan_burst() -> void:
+	if _alt_cd > 0.0 or _switch_lock > 0.0 or _reload_t > 0.0:
+		return
+	if ammo[0] < VULCAN_ALT_COST:
+		Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
+		return
+	ammo[0] -= VULCAN_ALT_COST
+	_alt_cd = VULCAN_ALT_CD
+	_cooldown = maxf(_cooldown, 0.24)
+	var origin := player.get_eye_pos()
+	var basis := camera.global_transform.basis
+	var forward := -basis.z
+	var muzzle_pos := _muzzle_pos()
 	var any_hit := false
 	var any_kill := false
 	var any_weak := false
 	var any_blocked := false
-	var muzzle_pos := _muzzle_pos()
-	for i in PELLETS:
-		var ang := randf() * TAU
-		var rad := sqrt(randf()) * deg_to_rad(PELLET_SPREAD_DEG)
-		var dir := (forward + (basis.x * cos(ang) + basis.y * sin(ang)) * tan(rad)).normalized()
+	for i in VULCAN_ALT_SHOTS:
+		var dir := _spread_dir(basis, forward, 0.35)
 		var res := _hitscan(
 			origin,
 			dir,
-			PELLET_RANGE,
-			{"damage": PELLET_DAMAGE, "kind": "shotgun", "weapon": "breacher"}
+			VULCAN_RANGE + 10.0,
+			{
+				"damage": VULCAN_ALT_DAMAGE,
+				"kind": "pulse",
+				"weapon": "vulcan",
+				"pierce": true,
+				"charge": 1.0
+			}
 		)
 		if res.hit:
 			any_hit = true
@@ -431,139 +428,75 @@ func _fire_breacher() -> void:
 			any_weak = true
 		if res.blocked:
 			any_blocked = true
-		if i % 4 == 0:
-			Fx.tracer(get_tree(), muzzle_pos, res.end, Color(1.0, 0.82, 0.5, 0.45), 0.018, 0.05)
+		Fx.beam(get_tree(), muzzle_pos, res.end, Color(0.55, 0.9, 1.0, 0.92), 0.04, 0.22)
 	_report_hit(any_hit, any_kill, any_weak, any_blocked)
-	player.add_recoil(randf_range(1.3, 1.9), randf_range(-0.5, 0.5))
-	player.add_trauma(0.16)
-	Audio.play_random(SFX_FIRE, 0.0, randf_range(0.97, 1.03))
-	_kick_pos += Vector3(0.0, 0.01, 0.085)
-	_kick_rot += Vector3(-7.5, randf_range(-2.0, 2.0), 0.0)
-	_show_flash(muzzle_pos, 1.0, Color(1.0, 0.78, 0.45))
-	Fx.muzzle_smoke(get_tree(), muzzle_pos, forward)
-	Fx.shell(get_tree(), origin + basis.x * 0.14 - basis.y * 0.1 + forward * 0.3, basis.x)
+	Audio.play_sfx(SFX + "vulcan_alt.wav", 0.0, randf_range(0.97, 1.03))
+	player.add_recoil(2.8, randf_range(-0.5, 0.5))
+	player.add_trauma(0.24)
+	_kick_pos += Vector3(0.0, 0.02, 0.09)
+	_kick_rot += Vector3(-5.5, 0.0, 0.0)
+	_show_flash(muzzle_pos, 1.25, Color(0.55, 0.88, 1.0))
 	if ammo[0] == 0:
 		_start_reload()
 
 
-func _fire_core() -> void:
-	if _alt_cd > 0.0 or _switch_lock > 0.0 or _reload_t > 0.0 or ammo[0] <= 0:
-		return
-	ammo[0] -= 1
-	_alt_cd = CORE_COOLDOWN
-	_cooldown = maxf(_cooldown, 0.32)
-	_pump_t = 0.0
-	_pump_stage = 0
-	var forward := player.get_aim_dir()
-	var muzzle_pos := _muzzle_pos()
-	var core := CoreProjectile.new()
-	core.owner_player = player
-	_entities_root().add_child(core)
-	core.global_position = _projectile_spawn(forward)
-	core.velocity = forward * 26.0 + player.velocity * 0.45 + Vector3(0.0, 1.4, 0.0)
-	var squad := _squad()
-	if squad != null and squad.has_method("alert_blast_warning"):
-		squad.call("alert_blast_warning", core.global_position + forward * 4.0, 7.0, player, 0.5)
-	Audio.play_sfx("res://assets/audio/sfx/core_fire.wav", -1.0, randf_range(0.97, 1.03))
-	player.add_recoil(2.4, randf_range(-0.6, 0.6))
-	player.add_trauma(0.2)
-	_kick_pos += Vector3(0.0, 0.03, 0.1)
-	_kick_rot += Vector3(-9.0, 0.0, 0.0)
-	_show_flash(muzzle_pos, 0.8, Color(1.0, 0.55, 0.25))
-	Fx.muzzle_smoke(get_tree(), muzzle_pos, forward)
-
-
-# ------------------------------------------------------------------ 2 LANCE
-func _tick_lance(delta: float) -> void:
-	_zooming = (
-		enabled and Input.is_action_pressed("alt_fire") and not _charging and _switch_lock <= 0.0
-	)
-	if Input.is_action_just_pressed("fire"):
-		if _cooldown <= 0.0 and _switch_lock <= 0.0 and not _charging:
-			_charging = true
-			_charge = 0.0
-			_full_played = false
-			player.set_speed_mult(0.72)
-			Audio.play_sfx("res://assets/audio/sfx/railgun_charge.wav", -3.0, 1.0)
-	if _charging:
-		if not Input.is_action_pressed("fire") or not player.alive:
-			_cancel_charge()
-			if player.alive and _switch_lock <= 0.0:
-				_fire_rail()
-			return
-		_charge = minf(1.0, _charge + delta / RAIL_CHARGE_TIME)
-		if _charge >= 1.0 and not _full_played:
-			_full_played = true
-			Audio.play_sfx("res://assets/audio/sfx/railgun_full.wav", -5.0)
-
-
-func _fire_rail() -> void:
-	var charge := clampf(_charge, 0.0, 1.0)
-	_charge = 0.0
-	_charging = false
-	player.set_speed_mult(1.0)
-	_cooldown = 0.4
-	var damage := lerpf(RAIL_MIN_DAMAGE, RAIL_MAX_DAMAGE, charge)
-	var origin := player.get_eye_pos()
-	var forward := player.get_aim_dir()
-	var res := _hitscan(
-		origin,
-		forward,
-		RAIL_RANGE,
-		{"damage": damage, "kind": "railgun", "weapon": "lance", "pierce": true, "charge": charge}
-	)
-	_report_hit(res.hit, res.kill, res.weakpoint, res.blocked)
-	var muzzle_pos := _muzzle_pos()
-	Fx.beam(
-		get_tree(), muzzle_pos, res.end, Color(0.55, 0.9, 1.0, 0.95), 0.055 + 0.075 * charge, 0.3
-	)
-	Audio.play_sfx("res://assets/audio/sfx/railgun_fire.wav", 0.0, 0.92 + 0.14 * charge)
-	player.add_recoil(2.0 + 2.8 * charge, randf_range(-0.4, 0.4))
-	player.velocity -= forward * (0.5 + 1.9 * charge) * (1.0 if player.is_on_floor() else 0.5)
-	player.add_trauma(0.22 + 0.3 * charge)
-	_kick_pos += Vector3(0.0, 0.03 * (0.5 + charge), 0.13 * (0.5 + charge))
-	_kick_rot += Vector3(-6.0 - 6.0 * charge, 0.0, 0.0)
-	_show_flash(muzzle_pos, 1.1 + 0.8 * charge, Color(0.55, 0.88, 1.0))
-
-
-# ------------------------------------------------------------------ 3 TREMOR
-func _tick_tremor() -> void:
+# ------------------------------------------------------------------ 2 HAVOC (rapid rocket launcher)
+func _tick_havoc() -> void:
 	if Input.is_action_just_pressed("alt_fire"):
 		_detonate_rockets()
-	if Input.is_action_just_pressed("fire"):
-		if _can_fire():
-			if ammo[2] > 0:
-				_fire_rocket()
-			else:
-				Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
-				_start_reload()
+	if Input.is_action_pressed("fire") and _can_fire():
+		if ammo[1] > 0:
+			_fire_havoc()
+		else:
+			Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
+			_cooldown = 0.2
+			_start_reload()
 
 
-func _fire_rocket() -> void:
-	ammo[2] -= 1
-	_cooldown = TREMOR_FIRE_INTERVAL
+func _fire_havoc() -> void:
+	ammo[1] -= 1
+	_cooldown = HAVOC_FIRE_INTERVAL
 	var forward := player.get_aim_dir()
 	var muzzle_pos := _muzzle_pos()
 	var rocket := RocketProjectile.new()
 	rocket.owner_player = player
+	(
+		rocket
+		. set(
+			"_blast_cfg",
+			{
+				"power": 21.0,
+				"radius": 8.8,
+				"damage": 118.0,
+				"speed": 85.0,
+				"self_damage_mult": 0.24,
+				"kind": "rocket",
+				"team": 0,
+				"sound": "explosion_rocket",
+				"source": player,
+				"sound_db": 3.0,
+				"player_credit": true,
+			}
+		)
+	)
 	_entities_root().add_child(rocket)
 	rocket.global_position = _projectile_spawn(forward)
-	rocket.velocity = forward * 40.0 + player.velocity * 0.3
+	rocket.velocity = forward * HAVOC_ROCKET_SPEED + player.velocity * 0.35
 	_rockets = _rockets.filter(func(r: Variant) -> bool: return is_instance_valid(r))
 	_rockets.append(rocket)
 	var squad := _squad()
 	if squad != null and squad.has_method("alert_blast_warning"):
-		squad.call("alert_blast_warning", rocket.global_position + forward * 9.0, 8.5, player, 1.0)
-	Audio.play_sfx("res://assets/audio/sfx/rocket_fire.wav", 0.0, randf_range(0.96, 1.04))
-	Audio.play_sfx("res://assets/audio/sfx/rocket_fly.wav", -6.0)
-	player.add_recoil(2.4, randf_range(-0.6, 0.6))
-	player.velocity -= forward * 1.1
+		squad.call("alert_blast_warning", rocket.global_position + forward * 11.0, 8.8, player, 0.8)
+	Audio.play_sfx(SFX + "havoc_fire.wav", 0.0, randf_range(0.96, 1.04))
+	Audio.play_sfx(SFX + "rocket_fly.wav", -7.0, 1.12)
+	player.add_recoil(2.2, randf_range(-0.55, 0.55))
+	player.velocity -= forward * 1.0
 	player.add_trauma(0.22)
-	_kick_pos += Vector3(0.0, 0.02, 0.12)
-	_kick_rot += Vector3(-6.0, 0.0, 0.0)
+	_kick_pos += Vector3(0.0, 0.02, 0.11)
+	_kick_rot += Vector3(-5.5, 0.0, 0.0)
 	_show_flash(muzzle_pos, 1.35, Color(1.0, 0.62, 0.3))
 	Fx.muzzle_smoke(get_tree(), muzzle_pos, forward)
-	if ammo[2] == 0:
+	if ammo[1] == 0:
 		_start_reload()
 
 
@@ -573,16 +506,16 @@ func _detonate_rockets() -> void:
 	var any := false
 	for r: Variant in _rockets:
 		if is_instance_valid(r) and r is RocketProjectile and (r as RocketProjectile).alive:
-			(r as RocketProjectile).detonate(
-				(r as RocketProjectile).global_position, Vector3.UP, false
-			)
+			var rk := r as RocketProjectile
+			# detonating in mid-flight counts as an AIRBURST (+10% damage, style)
+			rk.detonate(rk.global_position, Vector3.UP, rk.age() > 0.1)
 			any = true
 	if any:
-		_alt_cd = 0.3
-		Audio.play_sfx("res://assets/audio/sfx/core_fire.wav", -6.0, 1.4)
+		_alt_cd = HAVOC_ALT_CD
+		Audio.play_sfx(SFX + "core_fire.wav", -6.0, 1.5)
 
 
-# ------------------------------------------------------------------ 4 REAVER (melee)
+# ------------------------------------------------------------------ 3 REAVER (melee)
 func _tick_reaver() -> void:
 	if Input.is_action_just_pressed("fire") and _switch_lock <= 0.0 and _melee_cd <= 0.0:
 		var idx := _combo_idx if _combo_reset > 0.0 else 0
@@ -596,7 +529,7 @@ func _tick_reaver() -> void:
 		# short forward lunge (3rd hit lunges harder)
 		var fwd := Vector3(-sin(player._yaw), 0.0, -cos(player._yaw))
 		player.velocity += fwd * (3.2 if idx < 2 else 5.5) * (1.0 if player.is_on_floor() else 0.45)
-		Audio.play_sfx("res://assets/audio/sfx/blade_swing.wav", -2.0, [0.95, 1.08, 0.86][idx])
+		Audio.play_sfx(SFX + "blade_swing.wav", -2.0, [0.95, 1.08, 0.86][idx])
 		_kick_pos += Vector3(-0.02, 0.01, 0.02)
 
 
@@ -676,10 +609,10 @@ func _resolve_blade_hit(idx: int) -> void:
 			any_hit = true
 	_report_hit(any_hit, any_kill, any_weak, any_blocked)
 	if any_hit:
-		Audio.play_sfx("res://assets/audio/sfx/blade_hit.wav", -1.0, [1.0, 1.08, 0.9][idx])
+		Audio.play_sfx(SFX + "blade_hit.wav", -1.0, [1.0, 1.08, 0.9][idx])
 		player.add_trauma(0.14 + (0.12 if idx == 2 else 0.0))
 	else:
-		Audio.play_sfx("res://assets/audio/sfx/blade_hit.wav", -9.0, 1.3)
+		Audio.play_sfx(SFX + "blade_hit.wav", -9.0, 1.3)
 	Fx.slash(
 		get_tree(),
 		origin,
@@ -690,20 +623,20 @@ func _resolve_blade_hit(idx: int) -> void:
 	)
 
 
-# ------------------------------------------------------------------ 5 THUMPER (kinetic projector)
+# ------------------------------------------------------------------ 4 THUMPER (kinetic projector)
 func _tick_thumper() -> void:
 	if Input.is_action_just_pressed("fire"):
 		if _can_fire() and _thumper_fire_cd <= 0.0:
-			if ammo[4] > 0:
+			if ammo[3] > 0:
 				_fire_thumper_blast()
 			else:
-				Audio.play_sfx("res://assets/audio/sfx/dry_fire.wav", -6.0)
+				Audio.play_sfx(SFX + "dry_fire.wav", -6.0)
 	if Input.is_action_just_pressed("alt_fire"):
 		_fire_thumper_launch()
 
 
 func _fire_thumper_blast() -> void:
-	ammo[4] -= 1
+	ammo[3] -= 1
 	_thumper_fire_cd = THUMPER_FIRE_CD
 	_cooldown = THUMPER_FIRE_CD
 	var forward := player.get_aim_dir()
@@ -744,9 +677,9 @@ func _fire_thumper_blast() -> void:
 
 
 func _fire_thumper_launch() -> void:
-	if _alt_cd > 0.0 or _switch_lock > 0.0 or ammo[4] <= 0:
+	if _alt_cd > 0.0 or _switch_lock > 0.0 or ammo[3] <= 0:
 		return
-	ammo[4] -= 1
+	ammo[3] -= 1
 	_alt_cd = 0.7
 	_cooldown = maxf(_cooldown, 0.3)
 	var fwd := Vector3(-sin(player._yaw), 0.0, -cos(player._yaw))
@@ -788,7 +721,7 @@ func origin_ahead(forward: Vector3, dist: float) -> Vector3:
 ## "parry_melee" setting is on. Starts an immediate wide parry-slash (78 dmg, 76 deg arc,
 ## deflects bolts) in addition to the normal parry.
 func trigger_parry_strike() -> void:
-	if current != 3 or not enabled or _pending_hit:
+	if current != 2 or not enabled or _pending_hit:
 		return
 	_swing_idx = 2
 	_swing_t = BLADE_SWING_TIME * 0.85
@@ -798,7 +731,7 @@ func trigger_parry_strike() -> void:
 	_melee_cd = maxf(_melee_cd, 0.28)
 	_kick_pos += Vector3(-0.03, 0.03, -0.08)
 	_kick_rot += Vector3(-10.0, 0.0, 12.0)
-	Audio.play_sfx("res://assets/audio/sfx/blade_swing.wav", -1.0, 0.8)
+	Audio.play_sfx(SFX + "blade_swing.wav", -1.0, 0.8)
 
 
 func _ray_sphere(origin: Vector3, dir: Vector3, center: Vector3, radius: float) -> float:
@@ -826,7 +759,7 @@ func _hitscan(origin: Vector3, dir: Vector3, length: float, info: Dictionary) ->
 		"end": origin + dir * length
 	}
 	for _i in 10:
-		# 1) analytic ray-sphere test against non-physics shootables (rockets, ejected cores)
+		# 1) analytic ray-sphere test against non-physics shootables (rockets in flight, cores)
 		var best_t := 1.0e9
 		var best_shoot: Node = null
 		for s: Node in get_tree().get_nodes_in_group("shootable"):
@@ -901,8 +834,8 @@ func _hitscan(origin: Vector3, dir: Vector3, length: float, info: Dictionary) ->
 			break
 		else:
 			result.end = point
-			if info.get("kind", "") == "railgun":
-				Fx.impact(get_tree(), point, hit.normal, Color(0.55, 0.9, 1.0))
+			if info.get("kind", "") == "pulse":
+				Fx.impact(get_tree(), point, hit.normal, Color(0.55, 0.86, 1.0))
 			else:
 				Fx.impact(get_tree(), point, hit.normal)
 				if randf() < 0.3:
@@ -915,11 +848,11 @@ func _report_hit(hit: bool, kill: bool, weakpoint: bool, blocked: bool) -> void:
 	if not hit and not blocked:
 		return
 	if hit:
-		Audio.play_sfx("res://assets/audio/sfx/hitmarker.wav", -10.0, randf_range(0.95, 1.05))
+		Audio.play_sfx(SFX + "hitmarker.wav", -10.0, randf_range(0.95, 1.05))
 	if weakpoint:
-		Audio.play_sfx("res://assets/audio/sfx/weak_hit.wav", -6.0)
+		Audio.play_sfx(SFX + "weak_hit.wav", -6.0)
 	if kill:
-		Audio.play_sfx("res://assets/audio/sfx/kill_confirm.wav", -8.0)
+		Audio.play_sfx(SFX + "kill_confirm.wav", -8.0)
 	var gf := get_tree().get_first_node_in_group("game_flow")
 	if gf != null and gf.has_method("on_player_hit_confirm"):
 		gf.call("on_player_hit_confirm", hit, kill, weakpoint, blocked)
@@ -939,7 +872,7 @@ func _show_flash(pos: Vector3, size: float, color: Color) -> void:
 	_flash_quad.scale = Vector3.ONE * size * randf_range(0.85, 1.2)
 	_flash_mat.albedo_color = color
 	_flash_light.light_color = color
-	_flash_light.light_energy = 5.0 * size
+	_flash_light.light_energy = 4.0 * size
 
 
 func _update_fx_timers(delta: float) -> void:
@@ -953,8 +886,6 @@ func _update_fx_timers(delta: float) -> void:
 		_parry_arc.visible = _parry_anim_t > 0.0
 		var k := clampf(_parry_anim_t / 0.16, 0.0, 1.0)
 		_parry_arc.scale = Vector3.ONE * (1.25 - 0.45 * k)
-	if _pump_node != null and _pump_t < 0.0:
-		_pump_node.position = _pump_base
 
 
 func _update_viewmodel(delta: float) -> void:
@@ -990,12 +921,8 @@ func _update_viewmodel(delta: float) -> void:
 		var r2 := 1.0 - ease(_raise, 0.35)
 		pos += Vector3(0.03, -0.3, 0.06) * r2
 		rot += Vector3(-24.0, 8.0, 0.0) * r2
-	# lance charge jitter
-	if current == 1 and _charging:
-		pos += Vector3(0.0, 0.0, 0.03 * _charge)
-		rot += Vector3(sin(_bob_t * 61.0) * 0.25 * _charge, 0.0, 0.0)
 	# reaver slash animation (3 swings: right-to-left, left-to-right, overhead)
-	if current == 3 and _swing_t > 0.0:
+	if current == 2 and _swing_t > 0.0:
 		var k := 1.0 - clampf(_swing_t / BLADE_SWING_TIME, 0.0, 1.0)
 		var e := ease(k, 0.55)
 		match _swing_idx:
@@ -1041,18 +968,13 @@ func play_parry_anim() -> void:
 
 
 func is_zooming() -> bool:
-	return current == 1 and _zooming
+	return false
 
 
 func reset_loadout() -> void:
-	_cancel_charge()
 	_reload_t = 0.0
 	_cooldown = 0.0
 	_alt_cd = 0.0
-	_pump_t = -1.0
-	_pump_stage = 0
-	_charge = 0.0
-	_zooming = false
 	_switch_lock = 0.0
 	_rockets.clear()
 	_melee_cd = 0.0
@@ -1063,7 +985,7 @@ func reset_loadout() -> void:
 	_parry_strike = false
 	_thumper_fire_cd = 0.0
 	_thumper_regen = 0.0
-	ammo = [8, -1, 4, -1, 3]
+	ammo = [45, 6, -1, 3]
 	current = 0
 	for i in _models.size():
 		_models[i].visible = i == current
@@ -1075,20 +997,24 @@ func reset_loadout() -> void:
 ## Snapshot for the HUD.
 func get_hud_state() -> Dictionary:
 	var def: Dictionary = WEAPON_DEFS[current]
+	var alt_frac := 0.0
+	if current == 0:
+		alt_frac = clampf(_alt_cd / VULCAN_ALT_CD, 0.0, 1.0)
+	elif current == 1:
+		alt_frac = clampf(_alt_cd / HAVOC_ALT_CD, 0.0, 1.0)
 	return {
 		"index": current,
 		"name": def.name,
 		"ammo": ammo[current],
 		"mag": int(def.mag),
 		"reload_frac": (1.0 - _reload_t / _reload_total) if _reload_t > 0.0 else -1.0,
-		"charge": _charge if current == 1 else -1.0,
-		"charging": _charging,
-		"core_cd": maxf(_alt_cd / CORE_COOLDOWN, 0.0),
+		"alt_frac": alt_frac,
+		"alt_ready": _alt_cd <= 0.0,
 		"regen_frac":
 		(
 			clampf(_thumper_regen / THUMPER_REGEN, 0.0, 1.0)
-			if (current == 4 and ammo[4] < THUMPER_MAX_CHARGES)
+			if (current == 3 and ammo[3] < THUMPER_MAX_CHARGES)
 			else -1.0
 		),
-		"melee_cd": clampf(_melee_cd / 0.54, 0.0, 1.0) if current == 3 else 0.0,
+		"melee_cd": clampf(_melee_cd / 0.54, 0.0, 1.0) if current == 2 else 0.0,
 	}

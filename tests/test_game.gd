@@ -159,12 +159,25 @@ func test_settings_persist_to_disk() -> Array:
 	return [ok, "render_scale did not persist (loaded %f)" % loaded]
 
 
-func test_reaver_thumper_constants() -> Array:
+func test_weapon_table_and_constants() -> Array:
 	var ok: bool = (
-		Weapons.WEAPON_DEFS.size() == 5
+		Weapons.WEAPON_DEFS.size() == 4
 		and Weapons.BLADE_DAMAGE.size() == 3
 		and Weapons.THUMPER_MAX_CHARGES == 3
-		and str(Weapons.WEAPON_DEFS[3].id) == "reaver"
-		and str(Weapons.WEAPON_DEFS[4].id) == "thumper"
+		and str(Weapons.WEAPON_DEFS[0].id) == "vulcan"
+		and str(Weapons.WEAPON_DEFS[1].id) == "havoc"
+		and str(Weapons.WEAPON_DEFS[2].id) == "reaver"
+		and str(Weapons.WEAPON_DEFS[3].id) == "thumper"
+		and int(Weapons.WEAPON_DEFS[0].mag) >= 30
+		and int(Weapons.WEAPON_DEFS[1].mag) >= 4
 	)
-	return [ok, "weapon table broken"]
+	if not ok:
+		return [false, "weapon table broken"]
+	for def: Dictionary in Weapons.WEAPON_DEFS:
+		if not ResourceLoader.exists(str(def.model)):
+			return [false, "missing viewmodel: %s" % str(def.model)]
+		if not InputMap.has_action("weapon_%d" % (int(Weapons.WEAPON_DEFS.find(def)) + 1)):
+			return [false, "missing weapon action for %s" % str(def.id)]
+	if InputMap.has_action("weapon_5"):
+		return [false, "removed weapon_5 action still present"]
+	return [true, ""]

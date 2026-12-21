@@ -65,9 +65,9 @@ void sky() {
 	float band = exp(-pow(abs(d.y * 1.2 + d.x * 0.45 - 0.1) * 2.4, 2.0));
 	col += mix(nebula_a, vec3(0.2, 0.26, 0.4), 0.45) * band * 0.16 * (0.4 + n2);
 	// stars
-	float st = stars(d, 85.0, 0.9955, 1.0) * 1.0;
-	st += stars(d, 150.0, 0.9955, 0.8) * 0.65;
-	st += stars(d, 260.0, 0.9965, 0.6) * 0.4;
+	float st = stars(d, 85.0, 0.997, 1.0) * 1.0;
+	st += stars(d, 150.0, 0.997, 0.8) * 0.55;
+	st += stars(d, 260.0, 0.998, 0.6) * 0.3;
 	// warp: stretch stars into streaks radiating from the flight direction
 	if (warp > 0.01) {
 		vec3 fwd = vec3(0.0, 0.0, -1.0);

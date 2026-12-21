@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cyiuhclhhgkr0"
-path="res://.godot/imported/viewmodel_lance.glb-aae1440739da2771ad31581c7f6f4695.scn"
+uid="uid://uhbvbhh0paud"
+path="res://.godot/imported/viewmodel_havoc.glb-d140200784b5675eefb57e667feacc14.scn"
 
 [deps]
 
-source_file="res://assets/models/weapons/viewmodel_lance.glb"
-dest_files=["res://.godot/imported/viewmodel_lance.glb-aae1440739da2771ad31581c7f6f4695.scn"]
+source_file="res://assets/models/weapons/viewmodel_havoc.glb"
+dest_files=["res://.godot/imported/viewmodel_havoc.glb-d140200784b5675eefb57e667feacc14.scn"]
 
 [params]
 

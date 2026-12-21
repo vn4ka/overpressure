@@ -20,7 +20,7 @@
     {"type": "shot", "name": "01_gallery"},
     {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [1]},
     {"type": "wait", "seconds": 0.2},
-    {"type": "shot", "name": "02_gallery_lance"},
+    {"type": "shot", "name": "02_gallery_havoc"},
     {"type": "call", "node": "/root/Main", "method": "debug_weapon", "args": [0]},
     {"type": "call", "node": "/root/Main", "method": "debug_freeze", "args": [false]},
     {"type": "wait", "seconds": 2.2},

@@ -24,6 +24,7 @@
 - [x] v2.0: 3-planet open-world campaign (6 chapters, interplanetary transit cutscene, procedural planet/space shaders, frigate model)
 - [x] v2.0: high-res Halo-style robot models (33k–60k tris) + procedural part animation; futuristic high-res weapon viewmodels; WARDEN flying 5th bot archetype
 - [x] v2.0: realistic physics — rigid-body scrap props + physical debris chunks; parry + REAVER blade strike setting; bunny-hop, ground slam
+- [x] v2.1: weapon roster rework (VULCAN plasma rifle + Havoc rapid rocket launcher replace Breacher/Lance/Tremor), merged world chunks + layout OBB colliders + light-leak fix (~6× fewer draw calls), dark realistic lighting pass, transit cutscene re-authored, world-bounds safety for slam chains
 - [ ] Human playtest rounds (difficulty curve, weapon balance, style thresholds)
 - [ ] Controller support, sensitivity/FOV sliders
 - [ ] Endless mode + local high-score table, NG+ modifiers

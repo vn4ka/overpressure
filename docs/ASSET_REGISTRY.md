@@ -8,15 +8,14 @@ machine (Kenney CC0, Poly Haven, Google Fonts) are listed at the bottom for refe
 
 | Asset | Type | Generator | Notes |
 | --- | --- | --- | --- |
-| `assets/models/worlds/world_{arc9,kepler,vesta}.glb` (+ `art/blender/worlds/*.blend`) | 3 open worlds | `tools/blender/build_arena.py` from `layout.py` | 120 × 120 m districts, 819–865 nodes, ~30k tris each, 10–11 MB, 20+ embedded textures (facades with emissive windows, asphalt, concrete, containers, hazard) |
-| `assets/models/weapons/viewmodel_{breacher,lance,tremor,reaver,thumper}.glb` | viewmodels | `tools/blender/build_weapons.py` (`hires.py` lofts/tubes/shells) | 8k–25k tris each, PBR armor textures, emissive cells/coils/plasma edge, `Muzzle`/`Pump` nodes; REAVER plasma cleaver, THUMPER kinetic projector |
-| `assets/models/bots/{trooper,stinger,sapper,bulwark,warden}.glb` | characters | `tools/blender/build_bots.py` | high-res smooth models: trooper 33.6k, stinger 49.5k, sapper 14.8k, bulwark 60k, warden 11k tris; named animated parts (Torso, Head, legs→shin→foot, BladeArm, Wing*, Cannon, Shield, Beacon, Core), PBR armor textures + emissive visors/cores |
+| `assets/models/worlds/world_{arc9,kepler,vesta}.glb` (+ `art/blender/worlds/*.blend`) | 3 open worlds | `tools/blender/build_arena.py` from `layout.py` | 120 × 120 m districts, merged into 8 static chunks + ~20–24 material surfaces each, 27–30k tris, 9.5–9.8 MB |
+| `assets/models/weapons/viewmodel_{vulcan,havoc,reaver,thumper}.glb` | viewmodels | `tools/blender/build_weapons.py` (`hires.py` lofts/tubes/shells) | 8k–19k tris each, PBR armor textures, emissive cells/coils/plasma edge, `Muzzle` node; VULCAN plasma rifle, HAVOC rapid rocket launcher, REAVER plasma cleaver, THUMPER kinetic projector |
 | `assets/models/ships/frigate.glb` | transit ship | `tools/blender/build_ship.py` | 12.8k tris, 48 m frigate with bridge, engine cluster, turrets, hangar pods |
 | `assets/models/props/barrel.glb` | prop | `tools/blender/build_props.py` | 1.4k tris, barrel_red/rusty textures |
 | `assets/textures/env/*.png` (28 files) | PBR-ish maps | `tools/textures/gen_textures.py` | concrete floor, asphalt, metal panels, 2 container skins, hazard stripes, crate, barrel, rusty steel, tread plate, bot armor (tintable albedo+normal), 4 lit-window facades (albedo+emissive), (albedo/normal/rough, tileable) |
 | `assets/textures/fx/*` (6 files) | sprites | `gen_textures.py` | glow, spark, smoke, flash, tracer, ring |
 | `assets/textures/decals/scorch.png` | decal | `gen_textures.py` | explosion scorch + bullet holes |
-| `assets/audio/sfx/*.wav` (~75 files) | SFX | `tools/audio/synth_audio.py` | weapons, blade, slam, thumper, explosions, shockwave, parry, UI, bots, movement — all synthesised |
+| `assets/audio/sfx/*.wav` (75 files) | SFX | `tools/audio/synth_audio.py` | vulcan/havoc/blade/slam/thumper, explosions, shockwave, parry, UI, bots, movement — all synthesised |
 | `shaders/swarm_compute.glsl`, `shaders/swarm_draw.gdshader` | GPU compute + draw shaders | original | 8192-particle ember field on RenderingDevice compute + MultiMesh/Texture2DRD |
 | `shaders/planet.gdshader`, `shaders/space_sky.gdshader` | transit shaders | original | procedural planet (oceans, continents, ice, clouds, night lights, atmosphere rim) + deep-space sky (nebula, 3 star layers, warp streaks, sun) |
 | `assets/audio/music/{combat_loop,amb_loop}.ogg` | music/ambience | `tools/audio/synth_audio.py` | 20.57 s seamless 140 BPM industrial loop, 24 s ambience bed |

@@ -31,6 +31,7 @@ relevant `docs/` files before changing things.
 | Worlds (3 planets: layout + glb + gd) | edit `tools/blender/layout.py` → `python3 tools/blender/layout.py` (validate) → `blender --background --python tools/blender/build_arena.py` (writes `assets/models/worlds/world_*.glb` + `scripts/data/layout_data.gd`) |
 | Weapons / bots / ship / barrel | `blender --background --python tools/blender/build_weapons.py` (same for `build_bots.py`, `build_ship.py`, `build_props.py`) |
 | Preview render (Cycles CPU) | `blender --background --python tools/blender/preview.py -- assets/models/bots/trooper.glb dev/previews/trooper front,back` |
+| Rebuild SFX | `~/.local/share/game-dev/venv/bin/python tools/audio/synth_audio.py [--only vulcan_fire_1,...]` |
 | Textures | `~/.local/share/game-dev/venv/bin/python tools/textures/gen_textures.py` |
 | SFX + music loops | `~/.local/share/game-dev/venv/bin/python tools/audio/synth_audio.py` (`--only name1,name2`) |
 | Announcer voices | `bash tools/audio/make_voices.sh` (Piper TTS + radio FX) |
@@ -38,15 +39,15 @@ relevant `docs/` files before changing things.
 | Loudness check | `python3 tools/audio/measure.py FILE... --target -16` |
 | Lint / format | `~/.local/share/game-dev/venv/bin/gdlint addons scripts tests` / `gdformat` |
 
-Playtest scenarios: `combat` (shotgun kill), `arsenal` (rocket-jump wave rider, parry, railgun vs
-Bulwark shield, barrel chain, rocket airburst, dash+slide), `waves` (wave spawn, clears, final wave,
+Playtest scenarios: `combat` (VULCAN auto-fire kill), `arsenal` (VULCAN auto fire + Overcharge Burst, HAVOC rocket-jump wave rider, remote-detonate airburst, barrel chain, dash+slide), `waves` (wave spawn, clears, final wave,
 ending), `features` (bhop on held jump, ground slam kill, REAVER combo kill, THUMPER self-launch
 with zero self-damage + wave jump, settings screens), `title_ui` (real GUI clicks on title buttons:
 SETTINGS opens the menu without starting the game, DEPLOY/empty-click start it, pause menu +
 settings), `campaign` (3-planet story flow: interplanetary transit cutscene → plan
 skip → Kepler chapter 3 → clears → results → save/continue → sub-orbital transit → title CONTINUE →
 Kepler→Vesta transit → ending), `systems` (parry+blade strike on/off via setting, rigid-body prop
-thrown by a blast + physical debris, WARDEN hover & kill), `ai` (troopers & stinger actually hurt
+thrown by a blast + physical debris, WARDEN hover & kill, world-bounds regression: launch +
+repeated slam chains near the wall stay inside the district), `ai` (troopers & stinger actually hurt
 the player), `showcase` (title + gallery of all bot types + fight screenshots).
 `playtest.py` passes `--no-mouselook --skip-transit --fresh-save` automatically (Dev flags): input
 injection is deterministic, `start_game()` jumps straight into the chapter and the save slot is
@@ -75,6 +76,8 @@ Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
   everywhere practical, signals past tense. No gameplay logic in autoloads.
 - Input only through named actions (`game.gd` ACTIONS / MOUSE_ACTIONS, rebindable via Game.rebind_action; settings in Game.DEFAULT_SETTINGS/PRESETS applied by Game.apply_graphics).
 - GPU: GpuSwarm (Vulkan compute embers: shaders/swarm_compute.glsl + swarm_draw.gdshader, RD compute list API takes the int handle returned by compute_list_begin); GpuFx debris use GPUParticles3D + GPUParticlesCollisionHeightField3D (resolution is an enum index: 3 = 512).
+- Worlds: `build_arena.py` merges all static meshes into 8 region chunks (`Chunk_Plaza`, `Chunk_ZoneSW`, `Chunk_ZoneNE`, `Chunk_City`, `Chunk_Ground`, `Chunk_Lamps`, `Chunk_Walls`, `Chunk_Skyline`) for low draw calls; `Arena._build_layout_colliders()` builds box/cylinder colliders from `ArenaLayout.obstacles/platforms` (+ 48 m invisible perimeter walls + ceiling) — no per-mesh trimeshes. `Arena.load_world(id)` frees all previously created lights (`_extra_lights`) before building new ones.
+- Weapons: 4 slots — 0 VULCAN (auto pulse rifle + RMB Overcharge Burst), 1 HAVOC (rapid rockets + RMB remote detonate airburst), 2 REAVER (melee + parry blade), 3 THUMPER (blast + RMB self-launch). `WEAPON_DEFS` carries `base_pos/base_rot/scale` for the first-person viewmodel (`_vm_root`). Actions `weapon_1..4` only.
 - Worlds: `ArenaLayout.use_world(id)` switches static layout fields (`world`, `half`, `obstacles`, `zones`, `gates`, …) read from `LayoutData.WORLDS`; call it before `arena.load_world(id)` and `NavGrid.new()`. `Arena.set_render_enabled(false)` hides the district + releases its Environment while the transit cutscene is on screen. High-res models are built with `tools/blender/hires.py` (lofts, tubes, shells, plates, subsurf, textures).
 - `BotBase.PART_NAMES` lists every animatable part node (Torso, Head, ArmL/R, Leg*, Shin*, FootL/R, Weapon, Cannon, Shield, Blade*, Wing*, Beacon, BackCore, Muzzle).
 - `_process` reads just-pressed actions and latches them for `_physics_process` (see `Player`), because playtests inject input during idle frames.
@@ -88,7 +91,7 @@ Debug hooks live at the bottom of `scripts/game/game_flow.gd`.
   grip; viewmodel container (`_vm_root`) carries base offset/animation, models stay at local zero.
 - Bots face +Y in Blender (Godot −Z). Part names are referenced by animation code: Trooper
   `Head, LegL, LegR, ShinL, ShinR, ArmL, Muzzle`; Stinger `LegFL..BR, BladeArmL/R, BladeGlowL/R`;
-  Sapper `Beacon`; Bulwark `ThighL/R, ShinL/R, Muzzle`; weapons `Muzzle`, Breacher `Pump`.
+  Sapper `Beacon`; Bulwark `ThighL/R, ShinL/R, Muzzle`; weapons `Muzzle` (VULCAN/HAVOC/REAVER/THUMPER).
 - Textures: tileable FFT noise (`gen_textures.py`); materials use `tex_mat` + baked UV tiling
   (`uv_tile`), and every mesh using a textured material must have UVs (see barrel fix).
 - Audio: SFX WAV 44.1 kHz mono, peak ≈ −3 dBFS; loops OGG in `assets/audio/music/`; announcer in

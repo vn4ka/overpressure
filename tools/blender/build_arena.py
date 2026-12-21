@@ -55,26 +55,26 @@ def build_materials(wd, wid):
     M["ice_steel"] = C.tex_mat("IceSteel", "env/metal_panel_albedo.png", "env/metal_panel_normal.png", roughness=0.42, metallic=0.55, tint=(1.25, 1.45, 1.75))
     lc = wd["lamp_color"]
     ac = wd["accent_color"]
-    M["lamp"] = C.mat("LampGlow", lc, 0.0, 0.4, emission=lc, emission_strength=6.0)
-    M["accent"] = C.mat("AccentGlow", ac, 0.0, 0.4, emission=ac, emission_strength=3.4)
-    M["accent_dim"] = C.mat("AccentDim", ac, 0.0, 0.4, emission=ac, emission_strength=1.4)
-    M["red_glow"] = C.mat("GateRedGlow", (1.0, 0.12, 0.05), 0.0, 0.4, emission=(1.0, 0.12, 0.05), emission_strength=3.2)
-    M["orange_glow"] = C.mat("MoltenGlow", (1.0, 0.38, 0.05), 0.0, 0.4, emission=(1.0, 0.38, 0.05), emission_strength=3.6)
-    M["cyan_glow"] = C.mat("CyanGlow", (0.12, 0.7, 0.9), 0.0, 0.4, emission=(0.12, 0.7, 0.9), emission_strength=2.4)
-    M["violet_glow"] = C.mat("VioletGlow", (0.72, 0.3, 1.0), 0.0, 0.4, emission=(0.72, 0.3, 1.0), emission_strength=2.8)
-    M["crystal"] = C.mat("Crystal", (0.12, 0.42, 0.52), 0.35, 0.12, emission=(0.12, 0.62, 0.78), emission_strength=0.35)
-    M["frost"] = C.mat("Frost", (0.35, 0.62, 0.85), 0.1, 0.3, emission=(0.3, 0.62, 0.9), emission_strength=1.1)
-    M["frost_dim"] = C.mat("FrostDim", (0.25, 0.5, 0.72), 0.1, 0.35, emission=(0.25, 0.52, 0.8), emission_strength=0.55)
+    M["lamp"] = C.mat("LampGlow", lc, 0.0, 0.4, emission=lc, emission_strength=3.6)
+    M["accent"] = C.mat("AccentGlow", ac, 0.0, 0.4, emission=ac, emission_strength=2.0)
+    M["accent_dim"] = C.mat("AccentDim", ac, 0.0, 0.4, emission=ac, emission_strength=0.8)
+    M["red_glow"] = C.mat("GateRedGlow", (1.0, 0.12, 0.05), 0.0, 0.4, emission=(1.0, 0.12, 0.05), emission_strength=2.2)
+    M["orange_glow"] = C.mat("MoltenGlow", (1.0, 0.38, 0.05), 0.0, 0.4, emission=(1.0, 0.38, 0.05), emission_strength=2.4)
+    M["cyan_glow"] = C.mat("CyanGlow", (0.12, 0.7, 0.9), 0.0, 0.4, emission=(0.12, 0.7, 0.9), emission_strength=1.9)
+    M["violet_glow"] = C.mat("VioletGlow", (0.72, 0.3, 1.0), 0.0, 0.4, emission=(0.72, 0.3, 1.0), emission_strength=1.9)
+    M["crystal"] = C.mat("Crystal", (0.12, 0.42, 0.52), 0.35, 0.12, emission=(0.12, 0.62, 0.78), emission_strength=0.22)
+    M["frost"] = C.mat("Frost", (0.32, 0.58, 0.82), 0.1, 0.3, emission=(0.28, 0.58, 0.86), emission_strength=0.8)
+    M["frost_dim"] = C.mat("FrostDim", (0.22, 0.46, 0.68), 0.1, 0.35, emission=(0.22, 0.48, 0.76), emission_strength=0.4)
     # container paint variants
     M["cont_orange"] = C.tex_mat("ContainerOrange", "env/container_orange_albedo.png", "env/container_orange_normal.png", roughness=0.62, metallic=0.3)
     M["cont_teal"] = C.tex_mat("ContainerTeal", "env/container_teal_albedo.png", "env/container_teal_normal.png", roughness=0.62, metallic=0.3)
     M["cont_pearl"] = C.tex_mat("ContainerPearl", "env/container_teal_albedo.png", "env/container_teal_normal.png", roughness=0.5, metallic=0.35, tint=(1.45, 1.5, 1.62))
-    M["cont_ice"] = C.tex_mat("ContainerIce", "env/container_orange_albedo.png", "env/container_orange_normal.png", roughness=0.55, metallic=0.3, tint=(0.7, 0.95, 1.35))
+    M["cont_ice"] = C.tex_mat("ContainerIce", "env/container_teal_albedo.png", "env/container_teal_normal.png", roughness=0.5, metallic=0.35, tint=(1.9, 2.4, 2.9))
     M["cont_rust"] = C.tex_mat("ContainerRust", "env/container_orange_albedo.png", "env/container_orange_normal.png", roughness=0.6, metallic=0.35, tint=(1.1, 0.55, 0.45))
     # facades (albedo + emissive windows)
     fac = {}
     for name in set(wd["facades"]) | {"arc9_dark", "arc9_teal", "kepler_pearl", "vesta_ice"}:
-        fac[name] = C.tex_mat("Facade_" + name, f"env/facade_{name}_albedo.png", None, roughness=0.5, metallic=0.25, emission_rel=f"env/facade_{name}_emissive.png", emission_strength=4.5)
+        fac[name] = C.tex_mat("Facade_" + name, f"env/facade_{name}_albedo.png", None, roughness=0.5, metallic=0.25, emission_rel=f"env/facade_{name}_emissive.png", emission_strength=2.3)
     M["facades"] = fac
     M["warehouse"] = C.tex_mat("WarehouseMetal", "env/metal_panel_albedo.png", "env/metal_panel_normal.png", roughness=0.55, metallic=0.45, tint=(0.85, 0.8, 0.72))
     return M
@@ -448,6 +448,62 @@ def build_perimeter(w, wd, M):
             gbox(f"NeonRoadGateE2_{side}_{lane}", ex - side * 0.3, ez, 0.08, 6.2, 0.16, y0=0.9, material=M["hazard"])
 
 
+def _obj_gz(name, o):
+    from mathutils import Vector
+    cs = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    cx = sum(p.x for p in cs) / 8.0
+    cy = sum(p.y for p in cs) / 8.0
+    return cx, -cy
+
+
+def _chunk_for(o):
+    n = o.name
+    gx, gz = _obj_gz(n, o)
+    if n.startswith(("Skyline", "NeonSkyline", "NeonElevator", "NeonStackTop", "SkylineMega", "NeonMega", "NeonBridge")):
+        return "Chunk_Skyline"
+    if n.startswith(("Wall_", "Skirt_", "Cap_", "Buttress_", "Pipe_", "DecoRoadGate", "NeonRoadGate")):
+        return "Chunk_Walls"
+    if n.startswith("Lamp"):
+        return "Chunk_Lamps"
+    if n.startswith(("Floor", "Road", "Lane", "LaneEW", "LaneNS", "Cross", "PlazaPave", "SkylineGround")):
+        return "Chunk_Ground"
+    if abs(gx) <= 24.5 and abs(gz) <= 24.5:
+        return "Chunk_Plaza"
+    if gx < -31.5 and gz > 31.5:
+        return "Chunk_ZoneSW"
+    if gx > 31.5 and gz < -31.5:
+        return "Chunk_ZoneNE"
+    return "Chunk_City"
+
+
+def merge_world_chunks():
+    """Applies modifiers and joins all static meshes into ~10 region chunks (one MeshInstance
+    per chunk in Godot -> ~60 draw calls instead of 2500+). Collision comes from layout OBBs."""
+    import bpy
+    bpy.context.view_layer.update()
+    chunks = {}
+    for o in list(bpy.context.scene.objects):
+        if o.type == "MESH":
+            chunks.setdefault(_chunk_for(o), []).append(o)
+    for cname, objs in chunks.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.hide_viewport = False
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.convert(target="MESH")
+        bpy.context.view_layer.objects.active = objs[0]
+        for o in objs:
+            o.select_set(True)
+        bpy.ops.object.join()
+        joined = bpy.context.view_layer.objects.active
+        joined.name = cname
+        joined.data.name = cname
+        joined.select_set(True)
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    print("merged chunks:", ", ".join(f"{k}={len(v)}" for k, v in sorted(chunks.items())))
+
+
 def build_world_file(wid, emit=False):
     w = L.build_world(wid)
     wd = L.WORLD_DEFS[wid]
@@ -475,6 +531,7 @@ def build_world_file(wid, emit=False):
         build_building(i, b, M)
     build_skyline(w, wd, M, random.Random(wd["seed"] + 5))
     build_perimeter(w, wd, M)
+    merge_world_chunks()
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(BLEND_DIR, exist_ok=True)
     C.save_blend(os.path.join(BLEND_DIR, f"world_{wid}.blend"))

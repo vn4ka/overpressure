@@ -312,6 +312,10 @@ func on_hitscan(info: Dictionary) -> Dictionary:
 		weapon = "breacher"
 	elif wk == "railgun":
 		weapon = "lance"
+	elif wk == "pulse":
+		weapon = "vulcan"
+	elif wk == "rocket":
+		weapon = "havoc"
 	var died := take_damage(
 		dmg,
 		{

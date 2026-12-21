@@ -900,6 +900,51 @@ def amb_loop():
     return dur
 
 
+def vulcan_fire(seed=0):
+    dur = 0.17
+    n = n_of(dur)
+    rng = np.random.default_rng(300 + seed)
+    body = np.sin(ph(sweep(980 - seed * 70, 190, dur, 0.5))) * dec(n, 0.018) * 0.95
+    sub = np.sin(ph(sweep(240, 70, dur, 0.6))) * dec(n, 0.03) * 0.55
+    snap = hp(rng.uniform(-1, 1, n), 1900) * dec(n, 0.007) * 0.85
+    zap = saw(sweep(3400 + seed * 260, 820, 0.06, 0.6), 0.06) * dec(n_of(0.06), 0.02) * 0.32
+    zap = np.pad(zap, (0, n - len(zap)))
+    x = body + sub + snap + zap
+    return fade(norm(lp(x, 6800), -2.0), 0.002)
+
+
+def vulcan_alt():
+    dur = 0.55
+    n = n_of(dur)
+    x = np.zeros(n)
+    for k in range(5):
+        off = k * n_of(0.03)
+        m = n_of(0.17)
+        rng = np.random.default_rng(330 + k)
+        shot = (
+            np.sin(ph(sweep(1500 + k * 140, 230, 0.17, 0.5))) * dec(m, 0.021) * 0.85
+            + hp(rng.uniform(-1, 1, m), 2100) * dec(m, 0.008) * 0.8
+            + np.sin(ph(sweep(300, 90, 0.17, 0.6))) * dec(m, 0.03) * 0.5
+        )
+        take = max(0, min(m, n - off))
+        x[off : off + take] += shot[:take]
+    x += np.sin(ph(sweep(170, 55, dur, 0.6))) * dec(n, 0.11) * 0.95
+    x = reverb(x, wet=0.16, dur=0.45, bright=5200, tau=0.16, seed=333)[:n]
+    return fade(norm(x, -1.5), 0.003)
+
+
+def havoc_fire():
+    dur = 0.7
+    t = tt(dur)
+    n = n_of(dur)
+    thump = np.sin(ph(sweep(200, 48, dur, 0.6))) * dec(n, 0.055) * 1.15
+    rush = bp(noise(dur, 340), 300, 3400) * (0.3 + 0.7 * np.clip(t / 0.18, 0, 1)) * dec(n, 0.24) * 0.95
+    ign = hp(noise(dur, 341), 2700) * dec(n, 0.028) * 0.75
+    x = thump + rush + ign
+    x = reverb(x, wet=0.16, dur=0.5, bright=3200, tau=0.2, seed=342)[:n]
+    return fade(norm(x, -1.5), 0.004)
+
+
 # ============================== registry & main ==============================
 SINGLE = {
     "shotgun_fire_1": lambda: shotgun_fire(1), "shotgun_fire_2": lambda: shotgun_fire(2), "shotgun_fire_3": lambda: shotgun_fire(3),
@@ -921,6 +966,8 @@ SINGLE = {
     "weapon_switch": weapon_switch, "dry_fire": dry_fire,
     "blade_swing": blade_swing, "blade_hit": blade_hit, "slam_start": slam_start, "slam_hit": slam_hit,
     "thumper_fire": thumper_fire, "thumper_launch": thumper_launch, "ui_click": ui_click,
+    "vulcan_fire_1": lambda: vulcan_fire(1), "vulcan_fire_2": lambda: vulcan_fire(2), "vulcan_fire_3": lambda: vulcan_fire(3),
+    "vulcan_alt": vulcan_alt, "havoc_fire": havoc_fire,
 }
 LOOPS = {"combat_loop": combat_loop, "amb_loop": amb_loop}
 

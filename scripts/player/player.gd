@@ -222,6 +222,34 @@ func _process(delta: float) -> void:
 	)
 
 
+## Safety net: keeps the player inside the district even after extreme shockwave / ground-slam
+## chains (invisible 48 m wall + ceiling colliders handle normal cases, this catches the rest).
+func _clamp_to_world() -> void:
+	var half := ArenaLayout.half
+	var lim := half - 0.9
+	var gx := global_position.x
+	var gz := global_position.z
+	if absf(gx) > lim or absf(gz) > lim:
+		var cx := clampf(gx, -lim, lim)
+		var cz := clampf(gz, -lim, lim)
+		global_position = Vector3(cx, maxf(global_position.y, 0.06), cz)
+		if (gx > lim and velocity.x > 0.0) or (gx < -lim and velocity.x < 0.0):
+			velocity.x = 0.0
+		if (gz > lim and velocity.z > 0.0) or (gz < -lim and velocity.z < 0.0):
+			velocity.z = 0.0
+	if global_position.y > 44.0:
+		global_position.y = 44.0
+		velocity.y = minf(velocity.y, 0.0)
+	if global_position.y < -3.0:
+		# fell through / thrown out: put back at the current chapter spawn point
+		var sp := Vector3(ArenaLayout.player_spawn.x, 0.06, ArenaLayout.player_spawn.y)
+		if ArenaLayout.zones.size() > 0:
+			var z: Dictionary = ArenaLayout.zone(0)
+			sp = Vector3(float(z.spawn_x), 0.06, float(z.spawn_z))
+		teleport(sp, rad_to_deg(_yaw))
+		velocity = Vector3.ZERO
+
+
 func _physics_process(delta: float) -> void:
 	if not alive:
 		velocity.x = move_toward(velocity.x, 0.0, 30.0 * delta)
@@ -511,6 +539,7 @@ func _physics_process(delta: float) -> void:
 				Audio.play_random(STEP_SOUNDS, -10.0, randf_range(0.92, 1.08))
 		else:
 			_step_dist = 2.2
+	_clamp_to_world()
 
 
 # ------------------------------------------------------------------ blast / waves
@@ -572,7 +601,7 @@ func try_parry() -> void:
 		weapons.play_parry_anim()
 		# Setting "parry_melee": with the REAVER blade equipped, a parry also lashes out
 		# with a wide blade strike (hits bots / deflects bolts in front of you).
-		if bool(Game.settings.get("parry_melee", true)) and weapons.current == 3:
+		if bool(Game.settings.get("parry_melee", true)) and weapons.current == 2:
 			weapons.trigger_parry_strike()
 
 

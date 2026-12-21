@@ -16,13 +16,13 @@ def build():
     C.reset_scene()
     A = "env/bot_armor_albedo.png"
     N = "env/bot_armor_normal.png"
-    hull = C.tex_mat("FrigateHull", A, N, 0.48, 0.62, 0.9, tint=(0.42, 0.47, 0.44))
-    armor = C.tex_mat("FrigateArmor", A, N, 0.42, 0.7, 0.9, tint=(0.6, 0.65, 0.7))
+    hull = C.tex_mat("FrigateHull", A, N, 0.46, 0.62, 0.9, tint=(0.42, 0.45, 0.5))
+    armor = C.tex_mat("FrigateArmor", A, N, 0.4, 0.66, 0.9, tint=(0.72, 0.75, 0.8))
     dark = C.tex_mat("FrigateDark", A, N, 0.45, 0.75, 0.9, tint=(0.13, 0.15, 0.18))
     orange = C.tex_mat("FrigateAccent", A, N, 0.5, 0.3, 0.7, tint=(1.6, 0.5, 0.08))
-    glow_c = C.mat("EngineCyan", (0.2, 0.8, 1.0), 0.0, 0.3, emission=(0.2, 0.8, 1.0), emission_strength=10.0)
-    glow_o = C.mat("BridgeGlow", (1.0, 0.62, 0.25), 0.0, 0.4, emission=(1.0, 0.62, 0.25), emission_strength=6.0)
-    glow_r = C.mat("HangarGlow", (1.0, 0.3, 0.1), 0.0, 0.4, emission=(1.0, 0.3, 0.1), emission_strength=4.0)
+    glow_c = C.mat("EngineCyan", (0.12, 0.55, 1.0), 0.0, 0.3, emission=(0.12, 0.55, 1.0), emission_strength=3.8)
+    glow_o = C.mat("BridgeGlow", (1.0, 0.6, 0.25), 0.0, 0.4, emission=(1.0, 0.6, 0.25), emission_strength=3.2)
+    glow_r = C.mat("HangarGlow", (1.0, 0.3, 0.1), 0.0, 0.4, emission=(1.0, 0.3, 0.1), emission_strength=2.2)
     steel = C.mat("FrigateSteel", (0.5, 0.52, 0.56), 0.95, 0.25)
     root = C.empty("Frigate")
 

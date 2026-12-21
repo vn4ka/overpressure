@@ -52,19 +52,22 @@ func _ready() -> void:
 	add_child(light)
 	if owner_player == null:
 		owner_player = get_tree().get_first_node_in_group("player") as Player
-	_blast_cfg = {
-		"power": 19.5,
-		"radius": 8.5,
-		"damage": 112.0,
-		"speed": 85.0,
-		"self_damage_mult": 0.27,
-		"kind": "rocket",
-		"team": 0,
-		"sound": "explosion_rocket",
-		"source": owner_player,
-		"sound_db": 3.0,
-		"player_credit": true,
-	}
+	if _blast_cfg.is_empty():
+		_blast_cfg = {
+			"power": 19.5,
+			"radius": 8.5,
+			"damage": 112.0,
+			"speed": 85.0,
+			"self_damage_mult": 0.27,
+			"kind": "rocket",
+			"team": 0,
+			"sound": "explosion_rocket",
+			"source": owner_player,
+			"sound_db": 3.0,
+			"player_credit": true,
+		}
+	elif _blast_cfg.get("source", null) == null:
+		_blast_cfg["source"] = owner_player
 
 
 func _physics_process(delta: float) -> void:
@@ -152,6 +155,10 @@ func _exclude_rids() -> Array[RID]:
 
 func shootable_alive() -> bool:
 	return alive
+
+
+func age() -> float:
+	return _life
 
 
 func hitscan_radius() -> float:
